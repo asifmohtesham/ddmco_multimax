@@ -41,6 +41,8 @@ class _WorkflowServer implements HttpClientAdapter {
             {'action': 'Delivery Return'},
             {'action': 'Revert to Pending'},
             {'action': 'Complete'},
+            {'action': 'Undo Dispatch'},
+            {'action': 'Undo Delivered'},
           ],
         });
       case _getDrivers:
@@ -218,6 +220,23 @@ void main() {
       'doc': {'doctype': 'POS Upload', 'name': _name, 'modified': _revision},
     });
   });
+
+  for (final action in [
+    PosDeliveryAction.undoDispatch,
+    PosDeliveryAction.undoDelivered,
+  ]) {
+    test('${action.label} POSTs without a driver or reason', () async {
+      await provider.applyDeliveryAction(
+        PosUpload.fromJson({'name': _name, 'modified': _revision}),
+        action,
+        const PosDeliverySelection(),
+      );
+      expect(jsonDecode(server.applyBodies.last), {
+        'action': action.label,
+        'doc': {'doctype': 'POS Upload', 'name': _name, 'modified': _revision},
+      });
+    });
+  }
 
   test('a delivery action without a driver is rejected before POST', () async {
     await expectLater(

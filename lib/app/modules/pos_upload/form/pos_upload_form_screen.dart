@@ -146,7 +146,9 @@ class PosUploadFormScreen extends GetView<PosUploadFormController> {
                           controller.isApplyingDeliveryAction(action),
                       label: action.label,
                       icon: Icon(switch (action) {
-                        PosDeliveryAction.revertToPending => Icons.undo,
+                        PosDeliveryAction.revertToPending ||
+                        PosDeliveryAction.undoDispatch ||
+                        PosDeliveryAction.undoDelivered => Icons.undo,
                         PosDeliveryAction.complete => Icons.task_alt,
                         _ => Icons.local_shipping_outlined,
                       }, size: 18),
@@ -161,8 +163,11 @@ class PosUploadFormScreen extends GetView<PosUploadFormController> {
                         ),
                         isFormCurrent: () =>
                             context.mounted && (route?.isCurrent ?? true),
-                        confirm: () =>
-                            showPosConfirmActionSheet(context, action),
+                        confirm: () => showPosConfirmActionSheet(
+                          context,
+                          action,
+                          status: controller.posUpload.value?.status,
+                        ),
                       ),
                     ),
                   ),

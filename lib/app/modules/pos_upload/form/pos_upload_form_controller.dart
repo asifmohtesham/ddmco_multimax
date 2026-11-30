@@ -804,8 +804,8 @@ class PosUploadFormController extends GetxController
         }
         selection = selected;
       } else {
-        // Revert to Pending and Complete take no driver; they only need a
-        // confirmation.
+        // Revert to Pending, Complete and the two Undo corrections take no
+        // driver; they only need a confirmation.
         if (await confirm?.call() != true || !isActiveForm()) return;
         selection = const PosDeliverySelection();
       }

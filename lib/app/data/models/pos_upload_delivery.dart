@@ -3,7 +3,13 @@ enum PosDeliveryAction {
   deliveryReturn('Delivery Return'),
   delivered('Delivered'),
   revertToPending('Revert to Pending'),
-  complete('Complete');
+  complete('Complete'),
+
+  /// Stock Manager correction: Out for Delivery → To Deliver, no alert.
+  undoDispatch('Undo Dispatch'),
+
+  /// Stock Manager correction: Delivered → Out for Delivery, no alert.
+  undoDelivered('Undo Delivered');
 
   const PosDeliveryAction(this.label);
 
@@ -12,7 +18,8 @@ enum PosDeliveryAction {
   bool get requiresReason => this == deliveryReturn;
 
   /// Delivery actions record the outsourced driver. The Stock Manager-only
-  /// actions (Revert to Pending, Complete) only need a confirmation.
+  /// actions (Revert to Pending, Complete, Undo Dispatch, Undo Delivered)
+  /// only need a confirmation.
   bool get requiresDriver =>
       this == outForDelivery || this == deliveryReturn || this == delivered;
 
@@ -20,6 +27,8 @@ enum PosDeliveryAction {
   String get successMessage => switch (this) {
     revertToPending => 'POS Upload reverted to Pending',
     complete => 'POS Upload marked Completed',
+    undoDispatch => 'Dispatch undone: back to To Deliver',
+    undoDelivered => 'Delivery undone: back to Out for Delivery',
     _ => 'Delivery action recorded',
   };
 

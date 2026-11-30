@@ -111,6 +111,8 @@ class _DeliveryProvider extends PosUploadProvider {
       PosDeliveryAction.revertToPending => 'Pending',
       PosDeliveryAction.complete => 'Completed',
       PosDeliveryAction.deliveryReturn => 'To Deliver',
+      PosDeliveryAction.undoDispatch => 'To Deliver',
+      PosDeliveryAction.undoDelivered => 'Out for Delivery',
       _ => action.label,
     };
     modified = '2026-11-25 19:20:13.000001';
@@ -504,6 +506,104 @@ void main() {
 
   testWidgets('cancelling Complete sends nothing', (tester) async {
     const action = PosDeliveryAction.complete;
+    final provider = _DeliveryProvider()
+      ..status = 'Delivered'
+      ..actions = [action];
+    final controller = await pumpForm(tester, provider);
+
+    await tester.tap(_action(action));
+    await _animateOverlay(tester);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(provider.applied, isEmpty);
+    expect(controller.deliveryActionBusy.value, isFalse);
+  });
+
+  for (final (action, from, to, copy, toast) in [
+    (
+      PosDeliveryAction.undoDispatch,
+      'Out for Delivery',
+      'To Deliver',
+      'goes back to To Deliver',
+      'Dispatch undone: back to To Deliver',
+    ),
+    (
+      PosDeliveryAction.undoDelivered,
+      'Delivered',
+      'Out for Delivery',
+      'goes back to Out for Delivery',
+      'Delivery undone: back to Out for Delivery',
+    ),
+    (
+      PosDeliveryAction.revertToPending,
+      'Out for Delivery',
+      'Pending',
+      'Delivery Note stays submitted',
+      'POS Upload reverted to Pending',
+    ),
+    (
+      PosDeliveryAction.revertToPending,
+      'Delivered',
+      'Pending',
+      'Delivery Note stays submitted',
+      'POS Upload reverted to Pending',
+    ),
+  ]) {
+    testWidgets(
+      '${action.label} from $from confirms silently without a driver',
+      (tester) async {
+        final provider = _DeliveryProvider()
+          ..status = from
+          ..actions = [action];
+        await pumpForm(tester, provider);
+
+        expect(
+          find.descendant(
+            of: _action(action),
+            matching: find.byIcon(Icons.undo),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(_action(action));
+        await _animateOverlay(tester);
+        final sheet = find.byType(BottomSheet);
+        expect(sheet, findsOneWidget);
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.byType(DropdownButton<String>),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: sheet, matching: find.textContaining(copy)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.textContaining('No alert is sent.'),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(_confirm);
+        await tester.pumpAndSettle();
+
+        expect(provider.driverRequests, isEmpty);
+        final (applied, selection) = provider.applied.single;
+        expect(applied, action);
+        expect(selection.driver, isNull);
+        expect(selection.reason, isNull);
+        expect(provider.status, to);
+        expect(find.text(toast), findsOneWidget);
+      },
+    );
+  }
+
+  testWidgets('cancelling Undo Delivered sends nothing', (tester) async {
+    const action = PosDeliveryAction.undoDelivered;
     final provider = _DeliveryProvider()
       ..status = 'Delivered'
       ..actions = [action];
