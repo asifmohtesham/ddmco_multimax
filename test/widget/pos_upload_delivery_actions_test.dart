@@ -113,6 +113,7 @@ class _DeliveryProvider extends PosUploadProvider {
       PosDeliveryAction.deliveryReturn => 'To Deliver',
       PosDeliveryAction.undoDispatch => 'To Deliver',
       PosDeliveryAction.undoDelivered => 'Out for Delivery',
+      PosDeliveryAction.pickUp => 'Delivered',
       _ => action.label,
     };
     modified = '2026-11-25 19:20:13.000001';
@@ -520,6 +521,134 @@ void main() {
     expect(provider.applied, isEmpty);
     expect(controller.deliveryActionBusy.value, isFalse);
   });
+
+  Finder pickUpField() =>
+      find.byKey(const ValueKey('pos-pick-up-collected-by'));
+
+  testWidgets('Pick up sits next to Out for Delivery and records the name', (
+    tester,
+  ) async {
+    final provider = _DeliveryProvider()
+      ..status = 'To Deliver'
+      ..actions = [PosDeliveryAction.outForDelivery, PosDeliveryAction.pickUp];
+    await pumpForm(tester, provider);
+
+    expect(_action(PosDeliveryAction.outForDelivery), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _action(PosDeliveryAction.pickUp),
+        matching: find.byIcon(Icons.storefront_outlined),
+      ),
+      findsOneWidget,
+    );
+    // The header row scrolls sideways on a narrow phone.
+    await tester.ensureVisible(_action(PosDeliveryAction.pickUp));
+    await tester.pumpAndSettle();
+    await tester.tap(_action(PosDeliveryAction.pickUp));
+    await _animateOverlay(tester);
+    final sheet = find.byType(BottomSheet);
+    expect(sheet, findsOneWidget);
+    expect(
+      find.descendant(of: sheet, matching: find.byType(DropdownButton<String>)),
+      findsNothing,
+    );
+    expect(find.textContaining('no driver is recorded'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(pickUpField()).maxLength,
+      PosDeliveryAction.collectorMaxLength,
+    );
+    await tester.enterText(pickUpField(), '  Ali   Khan ');
+    await tester.tap(_confirm);
+    await tester.pumpAndSettle();
+
+    expect(provider.driverRequests, isEmpty);
+    final (applied, selection) = provider.applied.single;
+    expect(applied, PosDeliveryAction.pickUp);
+    expect(selection.collectedBy, 'Ali Khan');
+    expect(selection.driver, isNull);
+    expect(selection.reason, isNull);
+    expect(provider.status, 'Delivered');
+    expect(find.text('Pick up recorded'), findsOneWidget);
+  });
+
+  testWidgets('Pick up without a name sends no Collected by', (tester) async {
+    final provider = _DeliveryProvider()
+      ..status = 'To Deliver'
+      ..actions = [PosDeliveryAction.pickUp];
+    await pumpForm(tester, provider);
+
+    await tester.tap(_action(PosDeliveryAction.pickUp));
+    await _animateOverlay(tester);
+    await tester.enterText(pickUpField(), '   ');
+    await tester.tap(_confirm);
+    await tester.pumpAndSettle();
+
+    final (applied, selection) = provider.applied.single;
+    expect(applied, PosDeliveryAction.pickUp);
+    expect(selection.collectedBy, isNull);
+  });
+
+  testWidgets('cancelling Pick up sends nothing', (tester) async {
+    final provider = _DeliveryProvider()
+      ..status = 'To Deliver'
+      ..actions = [PosDeliveryAction.pickUp];
+    final controller = await pumpForm(tester, provider);
+
+    await tester.tap(_action(PosDeliveryAction.pickUp));
+    await _animateOverlay(tester);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(provider.applied, isEmpty);
+    expect(controller.deliveryActionBusy.value, isFalse);
+  });
+
+  testWidgets('a server without the Pick up transition shows no Pick up', (
+    tester,
+  ) async {
+    final provider = _DeliveryProvider()
+      ..status = 'To Deliver'
+      ..actions = [PosDeliveryAction.outForDelivery];
+    await pumpForm(tester, provider);
+
+    expect(_action(PosDeliveryAction.outForDelivery), findsOneWidget);
+    expect(_action(PosDeliveryAction.pickUp), findsNothing);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('Pick up sheet is readable in ${brightness.name} mode', (
+      tester,
+    ) async {
+      final provider = _DeliveryProvider()
+        ..status = 'To Deliver'
+        ..actions = [PosDeliveryAction.pickUp];
+      await pumpForm(tester, provider, brightness: brightness);
+      final scheme = AppScheme.of(brightness);
+
+      await tester.tap(_action(PosDeliveryAction.pickUp));
+      await _animateOverlay(tester);
+      final sheet = find.byType(BottomSheet);
+      final sheetFill = tester.widget<BottomSheet>(sheet).backgroundColor!;
+      expect(sheetFill, scheme.fg);
+      final title = tester.widget<Text>(
+        find.descendant(of: sheet, matching: find.text('Pick up')),
+      );
+      expect(
+        _contrast(title.style!.color!, sheetFill),
+        greaterThanOrEqualTo(4.5),
+      );
+      final field = tester.widget<TextField>(pickUpField());
+      final fill = field.decoration!.fillColor!;
+      expect(
+        _contrast(field.decoration!.labelStyle!.color!, fill),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(_contrast(field.style!.color!, fill), greaterThanOrEqualTo(4.5));
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+    });
+  }
 
   for (final (action, from, to, copy, toast) in [
     (

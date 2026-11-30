@@ -97,6 +97,101 @@ Future<bool?> showPosConfirmActionSheet(
   );
 }
 
+/// Records a Pick up: the customer collects at the counter, so there is no
+/// driver, only an optional "Collected by" name. Resolves to a selection on
+/// Confirm (with `collectedBy` null when left blank); dismissing sends nothing.
+Future<PosDeliverySelection?> showPosPickUpSheet(BuildContext context) {
+  return showModalBottomSheet<PosDeliverySelection>(
+    context: context,
+    backgroundColor: context.scheme.fg,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => const _PosPickUpSheet(),
+  );
+}
+
+class _PosPickUpSheet extends StatefulWidget {
+  const _PosPickUpSheet();
+
+  @override
+  State<_PosPickUpSheet> createState() => _PosPickUpSheetState();
+}
+
+class _PosPickUpSheetState extends State<_PosPickUpSheet> {
+  final _collectedBy = TextEditingController();
+
+  @override
+  void dispose() {
+    _collectedBy.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    if (ModalRoute.isCurrentOf(context) != true) return;
+    final name = _collectedBy.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    Navigator.of(
+      context,
+    ).pop(PosDeliverySelection(collectedBy: name.isEmpty ? null : name));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = context.scheme;
+    // Keep the field above the keyboard.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + keyboard),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              PosDeliveryAction.pickUp.label,
+              style: theme.textTheme.titleLarge?.copyWith(color: scheme.text),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'The customer collected the goods, so no driver is recorded. '
+              'The POS Upload moves to Delivered.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.textMuted,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: const ValueKey('pos-pick-up-collected-by'),
+              controller: _collectedBy,
+              maxLength: PosDeliveryAction.collectorMaxLength,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _confirm(),
+              style: theme.textTheme.bodyLarge?.copyWith(color: scheme.text),
+              decoration: InputDecoration(
+                labelText: 'Collected by (optional)',
+                labelStyle: TextStyle(color: scheme.textMuted),
+                border: const OutlineInputBorder(),
+                filled: true,
+                fillColor: scheme.subtle,
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(onPressed: _confirm, child: const Text('Confirm')),
+            TextButton(
+              onPressed: () => Navigator.of(context).maybePop(),
+              style: TextButton.styleFrom(foregroundColor: scheme.textMuted),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PosDeliveryActionSheet extends StatefulWidget {
   final PosDeliveryAction action;
   final PosDeliveryDriverOptions options;

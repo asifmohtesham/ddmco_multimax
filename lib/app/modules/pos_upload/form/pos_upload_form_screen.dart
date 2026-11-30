@@ -150,6 +150,7 @@ class PosUploadFormScreen extends GetView<PosUploadFormController> {
                         PosDeliveryAction.undoDispatch ||
                         PosDeliveryAction.undoDelivered => Icons.undo,
                         PosDeliveryAction.complete => Icons.task_alt,
+                        PosDeliveryAction.pickUp => Icons.storefront_outlined,
                         _ => Icons.local_shipping_outlined,
                       }, size: 18),
                       style: style,
@@ -168,6 +169,7 @@ class PosUploadFormScreen extends GetView<PosUploadFormController> {
                           action,
                           status: controller.posUpload.value?.status,
                         ),
+                        collect: () => showPosPickUpSheet(context),
                       ),
                     ),
                   ),

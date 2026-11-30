@@ -130,6 +130,51 @@ void main() {
       );
     });
 
+    test('a Pick up shows who collected it and no driver', () {
+      final history = buildPosUploadDeliveryHistory({
+        'versions': [
+          {
+            'creation': '2026-11-30 13:12:31',
+            'data': jsonEncode({
+              'changed': [
+                ['status', 'To Deliver', 'Delivered'],
+              ],
+              'updater_reference': {
+                'pos_delivery': {
+                  'action': 'Pick up',
+                  'driver': null,
+                  'driver_name': null,
+                  'collected_by': 'Ali Khan',
+                  'recorded_by_name': 'Dispatcher',
+                  'dn': 'DN-7',
+                  'comment_id': 'pick-1',
+                },
+              },
+            }),
+          },
+        ],
+        'comments': [
+          {
+            'name': 'old-pick',
+            'creation': '2026-11-20 08:00:00',
+            'content':
+                'POS delivery · Pick up · Collected by: A &amp; B'
+                ' · recorded by Old · Delivery Note: DN-1',
+          },
+        ],
+      });
+
+      expect(history.map((entry) => entry.title), ['Pick up', 'Pick up']);
+      expect(history.first.detail, 'Collected by: A & B\nRecorded by: Old');
+      expect(history.first.docName, 'DN-1');
+      expect(history.last.statusLabel, 'Delivered');
+      expect(history.last.docName, 'DN-7');
+      expect(
+        history.last.detail,
+        'Collected by: Ali Khan\nRecorded by: Dispatcher',
+      );
+    });
+
     test('retains older summaries and decodes escaped names', () {
       final history = buildPosUploadDeliveryHistory({
         'versions': [

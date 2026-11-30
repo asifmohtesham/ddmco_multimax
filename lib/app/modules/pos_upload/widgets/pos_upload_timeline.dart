@@ -207,6 +207,7 @@ List<TimelineCheckpoint> buildPosUploadDeliveryHistory(
             _nonBlank(audit['driver_name']) ??
             summary?.driver ??
             _nonBlank(audit['driver']),
+        collector: _nonBlank(audit['collected_by']) ?? summary?.collector,
         recorder:
             _nonBlank(audit['recorded_by_name']) ??
             summary?.recorder ??
@@ -232,6 +233,7 @@ typedef _DeliverySummary = ({
   String action,
   String? timestamp,
   String? driver,
+  String? collector,
   String? recorder,
   String? reason,
   String? deliveryNote,
@@ -240,7 +242,7 @@ typedef _DeliverySummary = ({
 
 const _summaryPrefix = 'POS delivery · ';
 final _summaryField = RegExp(
-  r' · (Driver: |recorded by |Reason: |Delivery Note: |Stock Entry: )',
+  r' · (Driver: |Collected by: |recorded by |Reason: |Delivery Note: |Stock Entry: )',
 );
 
 _DeliverySummary? _readSummary(Map comment) {
@@ -267,6 +269,7 @@ _DeliverySummary? _readSummary(Map comment) {
     action: action,
     timestamp: _nonBlank(comment['creation']),
     driver: values['Driver: '],
+    collector: values['Collected by: '],
     recorder: values['recorded by '],
     reason: values['Reason: '],
     deliveryNote: values['Delivery Note: '],
@@ -306,6 +309,7 @@ TimelineCheckpoint _summaryCheckpoint(_DeliverySummary summary) =>
       summary.action,
       summary.timestamp,
       driver: summary.driver,
+      collector: summary.collector,
       recorder: summary.recorder,
       reason: summary.reason,
       deliveryNote: summary.deliveryNote,
@@ -317,6 +321,7 @@ TimelineCheckpoint _deliveryCheckpoint(
   String? timestamp, {
   String? stage,
   String? driver,
+  String? collector,
   String? recorder,
   String? reason,
   String? deliveryNote,
@@ -326,6 +331,7 @@ TimelineCheckpoint _deliveryCheckpoint(
       PosDeliveryReason.fromLabel(reason)?.description ?? reason;
   final details = [
     if (driver != null) 'Driver: $driver',
+    if (collector != null) 'Collected by: $collector',
     if (recorder != null) 'Recorded by: $recorder',
     if (reasonLabel != null) 'Reason: $reasonLabel',
     if (stockEntry != null) 'Stock Entry: $stockEntry',

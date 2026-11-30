@@ -39,6 +39,7 @@ class _WorkflowServer implements HttpClientAdapter {
             {'action': 'Delivery Return'},
             {'action': 'Delivered'},
             {'action': 'Delivery Return'},
+            {'action': 'Pick up'},
             {'action': 'Revert to Pending'},
             {'action': 'Complete'},
             {'action': 'Undo Dispatch'},
@@ -219,6 +220,46 @@ void main() {
       'action': 'Complete',
       'doc': {'doctype': 'POS Upload', 'name': _name, 'modified': _revision},
     });
+  });
+
+  test('Pick up POSTs the trimmed Collected by name and no driver', () async {
+    await provider.applyDeliveryAction(
+      PosUpload.fromJson({'name': _name, 'modified': _revision}),
+      PosDeliveryAction.pickUp,
+      const PosDeliverySelection(driver: 'DRV-1', collectedBy: ' Ali Khan '),
+    );
+    expect(jsonDecode(server.applyBodies.last), {
+      'action': 'Pick up',
+      'doc': {
+        'doctype': 'POS Upload',
+        'name': _name,
+        'modified': _revision,
+        'pos_delivery_collected_by': 'Ali Khan',
+      },
+    });
+  });
+
+  test('Pick up without a name POSTs no Collected by', () async {
+    await provider.applyDeliveryAction(
+      PosUpload.fromJson({'name': _name, 'modified': _revision}),
+      PosDeliveryAction.pickUp,
+      const PosDeliverySelection(collectedBy: '  '),
+    );
+    expect(jsonDecode(server.applyBodies.last), {
+      'action': 'Pick up',
+      'doc': {'doctype': 'POS Upload', 'name': _name, 'modified': _revision},
+    });
+  });
+
+  test('Out for Delivery never sends a Collected by name', () async {
+    await provider.applyDeliveryAction(
+      PosUpload.fromJson({'name': _name, 'modified': _revision}),
+      PosDeliveryAction.outForDelivery,
+      const PosDeliverySelection(driver: 'DRV-1', collectedBy: 'Ali'),
+    );
+    final doc = jsonDecode(server.applyBodies.last)['doc'] as Map;
+    expect(doc.containsKey('pos_delivery_collected_by'), isFalse);
+    expect(doc['pos_delivery_driver'], 'DRV-1');
   });
 
   for (final action in [
