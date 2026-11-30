@@ -774,6 +774,7 @@ class PosUploadFormController extends GetxController
     Future<PosDeliverySelection?> Function(PosDeliveryDriverOptions) select, {
     bool Function()? isFormCurrent,
     Future<bool?> Function()? confirm,
+    Future<PosDeliverySelection?> Function()? collect,
   }) async {
     final upload = posUpload.value;
     if (deliveryActionBusy.value ||
@@ -802,6 +803,11 @@ class PosUploadFormController extends GetxController
             (action.requiresReason && selected.reason == null)) {
           return;
         }
+        selection = selected;
+      } else if (action.acceptsCollector) {
+        // Pick up takes no driver, only an optional "Collected by" name.
+        final selected = await collect?.call();
+        if (!isActiveForm() || selected == null) return;
         selection = selected;
       } else {
         // Revert to Pending and Complete take no driver; they only need a
@@ -840,6 +846,7 @@ class PosUploadFormController extends GetxController
             PosDeliveryAction.revertToPending =>
               'Unable to revert the POS Upload',
             PosDeliveryAction.complete => 'Unable to complete the POS Upload',
+            PosDeliveryAction.pickUp => 'Unable to record the pick up',
             _ => 'Unable to load delivery drivers',
           },
         );

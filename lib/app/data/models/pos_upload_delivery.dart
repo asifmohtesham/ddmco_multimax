@@ -2,6 +2,7 @@ enum PosDeliveryAction {
   outForDelivery('Out for Delivery'),
   deliveryReturn('Delivery Return'),
   delivered('Delivered'),
+  pickUp('Pick up'),
   revertToPending('Revert to Pending'),
   complete('Complete');
 
@@ -16,10 +17,18 @@ enum PosDeliveryAction {
   bool get requiresDriver =>
       this == outForDelivery || this == deliveryReturn || this == delivered;
 
+  /// Pick up: the customer collects at the counter, so instead of a driver it
+  /// takes an optional free-text name of whoever collected the goods.
+  bool get acceptsCollector => this == pickUp;
+
+  /// Longest "Collected by" name the server accepts.
+  static const collectorMaxLength = 140;
+
   /// Snackbar after a confirmed action is saved.
   String get successMessage => switch (this) {
     revertToPending => 'POS Upload reverted to Pending',
     complete => 'POS Upload marked Completed',
+    pickUp => 'Pick up recorded',
     _ => 'Delivery action recorded',
   };
 
@@ -67,8 +76,11 @@ class PosDeliveryDriverOptions {
 }
 
 class PosDeliverySelection {
-  const PosDeliverySelection({this.driver, this.reason});
+  const PosDeliverySelection({this.driver, this.reason, this.collectedBy});
 
   final String? driver;
   final PosDeliveryReason? reason;
+
+  /// Pick up only: who collected the goods (optional, already trimmed).
+  final String? collectedBy;
 }

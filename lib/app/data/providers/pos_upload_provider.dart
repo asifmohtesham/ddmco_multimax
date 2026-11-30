@@ -127,6 +127,7 @@ class PosUploadProvider {
     if (action.requiresDriver && (driver == null || driver.isEmpty)) {
       throw ArgumentError('${action.label} requires a driver');
     }
+    final collectedBy = selection.collectedBy?.trim() ?? '';
     final response = await _apiProvider.callMethodPost(
       'frappe.model.workflow.apply_workflow',
       jsonBody: true,
@@ -138,6 +139,8 @@ class PosUploadProvider {
           'modified': upload.modified,
           if (action.requiresDriver) 'pos_delivery_driver': driver,
           if (action.requiresReason) 'pos_delivery_reason': reason!.label,
+          if (action.acceptsCollector && collectedBy.isNotEmpty)
+            'pos_delivery_collected_by': collectedBy,
         },
       },
     );
