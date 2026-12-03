@@ -96,9 +96,9 @@ class NotificationSettingsController extends GetxController {
   bool get showDigest => _account?.isManager ?? false;
   bool get showAttendance =>
       _isAndroid && (_account?.employeeId ?? '').trim().isNotEmpty;
-  /// POS delivery push alerts: push available on this phone (Android or iOS)
-  /// and a role that gets them.
-  bool get showPush => (_push?.supported ?? false) && pushEligible(_account);
+  /// Push switch: every user on a phone with push (Android or iOS). The server
+  /// decides which alerts a user's roles get.
+  bool get showPush => _push?.supported ?? false;
   bool get showTerminal =>
       _isAndroid && (_account?.hasRole('System Manager') ?? false);
 

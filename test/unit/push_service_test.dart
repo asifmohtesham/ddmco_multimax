@@ -120,8 +120,21 @@ void main() {
     expect(storage.getPushRegistered(user), isTrue);
   });
 
-  test('a user without a delivery role costs no request', () async {
-    signIn(['Stock User']);
+  test('every signed-in user registers, whatever their roles', () async {
+    for (final roles in [
+      ['Stock User'],
+      ['Sales User', 'System User'],
+      <String>[],
+    ]) {
+      posts.clear();
+      signIn(roles);
+      final push = await start();
+      await push.sync();
+      expect(posts.single.$1, 'mobile_push_register', reason: '$roles');
+    }
+  });
+
+  test('nobody signed in costs no request', () async {
     final push = await start();
     await push.sync();
     expect(posts, isEmpty);
@@ -210,15 +223,6 @@ void main() {
   group('who gets alerts', () {
     User u(List<String> roles) => User(id: 'x', name: 'X', email: 'x', roles: roles);
 
-    test('pushEligible covers Delivery Dispatcher, Stock Manager and Sales User only', () {
-      expect(pushEligible(u(['Delivery Dispatcher'])), isTrue);
-      expect(pushEligible(u(['Stock Manager'])), isTrue);
-      expect(pushEligible(u(['Sales User', 'System User'])), isTrue);
-      expect(pushEligible(u(['Sales Manager'])), isFalse);
-      expect(pushEligible(u(['Stock User'])), isFalse);
-      expect(pushEligible(null), isFalse);
-    });
-
     test('a Delivery Dispatcher without an employee sees Notifications on Android and iOS', () {
       final d = u(['Stock User', 'Delivery Dispatcher']);
       expect(showNotificationsEntry(user: d, platform: TargetPlatform.android, isWeb: false), isTrue);
@@ -226,8 +230,8 @@ void main() {
       expect(showNotificationsEntry(user: d, platform: TargetPlatform.iOS, isWeb: true), isFalse);
     });
 
-    test('a Sales User without an employee sees Notifications on iOS', () {
-      final s = u(['Sales User']);
+    test('a user with no alert role still sees Notifications on iOS', () {
+      final s = u(['Stock User']);
       expect(showNotificationsEntry(user: s, platform: TargetPlatform.iOS, isWeb: false), isTrue);
     });
   });

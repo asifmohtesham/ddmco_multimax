@@ -303,14 +303,14 @@ void main() {
       expect((buildPush(isAndroid: false)..onInit()).showPush, isTrue);
     });
 
-    test('hidden without a delivery role', () {
+    test('shown whatever the roles: the server decides who gets what', () {
       box._data['currentUser'] = <String, dynamic>{
         ...box._data['currentUser'] as Map,
         'roles': [
           {'role': 'Stock User'}
         ],
       };
-      expect((buildPush()..onInit()).showPush, isFalse);
+      expect((buildPush()..onInit()).showPush, isTrue);
     });
 
     test('switching off persists and withdraws without a permission prompt', () async {

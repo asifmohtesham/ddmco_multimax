@@ -42,12 +42,12 @@ class NotificationSettingsScreen
             children: [
               if (controller.showPush) ...[
                 SettingsGroup(
-                  label: 'Deliveries',
+                  label: 'Push',
                   children: [
                     SettingsSwitchRow(
-                      title: 'POS delivery alerts',
-                      subtitle: 'Tell me when a POS Upload is ready to dispatch, '
-                          'delivered, returned or overdue',
+                      title: 'Push notifications',
+                      subtitle: 'Send alerts meant for me to this phone, such '
+                          'as POS Upload delivery updates',
                       value: controller.pushEnabled.value,
                       onChanged: controller.setPushEnabled,
                     ),

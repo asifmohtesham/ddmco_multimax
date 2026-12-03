@@ -33,25 +33,25 @@ void main() {
       );
     });
 
-    test('non-manager + android -> false', () {
+    test('non-manager + android -> true (push switch is for everyone)', () {
       expect(
         showNotificationsEntry(
           user: _op(),
           platform: TargetPlatform.android,
           isWeb: false,
         ),
-        isFalse,
+        isTrue,
       );
     });
 
-    test('empty-roles + android -> false', () {
+    test('empty-roles + android -> true', () {
       expect(
         showNotificationsEntry(
           user: _noRoles(),
           platform: TargetPlatform.android,
           isWeb: false,
         ),
-        isFalse,
+        isTrue,
       );
     });
 

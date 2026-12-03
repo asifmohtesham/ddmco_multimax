@@ -1,9 +1,11 @@
-/// Push notifications (Firebase Cloud Messaging) for POS Upload delivery
-/// alerts, on Android and iOS (APNs via Firebase).
+/// Push notifications (Firebase Cloud Messaging) on Android and iOS (APNs via
+/// Firebase).
 ///
 /// The app's only job is to keep ERP's "Mobile Push Device" register current
 /// (via the mobile_push_register / mobile_push_unregister API methods) and to
-/// open the right document when an alert is tapped. The sender is n8n.
+/// open the right document when an alert is tapped. Every signed-in phone
+/// registers; the server (ERP + the n8n sender) decides which alert goes to
+/// which role. The app must never decide that by role.
 library;
 
 import 'dart:async';
@@ -28,17 +30,6 @@ const String kPushChannelId = 'pos_delivery';
 const String _kPushChannelName = 'POS delivery';
 const String _kPushChannelDescription =
     'POS Upload delivery updates: ready to dispatch, delivered, returned, overdue';
-
-/// Roles that receive delivery alerts (see mobile-push/README.md in the erp-scripts repository).
-/// The sender (n8n) names the same roles; change both together.
-const Set<String> kPushRoles = {
-  'Delivery Dispatcher',
-  'Stock Manager',
-  'Sales User',
-};
-
-bool pushEligible(User? user) =>
-    user != null && user.roles.any(kPushRoles.contains);
 
 /// What a push carries for routing: the alert text and the document it is about.
 class PushOpen {
@@ -194,13 +185,14 @@ class PushService extends GetxService {
 
   User? get _user => _storage.getUser();
 
+  /// Whoever is signed in, unless they turned the switch off on this phone.
   bool get _wanted =>
       _supported &&
-      pushEligible(_user) &&
+      _user != null &&
       _storage.getPushDeliveryAlerts(_user!.id);
 
-  /// Registers this phone for the signed-in user when they should get alerts,
-  /// and withdraws it when they shouldn't (role removed, switch turned off).
+  /// Registers this phone for the signed-in user, and withdraws it when they
+  /// turned the switch off. Who gets which alert is the server's decision.
   /// Called after every sign-in and session restore. Never throws.
   Future<void> sync({bool askPermission = true}) async {
     if (!_supported || _user == null) return;

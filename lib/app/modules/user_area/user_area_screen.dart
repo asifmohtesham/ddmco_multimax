@@ -5,30 +5,21 @@ import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/user_model.dart';
 import 'package:multimax/app/data/routes/app_routes.dart';
-import 'package:multimax/app/data/services/push_service.dart';
 import 'package:multimax/app/modules/global_widgets/app_avatar.dart';
 import 'package:multimax/app/modules/global_widgets/main_app_bar.dart';
 import 'package:multimax/app/modules/global_widgets/settings_group.dart';
 import 'package:multimax/app/modules/global_widgets/settings_row.dart';
 import 'package:multimax/app/modules/user_area/user_area_controller.dart';
 
-/// The Notifications entry: managers on Android/iOS (documents digest),
-/// delivery-alert roles on Android/iOS, and Android users linked to an
-/// Employee (attendance reminders).
+/// The Notifications entry: every user on Android/iOS, because every phone
+/// registers for push and needs its switch.
 bool showNotificationsEntry({
   required User? user,
   required TargetPlatform platform,
   required bool isWeb,
 }) {
   if (isWeb || user == null) return false;
-  final isMobile =
-      platform == TargetPlatform.android || platform == TargetPlatform.iOS;
-  if (isMobile && user.isManager) return true;
-  // POS delivery push alerts: Delivery Dispatchers and Sales Users who are
-  // not managers and have no linked employee still need the switch.
-  if (isMobile && pushEligible(user)) return true;
-  return platform == TargetPlatform.android &&
-      (user.employeeId ?? '').trim().isNotEmpty;
+  return platform == TargetPlatform.android || platform == TargetPlatform.iOS;
 }
 
 class UserAreaScreen extends GetView<UserAreaController> {

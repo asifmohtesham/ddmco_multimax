@@ -25,13 +25,13 @@ void main() {
       expect(show(m, TargetPlatform.android), isTrue);
       expect(show(m, TargetPlatform.iOS), isTrue);
     });
-    test('a linked employee sees it on Android only', () {
+    test('every user sees it on Android and iOS (push switch)', () {
       final e = user(employeeId: 'HR-EMP-00001', roles: ['Employee']);
       expect(show(e, TargetPlatform.android), isTrue);
-      expect(show(e, TargetPlatform.iOS), isFalse);
+      expect(show(e, TargetPlatform.iOS), isTrue);
+      expect(show(user(roles: ['Employee']), TargetPlatform.android), isTrue);
     });
-    test('neither manager nor linked employee, or web: hidden', () {
-      expect(show(user(roles: ['Employee']), TargetPlatform.android), isFalse);
+    test('signed out or web: hidden', () {
       expect(show(null, TargetPlatform.android), isFalse);
       expect(
           showNotificationsEntry(
