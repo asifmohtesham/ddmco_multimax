@@ -210,9 +210,11 @@ void main() {
   group('who gets alerts', () {
     User u(List<String> roles) => User(id: 'x', name: 'X', email: 'x', roles: roles);
 
-    test('pushEligible covers Delivery Dispatcher and Stock Manager only', () {
+    test('pushEligible covers Delivery Dispatcher, Stock Manager and Sales User only', () {
       expect(pushEligible(u(['Delivery Dispatcher'])), isTrue);
       expect(pushEligible(u(['Stock Manager'])), isTrue);
+      expect(pushEligible(u(['Sales User', 'System User'])), isTrue);
+      expect(pushEligible(u(['Sales Manager'])), isFalse);
       expect(pushEligible(u(['Stock User'])), isFalse);
       expect(pushEligible(null), isFalse);
     });
@@ -222,6 +224,11 @@ void main() {
       expect(showNotificationsEntry(user: d, platform: TargetPlatform.android, isWeb: false), isTrue);
       expect(showNotificationsEntry(user: d, platform: TargetPlatform.iOS, isWeb: false), isTrue);
       expect(showNotificationsEntry(user: d, platform: TargetPlatform.iOS, isWeb: true), isFalse);
+    });
+
+    test('a Sales User without an employee sees Notifications on iOS', () {
+      final s = u(['Sales User']);
+      expect(showNotificationsEntry(user: s, platform: TargetPlatform.iOS, isWeb: false), isTrue);
     });
   });
 }

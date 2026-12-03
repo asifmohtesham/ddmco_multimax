@@ -30,7 +30,12 @@ const String _kPushChannelDescription =
     'POS Upload delivery updates: ready to dispatch, delivered, returned, overdue';
 
 /// Roles that receive delivery alerts (see mobile-push/README.md in the erp-scripts repository).
-const Set<String> kPushRoles = {'Delivery Dispatcher', 'Stock Manager'};
+/// The sender (n8n) names the same roles; change both together.
+const Set<String> kPushRoles = {
+  'Delivery Dispatcher',
+  'Stock Manager',
+  'Sales User',
+};
 
 bool pushEligible(User? user) =>
     user != null && user.roles.any(kPushRoles.contains);

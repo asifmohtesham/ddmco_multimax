@@ -24,8 +24,8 @@ bool showNotificationsEntry({
   final isMobile =
       platform == TargetPlatform.android || platform == TargetPlatform.iOS;
   if (isMobile && user.isManager) return true;
-  // POS delivery push alerts: Delivery Dispatchers who are not managers and
-  // have no linked employee still need the switch.
+  // POS delivery push alerts: Delivery Dispatchers and Sales Users who are
+  // not managers and have no linked employee still need the switch.
   if (isMobile && pushEligible(user)) return true;
   return platform == TargetPlatform.android &&
       (user.employeeId ?? '').trim().isNotEmpty;
