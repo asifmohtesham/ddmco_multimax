@@ -18,13 +18,12 @@ Future<PosDeliverySelection?> showPosDeliveryActionSheet(
 }
 
 /// Confirms a Stock Manager action that takes no driver (Revert to Pending,
-/// Complete, Undo Dispatch, Undo Delivered). [status] is the POS Upload's
-/// current status. Resolves `true` only on Confirm; dismissing sends nothing.
+/// Complete, Undo Dispatch, Undo Delivered, Undo Pick up). Resolves `true` only
+/// on Confirm; dismissing sends nothing.
 Future<bool?> showPosConfirmActionSheet(
   BuildContext context,
-  PosDeliveryAction action, {
-  String? status,
-}) {
+  PosDeliveryAction action,
+) {
   const noAlert = 'No alert is sent.';
   final explanation = switch (action) {
     PosDeliveryAction.complete =>
@@ -37,11 +36,9 @@ Future<bool?> showPosConfirmActionSheet(
       'Use this when the POS Upload was marked Delivered by mistake. It goes '
           'back to Out for Delivery with the same dispatch and Delivery Note. '
           '$noAlert',
-    PosDeliveryAction.revertToPending
-        when status == 'Out for Delivery' || status == 'Delivered' =>
-      'The POS Upload goes back to Pending so it can be edited or '
-          're-imported. Its Delivery Note stays submitted: cancel or amend it '
-          'to move the POS Upload on again. $noAlert',
+    PosDeliveryAction.undoPickUp =>
+      'Use this when the POS Upload was marked picked up by mistake. It goes '
+          'back to To Deliver with the same Delivery Note. $noAlert',
     _ =>
       'The POS Upload goes back to Pending so it can be edited or '
           're-imported. Saving its Delivery Note or Stock Entry moves it '

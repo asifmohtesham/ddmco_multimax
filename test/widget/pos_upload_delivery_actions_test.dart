@@ -112,6 +112,7 @@ class _DeliveryProvider extends PosUploadProvider {
       PosDeliveryAction.complete => 'Completed',
       PosDeliveryAction.deliveryReturn => 'To Deliver',
       PosDeliveryAction.undoDispatch => 'To Deliver',
+      PosDeliveryAction.undoPickUp => 'To Deliver',
       PosDeliveryAction.undoDelivered => 'Out for Delivery',
       PosDeliveryAction.pickUp => 'Delivered',
       _ => action.label,
@@ -666,18 +667,11 @@ void main() {
       'Delivery undone: back to Out for Delivery',
     ),
     (
-      PosDeliveryAction.revertToPending,
-      'Out for Delivery',
-      'Pending',
-      'Delivery Note stays submitted',
-      'POS Upload reverted to Pending',
-    ),
-    (
-      PosDeliveryAction.revertToPending,
+      PosDeliveryAction.undoPickUp,
       'Delivered',
-      'Pending',
-      'Delivery Note stays submitted',
-      'POS Upload reverted to Pending',
+      'To Deliver',
+      'marked picked up by mistake',
+      'Pick up undone: back to To Deliver',
     ),
   ]) {
     testWidgets(
@@ -729,6 +723,26 @@ void main() {
         expect(find.text(toast), findsOneWidget);
       },
     );
+  }
+
+  for (final status in ['Out for Delivery', 'Delivered']) {
+    testWidgets('Revert to Pending is not offered from $status', (
+      tester,
+    ) async {
+      // A server that still lists the transition must not strand the POS
+      // Upload in Pending behind its submitted Delivery Note.
+      final provider = _DeliveryProvider()
+        ..status = status
+        ..actions = [
+          PosDeliveryAction.revertToPending,
+          PosDeliveryAction.undoDispatch,
+        ];
+      final controller = await pumpForm(tester, provider);
+
+      expect(controller.deliveryActions, [PosDeliveryAction.undoDispatch]);
+      expect(_action(PosDeliveryAction.revertToPending), findsNothing);
+      expect(_action(PosDeliveryAction.undoDispatch), findsOneWidget);
+    });
   }
 
   testWidgets('cancelling Undo Delivered sends nothing', (tester) async {

@@ -10,7 +10,10 @@ enum PosDeliveryAction {
   undoDispatch('Undo Dispatch'),
 
   /// Stock Manager correction: Delivered → Out for Delivery, no alert.
-  undoDelivered('Undo Delivered');
+  undoDelivered('Undo Delivered'),
+
+  /// Stock Manager correction: a picked-up Delivered → To Deliver, no alert.
+  undoPickUp('Undo Pick up');
 
   const PosDeliveryAction(this.label);
 
@@ -19,7 +22,7 @@ enum PosDeliveryAction {
   bool get requiresReason => this == deliveryReturn;
 
   /// Delivery actions record the outsourced driver. The Stock Manager-only
-  /// actions (Revert to Pending, Complete, Undo Dispatch, Undo Delivered)
+  /// actions (Revert to Pending, Complete and the three Undo corrections)
   /// only need a confirmation.
   bool get requiresDriver =>
       this == outForDelivery || this == deliveryReturn || this == delivered;
@@ -38,6 +41,7 @@ enum PosDeliveryAction {
     pickUp => 'Pick up recorded',
     undoDispatch => 'Dispatch undone: back to To Deliver',
     undoDelivered => 'Delivery undone: back to Out for Delivery',
+    undoPickUp => 'Pick up undone: back to To Deliver',
     _ => 'Delivery action recorded',
   };
 

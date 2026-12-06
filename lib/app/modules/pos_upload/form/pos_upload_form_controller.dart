@@ -739,7 +739,16 @@ class PosUploadFormController extends GetxController
     try {
       final actions = await _provider.getDeliveryActions(name);
       if (!_isCurrentDocument(generation)) return;
-      deliveryActions.assignAll(actions);
+      // Revert to Pending is a dead end once the Delivery Note is submitted:
+      // nothing moves the POS Upload on from Pending again. A server that
+      // still offers it there is ignored; the Undo corrections are the way back.
+      final status = posUpload.value?.status;
+      final submitted = status == 'Out for Delivery' || status == 'Delivered';
+      deliveryActions.assignAll([
+        for (final action in actions)
+          if (!(submitted && action == PosDeliveryAction.revertToPending))
+            action,
+      ]);
       deliveryActionDiscoveryFailed.value = false;
       _deliveryActionsReady.value = true;
     } catch (_) {
@@ -810,7 +819,7 @@ class PosUploadFormController extends GetxController
         if (!isActiveForm() || selected == null) return;
         selection = selected;
       } else {
-        // Revert to Pending, Complete and the two Undo corrections take no
+        // Revert to Pending, Complete and the Undo corrections take no
         // driver; they only need a confirmation.
         if (await confirm?.call() != true || !isActiveForm()) return;
         selection = const PosDeliverySelection();

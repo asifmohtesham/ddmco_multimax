@@ -148,7 +148,8 @@ class PosUploadFormScreen extends GetView<PosUploadFormController> {
                       icon: Icon(switch (action) {
                         PosDeliveryAction.revertToPending ||
                         PosDeliveryAction.undoDispatch ||
-                        PosDeliveryAction.undoDelivered => Icons.undo,
+                        PosDeliveryAction.undoDelivered ||
+                        PosDeliveryAction.undoPickUp => Icons.undo,
                         PosDeliveryAction.complete => Icons.task_alt,
                         PosDeliveryAction.pickUp => Icons.storefront_outlined,
                         _ => Icons.local_shipping_outlined,
@@ -164,11 +165,8 @@ class PosUploadFormScreen extends GetView<PosUploadFormController> {
                         ),
                         isFormCurrent: () =>
                             context.mounted && (route?.isCurrent ?? true),
-                        confirm: () => showPosConfirmActionSheet(
-                          context,
-                          action,
-                          status: controller.posUpload.value?.status,
-                        ),
+                        confirm: () =>
+                            showPosConfirmActionSheet(context, action),
                         collect: () => showPosPickUpSheet(context),
                       ),
                     ),

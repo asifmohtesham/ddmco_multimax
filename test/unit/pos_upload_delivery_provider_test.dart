@@ -44,6 +44,7 @@ class _WorkflowServer implements HttpClientAdapter {
             {'action': 'Complete'},
             {'action': 'Undo Dispatch'},
             {'action': 'Undo Delivered'},
+            {'action': 'Undo Pick up'},
           ],
         });
       case _getDrivers:
@@ -265,6 +266,7 @@ void main() {
   for (final action in [
     PosDeliveryAction.undoDispatch,
     PosDeliveryAction.undoDelivered,
+    PosDeliveryAction.undoPickUp,
   ]) {
     test('${action.label} POSTs without a driver or reason', () async {
       await provider.applyDeliveryAction(
