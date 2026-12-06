@@ -42,6 +42,25 @@ class StatusPill extends StatelessWidget {
     AppColors.gray300,
   );
 
+  /// The ramp for a Desk Workflow State style; blank or unknown is neutral.
+  static (Color, Color, Color) _workflowStyleRamp(String? style) =>
+      switch (style) {
+        'Primary' => (AppColors.blue500, AppColors.blue700, AppColors.blue300),
+        'Info' => (AppColors.cyan500, AppColors.cyan700, AppColors.cyan300),
+        'Success' => (
+          AppColors.green500,
+          AppColors.green700,
+          AppColors.green300,
+        ),
+        'Warning' => (
+          AppColors.orange500,
+          AppColors.orange700,
+          AppColors.orange300,
+        ),
+        'Danger' => (AppColors.red500, AppColors.red700, AppColors.red300),
+        _ => _neutralRamp,
+      };
+
   /// The status ramp triple `(base500, text700, text300)` for a status string.
   static (Color, Color, Color) _ramp(
     String status, {
@@ -51,9 +70,11 @@ class StatusPill extends StatelessWidget {
     // Pending grey, In Progress purple, To Deliver orange, Out for Delivery
     // blue, Delivered and Completed green, Cancelled red.
     if (isPosUpload) {
-      if (status == 'Pending' || !PosUpload.statusOptions.contains(status)) {
-        return _neutralRamp;
+      if (!PosUpload.statusOptions.contains(status)) {
+        // A state added on the server takes its Desk Workflow State style.
+        return _workflowStyleRamp(PosUpload.workflowStyle(status));
       }
+      if (status == 'Pending') return _neutralRamp;
       if (status == 'In Progress') {
         return (AppColors.purple500, AppColors.purple700, AppColors.purple300);
       }
@@ -148,6 +169,9 @@ class StatusPill extends StatelessWidget {
       brightness == Brightness.dark ? text300 : text700,
     );
   }
+
+  /// Whether [status] has its own colour rather than the neutral grey.
+  static bool hasStatusColour(String status) => _ramp(status) != _neutralRamp;
 
   /// The leading-dot color (`<hue>500`) for [status].
   static Color dotColorForStatus(String status) => _ramp(status).$1;

@@ -155,6 +155,7 @@ The `docs/` folder contains important design and architecture notes:
 - `docs/STATEFUL_WIDGET_AUDIT.md` — Known widget lifecycle issues (orphaned Workers, setState conflicts)
 - `docs/pos_delivery_note_item_rate_report.md` — POS and Delivery Note Item Rate Desk Script Report + Client Script (customer-code ↔ item-code mapping): join model, statuses, filters and gotchas; the code is in `erp-scripts`
 - `docs/suppliers_by_item_report.md` — Suppliers by Item Desk Script Report: filters, tree and rate contract, app entry points; the Python and JavaScript are in `erp-scripts`
+- `docs/server_driven_workflow_actions.md` — workflow actions come from the server: Workflow Transition custom fields describe each action's inputs, help and icon; what still needs an app release; rollout order
 - `docs/erp_scripts_repository.md` — Desk-only ERP material (Server / Client Scripts, Script Report source, POS Upload delivery workflow, mobile push, Item Image field, Batch-Wise Balance History - Custom) lives in the private `erp-scripts` repository; table of what moved where
 - `docs/sales_order_delivery_flow.md` — Dashboard Sales Order → scan-to-pick Delivery Note (SO line binding, caps, resume, v16 CSRF)
 - `docs/items_from_photos.md` — Items from Photos (share/drag/choose label photos → reviewed Excel/PDF with stock): every screen, message, rule, platform route (Android, iOS share extension, Mac), code map, release history and open items in one file

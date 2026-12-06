@@ -289,7 +289,7 @@ class _PosUploadFilterBottomSheetState
           scrollDirection: Axis.horizontal,
           child: Obx(() => Row(
             children: [
-              for (final s in PosUpload.statusOptions)
+              for (final s in PosUpload.statuses)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(

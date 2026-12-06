@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:get/get.dart' hide Response;
-import 'package:multimax/app/data/models/pos_upload_delivery.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
+import 'package:multimax/app/data/models/workflow_action.dart';
 import 'package:multimax/app/data/providers/api_provider.dart';
 
 class PosUploadProvider {
@@ -37,7 +37,10 @@ class PosUploadProvider {
     return _apiProvider.getPosUpload(name);
   }
 
-  Future<List<PosDeliveryAction>> getDeliveryActions(String name) async {
+  /// The workflow actions the server offers the current user on this POS
+  /// Upload, in the server's order. Frappe returns one transition row per
+  /// allowed role, so a user with two roles gets each action once.
+  Future<List<WorkflowAction>> getDeliveryActions(String name) async {
     final Object? transitions;
     try {
       final response = await _apiProvider.callMethod(
@@ -54,10 +57,9 @@ class PosUploadProvider {
     if (transitions is! List) {
       throw const FormatException('Invalid workflow transitions');
     }
-    final actions = <PosDeliveryAction>{};
+    final actions = <WorkflowAction>{};
     for (final transition in transitions) {
-      if (transition is! Map) continue;
-      final action = PosDeliveryAction.fromLabel(transition['action']);
+      final action = WorkflowAction.fromTransition(transition);
       if (action != null) actions.add(action);
     }
     return actions.toList();
@@ -82,52 +84,118 @@ class PosUploadProvider {
     }
   }
 
-  Future<PosDeliveryDriverOptions> getDeliveryDrivers(
+  /// Option methods the app may call for a Link input. CLAUDE.md allows only
+  /// standard methods plus the site methods the app already called; a field
+  /// naming any other method falls back to the standard Link search.
+  static const optionMethods = {'pos_upload_delivery_drivers'};
+
+  /// The choices of a Link input of [action] on POS Upload [name]: from its
+  /// `options_method` when the app knows it, else from the standard Link
+  /// search with the field's filters.
+  Future<WorkflowInputOptions> getActionInputOptions(
     String name,
-    PosDeliveryAction action,
+    WorkflowAction action,
+    WorkflowActionInput input,
   ) async {
-    final response = await _apiProvider.callMethod(
-      'pos_upload_delivery_drivers',
-      params: {'name': name, 'action': action.label},
-    );
-    final message = _requireSuccess(response)['message'];
-    if (message is! Map || message['drivers'] is! List) {
-      throw const FormatException('Invalid delivery driver options');
-    }
-    final drivers = <String, PosDeliveryDriver>{};
-    for (final row in message['drivers'] as List) {
-      if (row is! Map) continue;
-      final name = row['name'];
-      if (name is! String || name.isEmpty) continue;
-      final fullName = row['full_name']?.toString().trim() ?? '';
-      drivers[name] = PosDeliveryDriver(
-        name: name,
-        fullName: fullName.isEmpty ? name : fullName,
+    final method = input.optionsMethod;
+    if (method != null && optionMethods.contains(method)) {
+      final response = await _apiProvider.callMethod(
+        method,
+        params: {
+          'doctype': 'POS Upload',
+          'name': name,
+          'action': action.label,
+          'fieldname': input.fieldname,
+        },
+      );
+      final message = _requireSuccess(response)['message'];
+      if (message is! Map || message['options'] is! List) {
+        throw FormatException('Invalid options for ${input.label}');
+      }
+      final options = _uniqueOptions([
+        for (final row in message['options'] as List)
+          if (row is Map) _option(row['value'], row['label']),
+      ]);
+      final serverDefault = message['default'];
+      final preferred = serverDefault is String
+          ? serverDefault
+          : input.defaultValue;
+      return WorkflowInputOptions(
+        options: options,
+        defaultValue: options.any((o) => o.value == preferred)
+            ? preferred
+            : null,
       );
     }
-    final defaultDriver = message['default_driver'];
-    return PosDeliveryDriverOptions(
-      drivers: drivers.values.toList(),
-      defaultDriver: drivers.containsKey(defaultDriver)
-          ? defaultDriver as String
+    final response = await _apiProvider.callMethod(
+      'frappe.desk.search.search_link',
+      params: {
+        'doctype': input.linkDoctype,
+        'txt': '',
+        if (input.filters != null) 'filters': jsonEncode(input.filters),
+        'page_length': 200,
+        'reference_doctype': 'POS Upload',
+      },
+    );
+    final body = _requireSuccess(response);
+    // v16 returns the rows as `message`; older versions as `results`.
+    final rows = body['message'] is List ? body['message'] : body['results'];
+    if (rows is! List) {
+      throw FormatException('Invalid options for ${input.label}');
+    }
+    final options = _uniqueOptions([
+      for (final row in rows)
+        if (row is Map)
+          _option(
+            row['value'],
+            _nonBlank(row['description']) ?? _nonBlank(row['label']),
+          ),
+    ]);
+    return WorkflowInputOptions(
+      options: options,
+      defaultValue: options.any((o) => o.value == input.defaultValue)
+          ? input.defaultValue
           : null,
     );
   }
 
+  WorkflowInputOption? _option(Object? value, Object? label) {
+    final v = _nonBlank(value);
+    if (v == null) return null;
+    return WorkflowInputOption(value: v, label: _nonBlank(label) ?? v);
+  }
+
+  List<WorkflowInputOption> _uniqueOptions(
+    Iterable<WorkflowInputOption?> options,
+  ) {
+    final seen = <String>{};
+    return [
+      for (final option in options)
+        if (option != null && seen.add(option.value)) option,
+    ];
+  }
+
+  String? _nonBlank(Object? value) {
+    if (value is! String) return null;
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  /// Applies [action] to [upload] at its loaded revision. [values] holds the
+  /// action's inputs by fieldname; each non-blank one goes into the request
+  /// doc, where the workflow's server task reads it.
   Future<PosUpload> applyDeliveryAction(
     PosUpload upload,
-    PosDeliveryAction action,
-    PosDeliverySelection selection,
+    WorkflowAction action,
+    Map<String, String> values,
   ) async {
-    final reason = selection.reason;
-    if (action.requiresReason && reason == null) {
-      throw ArgumentError('Delivery Return requires a reason');
+    String valueOf(WorkflowActionInput input) =>
+        values[input.fieldname]?.trim() ?? '';
+    for (final input in action.inputs) {
+      if (input.required && valueOf(input).isEmpty) {
+        throw ArgumentError('${action.label} requires ${input.label}');
+      }
     }
-    final driver = selection.driver;
-    if (action.requiresDriver && (driver == null || driver.isEmpty)) {
-      throw ArgumentError('${action.label} requires a driver');
-    }
-    final collectedBy = selection.collectedBy?.trim() ?? '';
     final response = await _apiProvider.callMethodPost(
       'frappe.model.workflow.apply_workflow',
       jsonBody: true,
@@ -137,10 +205,8 @@ class PosUploadProvider {
           'doctype': 'POS Upload',
           'name': upload.name,
           'modified': upload.modified,
-          if (action.requiresDriver) 'pos_delivery_driver': driver,
-          if (action.requiresReason) 'pos_delivery_reason': reason!.label,
-          if (action.acceptsCollector && collectedBy.isNotEmpty)
-            'pos_delivery_collected_by': collectedBy,
+          for (final input in action.inputs)
+            if (valueOf(input).isNotEmpty) input.fieldname: valueOf(input),
         },
       },
     );
@@ -152,6 +218,36 @@ class PosUploadProvider {
       throw const FormatException('Invalid saved POS Upload');
     }
     return PosUpload.fromJson(doc);
+  }
+
+  static Future<void>? _workflowStatesLoad;
+
+  /// Test hook: forget the once-per-run load.
+  static void resetWorkflowStatesLoad() => _workflowStatesLoad = null;
+
+  /// Loads the POS Upload workflow's states once per app run into
+  /// [PosUpload.setWorkflowStates], so a state added on the server gets a
+  /// filter chip and its Desk colour. Failures are silent: the built-in
+  /// statuses still work, and the next call tries again.
+  Future<void> loadWorkflowStates() {
+    return _workflowStatesLoad ??= () async {
+      try {
+        final response = await _apiProvider.getDocTypeMeta('POS Upload');
+        final data = response.data;
+        final docs = data is Map ? data['docs'] : null;
+        if (docs is! List) throw const FormatException('No DocType meta');
+        for (final doc in docs) {
+          if (doc is Map && doc['name'] == 'POS Upload') {
+            PosUpload.setWorkflowStates(
+              WorkflowStateInfo.fromWorkflowDocs(doc['__workflow_docs']),
+            );
+            return;
+          }
+        }
+      } catch (_) {
+        _workflowStatesLoad = null;
+      }
+    }();
   }
 
   Future<Map<String, dynamic>?> getDeliveryDocinfo(String name) async {
@@ -176,7 +272,10 @@ class PosUploadProvider {
     return data;
   }
 
-  Future<Response> updatePosUpload(String name, Map<String, dynamic> data) async {
+  Future<Response> updatePosUpload(
+    String name,
+    Map<String, dynamic> data,
+  ) async {
     return _apiProvider.updateDocument('POS Upload', name, data);
   }
 
@@ -185,8 +284,11 @@ class PosUploadProvider {
   /// permission error.
   Future<bool> canWrite(String name) async {
     try {
-      final res =
-          await _apiProvider.hasDocPermission('POS Upload', name, 'write');
+      final res = await _apiProvider.hasDocPermission(
+        'POS Upload',
+        name,
+        'write',
+      );
       return ApiProvider.parseHasDocPermissionResponse(res.data);
     } catch (_) {
       return false;
@@ -202,7 +304,11 @@ class PosUploadProvider {
     try {
       final meta = await _apiProvider.getDocTypeMeta('POS Upload');
       return ApiProvider.fieldWriteGranted(
-          meta.data, 'POS Upload', 'status', userRoles);
+        meta.data,
+        'POS Upload',
+        'status',
+        userRoles,
+      );
     } catch (_) {
       return false;
     }

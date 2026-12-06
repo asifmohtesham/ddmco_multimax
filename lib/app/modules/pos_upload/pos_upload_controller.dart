@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 import 'package:multimax/app/data/models/customer_model.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
@@ -40,6 +42,8 @@ class PosUploadController extends GetxController {
     super.onInit();
     fetchPosUploads();
     fetchCustomers();
+    // States the server workflow adds get a filter chip and their colour.
+    unawaited(_provider.loadWorkflowStates());
     debounce(searchQuery, (_) => fetchPosUploads(clear: true),
         time: const Duration(milliseconds: 500));
   }

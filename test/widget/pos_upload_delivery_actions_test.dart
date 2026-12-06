@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:multimax/app/data/constants/app_theme.dart';
-import 'package:multimax/app/data/models/pos_upload_delivery.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
+import 'package:multimax/app/data/models/workflow_action.dart';
 import 'package:multimax/app/data/providers/api_provider.dart';
 import 'package:multimax/app/data/providers/customer_provider.dart';
 import 'package:multimax/app/data/providers/pos_upload_provider.dart';
@@ -37,30 +37,137 @@ class _OfflineFormController extends PosUploadFormController {
   Future<void> initRealtimeSync() async {}
 }
 
+// Transitions shaped like the server's get_transitions rows, with the
+// inputs, help and icons of erp-scripts pos-upload-delivery/records/14-workflow.json.
+const _driverInput = {
+  'fieldname': 'pos_delivery_driver',
+  'label': 'Driver',
+  'fieldtype': 'Link',
+  'options': 'Driver',
+  'reqd': 1,
+  'filters': {'status': 'Active'},
+  'options_method': 'pos_upload_delivery_drivers',
+};
+const _reasonInput = {
+  'fieldname': 'pos_delivery_reason',
+  'label': 'Return Reason',
+  'fieldtype': 'Select',
+  'options': 'Late\nRejected\nOther',
+  'reqd': 1,
+};
+const _collectorInput = {
+  'fieldname': 'pos_delivery_collected_by',
+  'label': 'Collected by (optional)',
+  'fieldtype': 'Data',
+  'length': 140,
+};
+const _noAlert = 'No alert is sent.';
+
+WorkflowAction _transition(
+  String action,
+  String nextState, {
+  List<Map<String, Object?>> inputs = const [],
+  String? help,
+  String? icon,
+}) => WorkflowAction.fromTransition({
+  'action': action,
+  'next_state': nextState,
+  'custom_action_inputs': inputs.isEmpty ? '' : jsonEncode(inputs),
+  'custom_action_help': help,
+  'custom_action_icon': icon,
+})!;
+
+final _outForDelivery = _transition(
+  'Out for Delivery',
+  'Out for Delivery',
+  inputs: [_driverInput],
+  help: 'The driver takes the goods out for delivery.',
+  icon: 'local_shipping',
+);
+final _deliveryReturn = _transition(
+  'Delivery Return',
+  'To Deliver',
+  inputs: [_driverInput, _reasonInput],
+  help: 'The driver brought the goods back.',
+  icon: 'assignment_return',
+);
+final _delivered = _transition(
+  'Delivered',
+  'Delivered',
+  inputs: [_driverInput],
+  help: 'The driver handed the goods to the customer.',
+  icon: 'done',
+);
+final _pickUp = _transition(
+  'Pick up',
+  'Delivered',
+  inputs: [_collectorInput],
+  help:
+      'The customer collected the goods, so no driver is recorded. '
+      'The POS Upload moves to Delivered.',
+  icon: 'storefront',
+);
+final _revertToPending = _transition(
+  'Revert to Pending',
+  'Pending',
+  help:
+      'The POS Upload goes back to Pending so it can be edited or '
+      're-imported.',
+  icon: 'undo',
+);
+final _complete = _transition(
+  'Complete',
+  'Completed',
+  help: 'The delivered POS Upload is closed as Completed.',
+  icon: 'task_alt',
+);
+final _undoDispatch = _transition(
+  'Undo Dispatch',
+  'To Deliver',
+  help:
+      'Use this when the POS Upload was marked Out for Delivery by mistake. '
+      'It goes back to To Deliver with the same Delivery Note. $_noAlert',
+  icon: 'undo',
+);
+final _undoDelivered = _transition(
+  'Undo Delivered',
+  'Out for Delivery',
+  help:
+      'Use this when the POS Upload was marked Delivered by mistake. It goes '
+      'back to Out for Delivery with the same dispatch and Delivery Note. '
+      '$_noAlert',
+  icon: 'undo',
+);
+final _undoPickUp = _transition(
+  'Undo Pick up',
+  'To Deliver',
+  help:
+      'Use this when the POS Upload was marked picked up by mistake. It goes '
+      'back to To Deliver with the same Delivery Note. $_noAlert',
+  icon: 'undo',
+);
+
 class _DeliveryProvider extends PosUploadProvider {
-  static const driverOptions = PosDeliveryDriverOptions(
-    drivers: [
-      PosDeliveryDriver(name: 'DRV-1', fullName: 'Driver One'),
-      PosDeliveryDriver(name: 'DRV-2', fullName: 'Driver Two'),
+  static const driverOptions = WorkflowInputOptions(
+    options: [
+      WorkflowInputOption(value: 'DRV-1', label: 'Driver One'),
+      WorkflowInputOption(value: 'DRV-2', label: 'Driver Two'),
     ],
-    defaultDriver: 'DRV-1',
+    defaultValue: 'DRV-1',
   );
 
   String status = 'Out for Delivery';
   String modified = '2026-11-25 19:20:11.123456';
   bool discoveryFails = false;
-  List<PosDeliveryAction> actions = [
-    PosDeliveryAction.deliveryReturn,
-    PosDeliveryAction.delivered,
-  ];
-  Completer<PosDeliveryDriverOptions>? pendingDrivers;
+  List<WorkflowAction> actions = [_deliveryReturn, _delivered];
+  Completer<WorkflowInputOptions>? pendingDrivers;
   Completer<PosUpload>? pendingApply;
   DioException? applyError;
   int documentReads = 0;
   int actionReads = 0;
   int auditReads = 0;
-  final driverRequests = <PosDeliveryAction>[];
-  final applied = <(PosDeliveryAction, PosDeliverySelection)>[];
+  final driverRequests = <WorkflowAction>[];
+  final applied = <(WorkflowAction, Map<String, String>)>[];
   final appliedRevisions = <String>[];
 
   Map<String, dynamic> _pos(String name) => {
@@ -81,16 +188,17 @@ class _DeliveryProvider extends PosUploadProvider {
   }
 
   @override
-  Future<List<PosDeliveryAction>> getDeliveryActions(String name) async {
+  Future<List<WorkflowAction>> getDeliveryActions(String name) async {
     actionReads++;
     if (discoveryFails) throw StateError('Transition discovery denied');
     return actions;
   }
 
   @override
-  Future<PosDeliveryDriverOptions> getDeliveryDrivers(
+  Future<WorkflowInputOptions> getActionInputOptions(
     String name,
-    PosDeliveryAction action,
+    WorkflowAction action,
+    WorkflowActionInput input,
   ) async {
     driverRequests.add(action);
     final pending = pendingDrivers;
@@ -100,27 +208,21 @@ class _DeliveryProvider extends PosUploadProvider {
   @override
   Future<PosUpload> applyDeliveryAction(
     PosUpload upload,
-    PosDeliveryAction action,
-    PosDeliverySelection selection,
+    WorkflowAction action,
+    Map<String, String> values,
   ) async {
-    applied.add((action, selection));
+    applied.add((action, values));
     appliedRevisions.add(upload.modified);
     if (applyError case final error?) throw error;
     if (pendingApply case final pending?) return pending.future;
-    status = switch (action) {
-      PosDeliveryAction.revertToPending => 'Pending',
-      PosDeliveryAction.complete => 'Completed',
-      PosDeliveryAction.deliveryReturn => 'To Deliver',
-      PosDeliveryAction.undoDispatch => 'To Deliver',
-      PosDeliveryAction.undoPickUp => 'To Deliver',
-      PosDeliveryAction.undoDelivered => 'Out for Delivery',
-      PosDeliveryAction.pickUp => 'Delivered',
-      _ => action.label,
-    };
+    status = action.nextState;
     modified = '2026-11-25 19:20:13.000001';
     actions = [];
     return PosUpload.fromJson(_pos(upload.name));
   }
+
+  @override
+  Future<void> loadWorkflowStates() async {}
 
   @override
   Future<Map<String, dynamic>?> getDeliveryDocinfo(String name) async {
@@ -190,20 +292,31 @@ Map<String, dynamic> _serverMessage(String message) => {
   ]),
 };
 
-Future<PosDeliverySelection?> _selectDriver(
-  PosDeliveryDriverOptions options,
-) async => PosDeliverySelection(driver: options.defaultDriver!);
+Future<Map<String, String>?> _selectDriver(
+  Map<String, WorkflowInputOptions> options,
+) async => {
+  'pos_delivery_driver': options['pos_delivery_driver']!.defaultValue!,
+};
 
-Finder _action(PosDeliveryAction action) => find.byWidgetPredicate(
+/// The dropdown of a sheet input.
+Finder _dropdown(String fieldname) => find.descendant(
+  of: find.byKey(ValueKey('workflow-input-$fieldname')),
+  matching: find.byType(DropdownButton<String>),
+);
+
+final _driver = _dropdown('pos_delivery_driver');
+final _reason = _dropdown('pos_delivery_reason');
+
+Finder _action(WorkflowAction action) => find.byWidgetPredicate(
   (widget) => widget is AsyncFilledButton && widget.label == action.label,
 );
 
-Finder _actionButton(PosDeliveryAction action) => find.descendant(
+Finder _actionButton(WorkflowAction action) => find.descendant(
   of: _action(action),
   matching: find.byWidgetPredicate((widget) => widget is FilledButton),
 );
 
-Finder _actionSpinner(PosDeliveryAction action) => find.descendant(
+Finder _actionSpinner(WorkflowAction action) => find.descendant(
   of: _action(action),
   matching: find.byType(CircularProgressIndicator),
 );
@@ -281,7 +394,7 @@ void main() {
   testWidgets('a delivery write refreshes the paged POS list on return', (
     tester,
   ) async {
-    const action = PosDeliveryAction.outForDelivery;
+    final action = _outForDelivery;
     final provider = _PagedDeliveryProvider()
       ..status = 'To Deliver'
       ..actions = [action];
@@ -350,7 +463,7 @@ void main() {
     final provider = _DeliveryProvider()
       ..status = 'Pending'
       ..discoveryFails = true
-      ..actions = [PosDeliveryAction.outForDelivery];
+      ..actions = [_outForDelivery];
     final controller = await pumpForm(tester, provider);
 
     expect(find.byType(AsyncFilledButton), findsNothing);
@@ -365,7 +478,7 @@ void main() {
     provider.discoveryFails = false;
     await tester.tap(find.byTooltip('Retry delivery actions'));
     await tester.pumpAndSettle();
-    expect(_action(PosDeliveryAction.outForDelivery), findsOneWidget);
+    expect(_action(_outForDelivery), findsOneWidget);
     expect(find.byTooltip('Retry delivery actions'), findsNothing);
     expect(provider.applied, isEmpty);
   });
@@ -376,9 +489,9 @@ void main() {
     final provider = _DeliveryProvider();
     await pumpForm(tester, provider);
 
-    await tester.tap(_action(PosDeliveryAction.deliveryReturn));
+    await tester.tap(_action(_deliveryReturn));
     await _animateOverlay(tester);
-    final driver = find.byType(DropdownButton<String>);
+    final driver = _driver;
     expect(tester.widget<DropdownButton<String>>(driver).value, 'DRV-1');
     expect(tester.widget<FilledButton>(_confirm).onPressed, isNull);
 
@@ -389,7 +502,7 @@ void main() {
     expect(tester.widget<DropdownButton<String>>(driver).value, 'DRV-2');
     expect(tester.widget<FilledButton>(_confirm).onPressed, isNull);
 
-    await tester.tap(find.byType(DropdownButton<PosDeliveryReason>));
+    await tester.tap(_reason);
     await _animateOverlay(tester);
     await tester.tap(find.text('Rejected').last);
     await _animateOverlay(tester);
@@ -397,20 +510,20 @@ void main() {
     await tester.pumpAndSettle();
 
     final (action, selection) = provider.applied.single;
-    expect(action, PosDeliveryAction.deliveryReturn);
-    expect(selection.driver, 'DRV-2');
-    expect(selection.reason, PosDeliveryReason.rejected);
+    expect(action, _deliveryReturn);
+    expect(selection['pos_delivery_driver'], 'DRV-2');
+    expect(selection['pos_delivery_reason'], 'Rejected');
   });
 
   testWidgets('dismissing a driver sheet sends no action', (tester) async {
     final provider = _DeliveryProvider();
     final controller = await pumpForm(tester, provider);
 
-    await tester.ensureVisible(_action(PosDeliveryAction.delivered));
-    await tester.tap(_action(PosDeliveryAction.delivered));
+    await tester.ensureVisible(_action(_delivered));
+    await tester.tap(_action(_delivered));
     await _animateOverlay(tester);
-    expect(find.byType(DropdownButton<String>), findsOneWidget);
-    expect(find.byType(DropdownButton<PosDeliveryReason>), findsNothing);
+    expect(_driver, findsOneWidget);
+    expect(_reason, findsNothing);
     expect(tester.widget<FilledButton>(_confirm).onPressed, isNotNull);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -423,7 +536,7 @@ void main() {
   testWidgets('Revert to Pending confirms without asking for a driver', (
     tester,
   ) async {
-    const action = PosDeliveryAction.revertToPending;
+    final action = _revertToPending;
     final provider = _DeliveryProvider()
       ..status = 'In Progress'
       ..actions = [action];
@@ -448,13 +561,16 @@ void main() {
     expect(provider.driverRequests, isEmpty);
     final (applied, selection) = provider.applied.single;
     expect(applied, action);
-    expect(selection.driver, isNull);
-    expect(selection.reason, isNull);
-    expect(find.text('POS Upload reverted to Pending'), findsOneWidget);
+    expect(selection['pos_delivery_driver'], isNull);
+    expect(selection['pos_delivery_reason'], isNull);
+    expect(
+      find.text('Revert to Pending recorded: now Pending'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('cancelling Revert to Pending sends nothing', (tester) async {
-    const action = PosDeliveryAction.revertToPending;
+    final action = _revertToPending;
     final provider = _DeliveryProvider()
       ..status = 'In Progress'
       ..actions = [action];
@@ -472,7 +588,7 @@ void main() {
   });
 
   testWidgets('Complete confirms without asking for a driver', (tester) async {
-    const action = PosDeliveryAction.complete;
+    final action = _complete;
     final provider = _DeliveryProvider()
       ..status = 'Delivered'
       ..actions = [action];
@@ -500,14 +616,14 @@ void main() {
     expect(provider.driverRequests, isEmpty);
     final (applied, selection) = provider.applied.single;
     expect(applied, action);
-    expect(selection.driver, isNull);
-    expect(selection.reason, isNull);
+    expect(selection['pos_delivery_driver'], isNull);
+    expect(selection['pos_delivery_reason'], isNull);
     expect(provider.status, 'Completed');
-    expect(find.text('POS Upload marked Completed'), findsOneWidget);
+    expect(find.text('Complete recorded: now Completed'), findsOneWidget);
   });
 
   testWidgets('cancelling Complete sends nothing', (tester) async {
-    const action = PosDeliveryAction.complete;
+    final action = _complete;
     final provider = _DeliveryProvider()
       ..status = 'Delivered'
       ..actions = [action];
@@ -524,28 +640,28 @@ void main() {
   });
 
   Finder pickUpField() =>
-      find.byKey(const ValueKey('pos-pick-up-collected-by'));
+      find.byKey(const ValueKey('workflow-input-pos_delivery_collected_by'));
 
   testWidgets('Pick up sits next to Out for Delivery and records the name', (
     tester,
   ) async {
     final provider = _DeliveryProvider()
       ..status = 'To Deliver'
-      ..actions = [PosDeliveryAction.outForDelivery, PosDeliveryAction.pickUp];
+      ..actions = [_outForDelivery, _pickUp];
     await pumpForm(tester, provider);
 
-    expect(_action(PosDeliveryAction.outForDelivery), findsOneWidget);
+    expect(_action(_outForDelivery), findsOneWidget);
     expect(
       find.descendant(
-        of: _action(PosDeliveryAction.pickUp),
+        of: _action(_pickUp),
         matching: find.byIcon(Icons.storefront_outlined),
       ),
       findsOneWidget,
     );
     // The header row scrolls sideways on a narrow phone.
-    await tester.ensureVisible(_action(PosDeliveryAction.pickUp));
+    await tester.ensureVisible(_action(_pickUp));
     await tester.pumpAndSettle();
-    await tester.tap(_action(PosDeliveryAction.pickUp));
+    await tester.tap(_action(_pickUp));
     await _animateOverlay(tester);
     final sheet = find.byType(BottomSheet);
     expect(sheet, findsOneWidget);
@@ -554,48 +670,45 @@ void main() {
       findsNothing,
     );
     expect(find.textContaining('no driver is recorded'), findsOneWidget);
-    expect(
-      tester.widget<TextField>(pickUpField()).maxLength,
-      PosDeliveryAction.collectorMaxLength,
-    );
+    expect(tester.widget<TextField>(pickUpField()).maxLength, 140);
     await tester.enterText(pickUpField(), '  Ali   Khan ');
     await tester.tap(_confirm);
     await tester.pumpAndSettle();
 
     expect(provider.driverRequests, isEmpty);
     final (applied, selection) = provider.applied.single;
-    expect(applied, PosDeliveryAction.pickUp);
-    expect(selection.collectedBy, 'Ali Khan');
-    expect(selection.driver, isNull);
-    expect(selection.reason, isNull);
+    expect(applied, _pickUp);
+    expect(selection['pos_delivery_collected_by'], 'Ali Khan');
+    expect(selection['pos_delivery_driver'], isNull);
+    expect(selection['pos_delivery_reason'], isNull);
     expect(provider.status, 'Delivered');
-    expect(find.text('Pick up recorded'), findsOneWidget);
+    expect(find.text('Pick up recorded: now Delivered'), findsOneWidget);
   });
 
   testWidgets('Pick up without a name sends no Collected by', (tester) async {
     final provider = _DeliveryProvider()
       ..status = 'To Deliver'
-      ..actions = [PosDeliveryAction.pickUp];
+      ..actions = [_pickUp];
     await pumpForm(tester, provider);
 
-    await tester.tap(_action(PosDeliveryAction.pickUp));
+    await tester.tap(_action(_pickUp));
     await _animateOverlay(tester);
     await tester.enterText(pickUpField(), '   ');
     await tester.tap(_confirm);
     await tester.pumpAndSettle();
 
     final (applied, selection) = provider.applied.single;
-    expect(applied, PosDeliveryAction.pickUp);
-    expect(selection.collectedBy, isNull);
+    expect(applied, _pickUp);
+    expect(selection['pos_delivery_collected_by'], isNull);
   });
 
   testWidgets('cancelling Pick up sends nothing', (tester) async {
     final provider = _DeliveryProvider()
       ..status = 'To Deliver'
-      ..actions = [PosDeliveryAction.pickUp];
+      ..actions = [_pickUp];
     final controller = await pumpForm(tester, provider);
 
-    await tester.tap(_action(PosDeliveryAction.pickUp));
+    await tester.tap(_action(_pickUp));
     await _animateOverlay(tester);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -610,11 +723,11 @@ void main() {
   ) async {
     final provider = _DeliveryProvider()
       ..status = 'To Deliver'
-      ..actions = [PosDeliveryAction.outForDelivery];
+      ..actions = [_outForDelivery];
     await pumpForm(tester, provider);
 
-    expect(_action(PosDeliveryAction.outForDelivery), findsOneWidget);
-    expect(_action(PosDeliveryAction.pickUp), findsNothing);
+    expect(_action(_outForDelivery), findsOneWidget);
+    expect(_action(_pickUp), findsNothing);
   });
 
   for (final brightness in Brightness.values) {
@@ -623,11 +736,11 @@ void main() {
     ) async {
       final provider = _DeliveryProvider()
         ..status = 'To Deliver'
-        ..actions = [PosDeliveryAction.pickUp];
+        ..actions = [_pickUp];
       await pumpForm(tester, provider, brightness: brightness);
       final scheme = AppScheme.of(brightness);
 
-      await tester.tap(_action(PosDeliveryAction.pickUp));
+      await tester.tap(_action(_pickUp));
       await _animateOverlay(tester);
       final sheet = find.byType(BottomSheet);
       final sheetFill = tester.widget<BottomSheet>(sheet).backgroundColor!;
@@ -653,25 +766,25 @@ void main() {
 
   for (final (action, from, to, copy, toast) in [
     (
-      PosDeliveryAction.undoDispatch,
+      _undoDispatch,
       'Out for Delivery',
       'To Deliver',
       'goes back to To Deliver',
-      'Dispatch undone: back to To Deliver',
+      'Undo Dispatch recorded: now To Deliver',
     ),
     (
-      PosDeliveryAction.undoDelivered,
+      _undoDelivered,
       'Delivered',
       'Out for Delivery',
       'goes back to Out for Delivery',
-      'Delivery undone: back to Out for Delivery',
+      'Undo Delivered recorded: now Out for Delivery',
     ),
     (
-      PosDeliveryAction.undoPickUp,
+      _undoPickUp,
       'Delivered',
       'To Deliver',
       'marked picked up by mistake',
-      'Pick up undone: back to To Deliver',
+      'Undo Pick up recorded: now To Deliver',
     ),
   ]) {
     testWidgets(
@@ -717,36 +830,126 @@ void main() {
         expect(provider.driverRequests, isEmpty);
         final (applied, selection) = provider.applied.single;
         expect(applied, action);
-        expect(selection.driver, isNull);
-        expect(selection.reason, isNull);
+        expect(selection['pos_delivery_driver'], isNull);
+        expect(selection['pos_delivery_reason'], isNull);
         expect(provider.status, to);
         expect(find.text(toast), findsOneWidget);
       },
     );
   }
 
-  for (final status in ['Out for Delivery', 'Delivered']) {
-    testWidgets('Revert to Pending is not offered from $status', (
-      tester,
-    ) async {
-      // A server that still lists the transition must not strand the POS
-      // Upload in Pending behind its submitted Delivery Note.
-      final provider = _DeliveryProvider()
-        ..status = status
-        ..actions = [
-          PosDeliveryAction.revertToPending,
-          PosDeliveryAction.undoDispatch,
-        ];
-      final controller = await pumpForm(tester, provider);
+  testWidgets('the app shows every action the server offers, as offered', (
+    tester,
+  ) async {
+    // Which actions apply in which state is the workflow's business: the
+    // app neither adds nor drops any.
+    final provider = _DeliveryProvider()
+      ..status = 'Out for Delivery'
+      ..actions = [_revertToPending, _undoDispatch];
+    final controller = await pumpForm(tester, provider);
 
-      expect(controller.deliveryActions, [PosDeliveryAction.undoDispatch]);
-      expect(_action(PosDeliveryAction.revertToPending), findsNothing);
-      expect(_action(PosDeliveryAction.undoDispatch), findsOneWidget);
-    });
-  }
+    expect(controller.deliveryActions, [_revertToPending, _undoDispatch]);
+    expect(_action(_revertToPending), findsOneWidget);
+    expect(_action(_undoDispatch), findsOneWidget);
+  });
+
+  testWidgets('an action the app has never seen confirms and applies', (
+    tester,
+  ) async {
+    // Added on the server with no description at all: no inputs, no help,
+    // no icon. It still works, with a plain arrow and a generic confirm.
+    final hold = _transition('Put on Hold', 'On Hold');
+    final provider = _DeliveryProvider()
+      ..status = 'To Deliver'
+      ..actions = [hold];
+    await pumpForm(tester, provider);
+
+    expect(
+      find.descendant(
+        of: _action(hold),
+        matching: find.byIcon(Icons.arrow_forward),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(_action(hold));
+    await _animateOverlay(tester);
+    final sheet = find.byType(BottomSheet);
+    expect(
+      find.descendant(of: sheet, matching: find.text('It moves to On Hold.')),
+      findsOneWidget,
+    );
+    await tester.tap(_confirm);
+    await tester.pumpAndSettle();
+
+    expect(provider.driverRequests, isEmpty);
+    final (applied, values) = provider.applied.single;
+    expect(applied, hold);
+    expect(values, isEmpty);
+    expect(find.text('Put on Hold recorded: now On Hold'), findsOneWidget);
+  });
+
+  testWidgets('a new action with a text input sends what was typed', (
+    tester,
+  ) async {
+    final note = _transition(
+      'Hand to Courier',
+      'Out for Delivery',
+      inputs: [
+        {
+          'fieldname': 'courier_reference',
+          'label': 'Courier reference',
+          'fieldtype': 'Data',
+          'reqd': 1,
+        },
+      ],
+      help: 'A courier takes the goods.',
+    );
+    final provider = _DeliveryProvider()
+      ..status = 'To Deliver'
+      ..actions = [note];
+    await pumpForm(tester, provider);
+
+    await tester.tap(_action(note));
+    await _animateOverlay(tester);
+    expect(tester.widget<FilledButton>(_confirm).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const ValueKey('workflow-input-courier_reference')),
+      ' AWB  123 ',
+    );
+    await tester.pump();
+    await tester.tap(_confirm);
+    await tester.pumpAndSettle();
+
+    expect(provider.applied.single.$2, {'courier_reference': 'AWB 123'});
+  });
+
+  testWidgets('an input this app cannot draw blocks the action with a hint', (
+    tester,
+  ) async {
+    final photo = _transition(
+      'Proof of Delivery',
+      'Delivered',
+      inputs: [
+        {'fieldname': 'pod', 'label': 'Photo', 'fieldtype': 'Attach Image'},
+      ],
+    );
+    final provider = _DeliveryProvider()
+      ..status = 'Out for Delivery'
+      ..actions = [photo];
+    final controller = await pumpForm(tester, provider);
+
+    expect(_action(photo), findsOneWidget);
+    await tester.tap(_action(photo));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.textContaining('Update the app to use it.'), findsOneWidget);
+    expect(provider.applied, isEmpty);
+    expect(controller.deliveryActionBusy.value, isFalse);
+  });
 
   testWidgets('cancelling Undo Delivered sends nothing', (tester) async {
-    const action = PosDeliveryAction.undoDelivered;
+    final action = _undoDelivered;
     final provider = _DeliveryProvider()
       ..status = 'Delivered'
       ..actions = [action];
@@ -768,7 +971,7 @@ void main() {
           ? 'a changed revision is validated by the server after confirmation'
           : 'the driver sheet can confirm after a same-revision reload',
       (tester) async {
-        const action = PosDeliveryAction.outForDelivery;
+        final action = _outForDelivery;
         const changedMessage =
             'This POS Upload changed. Reload it and use Actions again.';
         final provider = _DeliveryProvider()
@@ -779,7 +982,7 @@ void main() {
 
         await tester.tap(_action(action));
         await _animateOverlay(tester);
-        await tester.tap(find.byType(DropdownButton<String>));
+        await tester.tap(_driver);
         await _animateOverlay(tester);
         await tester.tap(find.text('Driver Two').last);
         await _animateOverlay(tester);
@@ -801,10 +1004,10 @@ void main() {
 
         expect(provider.appliedRevisions, [originalRevision]);
         expect(provider.applied.single.$1, action);
-        expect(provider.applied.single.$2.driver, 'DRV-2');
+        expect(provider.applied.single.$2['pos_delivery_driver'], 'DRV-2');
         final notice = revisionChanged
             ? '$changedMessage Try again.'
-            : 'Delivery action recorded';
+            : 'Out for Delivery recorded';
         expect(find.text(notice), findsOneWidget);
         expect(controller.deliveryActionBusy.value, isFalse);
       },
@@ -819,10 +1022,7 @@ void main() {
       ..applyError = _applyFailure(417, _serverMessage(message));
     final controller = await pumpForm(tester, provider);
 
-    await controller.runDeliveryAction(
-      PosDeliveryAction.delivered,
-      _selectDriver,
-    );
+    await controller.runDeliveryAction(_delivered, _selectDriver);
     await tester.pumpAndSettle();
 
     expect(find.text(message), findsOneWidget);
@@ -853,17 +1053,14 @@ void main() {
       final provider = _DeliveryProvider()..applyError = error;
       final controller = await pumpForm(tester, provider);
       provider.status = 'To Deliver';
-      provider.actions = [PosDeliveryAction.outForDelivery];
+      provider.actions = [_outForDelivery];
 
-      await controller.runDeliveryAction(
-        PosDeliveryAction.delivered,
-        _selectDriver,
-      );
+      await controller.runDeliveryAction(_delivered, _selectDriver);
       await tester.pumpAndSettle();
 
       expect(find.text(notice), findsOneWidget);
       expect(controller.posUpload.value?.status, 'To Deliver');
-      expect(controller.deliveryActions, [PosDeliveryAction.outForDelivery]);
+      expect(controller.deliveryActions, [_outForDelivery]);
       expect(provider.documentReads, 2);
       expect(provider.actionReads, 2);
       expect(provider.auditReads, 2);
@@ -877,14 +1074,11 @@ void main() {
     final provider = _DeliveryProvider()..pendingApply = pending;
     final controller = await pumpForm(tester, provider);
 
-    final applying = controller.runDeliveryAction(
-      PosDeliveryAction.delivered,
-      _selectDriver,
-    );
+    final applying = controller.runDeliveryAction(_delivered, _selectDriver);
     await tester.pump();
     expect(provider.applied, hasLength(1));
     provider.status = 'To Deliver';
-    provider.actions = [PosDeliveryAction.outForDelivery];
+    provider.actions = [_outForDelivery];
     await controller.reloadDocument();
     pending.complete(
       PosUpload.fromJson({'name': controller.name, 'status': 'Delivered'}),
@@ -893,9 +1087,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.posUpload.value?.status, 'To Deliver');
-    expect(controller.deliveryActions, [PosDeliveryAction.outForDelivery]);
+    expect(controller.deliveryActions, [_outForDelivery]);
     expect(provider.documentReads, 2);
-    expect(find.text('Delivery action recorded'), findsNothing);
+    expect(find.textContaining(' recorded'), findsNothing);
     expect(controller.deliveryActionBusy.value, isFalse);
   });
 
@@ -905,9 +1099,9 @@ void main() {
     final pending = Completer<PosUpload>();
     final provider = _DeliveryProvider()
       ..pendingApply = pending
-      ..actions = [PosDeliveryAction.delivered];
+      ..actions = [_delivered];
     final controller = await pumpForm(tester, provider);
-    await tester.tap(_action(PosDeliveryAction.delivered));
+    await tester.tap(_action(_delivered));
     await _animateOverlay(tester);
     await tester.tap(_confirm);
     await _animateOverlay(tester);
@@ -923,7 +1117,7 @@ void main() {
 
     expect(controller.posUpload.value?.status, 'Out for Delivery');
     expect(provider.documentReads, 1);
-    expect(find.text('Delivery action recorded'), findsNothing);
+    expect(find.textContaining(' recorded'), findsNothing);
     expect(controller.deliveryActionBusy.value, isFalse);
   });
 
@@ -932,11 +1126,11 @@ void main() {
   ) async {
     final pending = Completer<PosUpload>();
     final provider = _DeliveryProvider()
-      ..pendingDrivers = Completer<PosDeliveryDriverOptions>()
+      ..pendingDrivers = Completer<WorkflowInputOptions>()
       ..pendingApply = pending;
     final controller = await pumpForm(tester, provider);
-    const action = PosDeliveryAction.delivered;
-    const other = PosDeliveryAction.deliveryReturn;
+    final action = _delivered;
+    final other = _deliveryReturn;
 
     // Invoke both controls before their disabled state can repaint.
     final sendSelected = tester.widget<FilledButton>(_actionButton(action));
@@ -996,7 +1190,7 @@ void main() {
       final pending = Completer<PosUpload>();
       final provider = _DeliveryProvider()..pendingApply = pending;
       await pumpForm(tester, provider, brightness: brightness);
-      const action = PosDeliveryAction.deliveryReturn;
+      final action = _deliveryReturn;
       final scheme = AppScheme.of(brightness);
       final buttonStyle = tester
           .widget<FilledButton>(_actionButton(action))
@@ -1008,7 +1202,7 @@ void main() {
       await tester.tap(_action(action));
       await _animateOverlay(tester);
       expect(_actionSpinner(action), findsNothing);
-      expect(_actionSpinner(PosDeliveryAction.delivered), findsNothing);
+      expect(_actionSpinner(_delivered), findsNothing);
 
       final sheet = find.byType(BottomSheet);
       final sheetFill = tester.widget<BottomSheet>(sheet).backgroundColor!;
@@ -1020,9 +1214,7 @@ void main() {
         _contrast(title.style!.color!, sheetFill),
         greaterThanOrEqualTo(4.5),
       );
-      final select = tester.widget<DropdownButton<String>>(
-        find.byType(DropdownButton<String>),
-      );
+      final select = tester.widget<DropdownButton<String>>(_driver);
       expect(
         _contrast(select.style!.color!, select.dropdownColor!),
         greaterThanOrEqualTo(4.5),
@@ -1045,7 +1237,7 @@ void main() {
         greaterThanOrEqualTo(4.5),
       );
 
-      await tester.tap(find.byType(DropdownButton<PosDeliveryReason>));
+      await tester.tap(_reason);
       await _animateOverlay(tester);
       await tester.tap(find.text('Rejected').last);
       await _animateOverlay(tester);
@@ -1058,10 +1250,10 @@ void main() {
         _contrast(spinner.color!, scheme.primary),
         greaterThanOrEqualTo(4.5),
       );
-      expect(_actionSpinner(PosDeliveryAction.delivered), findsNothing);
+      expect(_actionSpinner(_delivered), findsNothing);
 
       provider.status = 'To Deliver';
-      provider.actions = [PosDeliveryAction.outForDelivery];
+      provider.actions = [_outForDelivery];
       pending.complete(PosUpload.fromJson(provider._pos('PU-0001')));
       await tester.pumpAndSettle();
     });

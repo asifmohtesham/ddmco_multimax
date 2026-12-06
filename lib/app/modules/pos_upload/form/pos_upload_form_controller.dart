@@ -13,9 +13,9 @@ import 'package:multimax/app/data/mixins/optimistic_locking_mixin.dart';
 import 'package:multimax/app/data/mixins/realtime_sync_mixin.dart';
 import 'package:multimax/app/data/models/delivery_note_model.dart';
 import 'package:multimax/app/data/models/packing_slip_model.dart';
-import 'package:multimax/app/data/models/pos_upload_delivery.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/data/models/stock_entry_model.dart';
+import 'package:multimax/app/data/models/workflow_action.dart';
 import 'package:multimax/app/data/providers/delivery_note_provider.dart';
 import 'package:multimax/app/data/providers/packing_slip_provider.dart';
 import 'package:multimax/app/data/providers/pos_upload_provider.dart';
@@ -446,10 +446,10 @@ class PosUploadFormController extends GetxController
   var isLoading = true.obs;
   var posUpload = Rx<PosUpload?>(null);
 
-  final deliveryActions = <PosDeliveryAction>[].obs;
+  final deliveryActions = <WorkflowAction>[].obs;
   final deliveryActionBusy = false.obs;
   final _deliveryActionRequest =
-      Rxn<({PosDeliveryAction action, bool confirmed})>();
+      Rxn<({WorkflowAction action, bool confirmed})>();
   final deliveryActionDiscoveryFailed = false.obs;
   final posDeliveryDocinfo = Rxn<Map<String, dynamic>>();
   final _deliveryActionsReady = false.obs;
@@ -461,7 +461,7 @@ class PosUploadFormController extends GetxController
   bool get isRetryingDeliveryActions =>
       deliveryActionBusy.value && _deliveryActionRequest.value == null;
 
-  bool isApplyingDeliveryAction(PosDeliveryAction action) {
+  bool isApplyingDeliveryAction(WorkflowAction action) {
     final request = _deliveryActionRequest.value;
     return request?.action == action && request?.confirmed == true;
   }
@@ -673,6 +673,8 @@ class PosUploadFormController extends GetxController
   void onInit() {
     super.onInit();
     unawaited(fetchPosUpload());
+    // A state the server workflow adds takes its Desk colour on the pill.
+    unawaited(_provider.loadWorkflowStates());
   }
 
   @override
@@ -739,16 +741,9 @@ class PosUploadFormController extends GetxController
     try {
       final actions = await _provider.getDeliveryActions(name);
       if (!_isCurrentDocument(generation)) return;
-      // Revert to Pending is a dead end once the Delivery Note is submitted:
-      // nothing moves the POS Upload on from Pending again. A server that
-      // still offers it there is ignored; the Undo corrections are the way back.
-      final status = posUpload.value?.status;
-      final submitted = status == 'Out for Delivery' || status == 'Delivered';
-      deliveryActions.assignAll([
-        for (final action in actions)
-          if (!(submitted && action == PosDeliveryAction.revertToPending))
-            action,
-      ]);
+      // Shown exactly as the server offers them: which actions apply in which
+      // state is the workflow's business, not the app's.
+      deliveryActions.assignAll(actions);
       deliveryActionDiscoveryFailed.value = false;
       _deliveryActionsReady.value = true;
     } catch (_) {
@@ -778,12 +773,17 @@ class PosUploadFormController extends GetxController
     }
   }
 
+  /// Applies [action] after the user confirms it. An action with inputs
+  /// first loads the choices of its Link inputs, then [collect] shows the
+  /// form (or, with no inputs, a confirmation) and returns the values by
+  /// fieldname, or `null` when dismissed.
   Future<void> runDeliveryAction(
-    PosDeliveryAction action,
-    Future<PosDeliverySelection?> Function(PosDeliveryDriverOptions) select, {
+    WorkflowAction action,
+    Future<Map<String, String>?> Function(
+      Map<String, WorkflowInputOptions> options,
+    )
+    collect, {
     bool Function()? isFormCurrent,
-    Future<bool?> Function()? confirm,
-    Future<PosDeliverySelection?> Function()? collect,
   }) async {
     final upload = posUpload.value;
     if (deliveryActionBusy.value ||
@@ -798,43 +798,37 @@ class PosUploadFormController extends GetxController
 
     bool isActiveForm() => !isClosed && (isFormCurrent?.call() ?? true);
     if (!isActiveForm()) return;
+    final unsupported = action.unsupportedReason;
+    if (unsupported != null) {
+      GlobalSnackbar.warning(
+        message: '${action.label} cannot be used in this app. $unsupported',
+      );
+      return;
+    }
     _deliveryActionRequest.value = (action: action, confirmed: false);
     deliveryActionBusy.value = true;
     int? applyGeneration;
     try {
-      final PosDeliverySelection selection;
-      if (action.requiresDriver) {
-        final options = await _provider.getDeliveryDrivers(upload.name, action);
+      final options = <String, WorkflowInputOptions>{};
+      for (final input in action.inputs) {
+        if (input.type != WorkflowInputType.link) continue;
+        options[input.fieldname] = await _provider.getActionInputOptions(
+          upload.name,
+          action,
+          input,
+        );
         if (!isActiveForm()) return;
-        final selected = await select(options);
-        if (!isActiveForm() || selected == null) return;
-        if (!options.drivers.any((driver) => driver.name == selected.driver) ||
-            (action.requiresReason && selected.reason == null)) {
-          return;
-        }
-        selection = selected;
-      } else if (action.acceptsCollector) {
-        // Pick up takes no driver, only an optional "Collected by" name.
-        final selected = await collect?.call();
-        if (!isActiveForm() || selected == null) return;
-        selection = selected;
-      } else {
-        // Revert to Pending, Complete and the Undo corrections take no
-        // driver; they only need a confirmation.
-        if (await confirm?.call() != true || !isActiveForm()) return;
-        selection = const PosDeliverySelection();
       }
+      final values = await collect(options);
+      if (!isActiveForm() || values == null) return;
+      if (!_validActionValues(action, options, values)) return;
 
       // A reload while the sheet is open can leave the revision unchanged.
       // Submit the original revision and fence replies from before a later reload.
       final generation = _documentGeneration;
       applyGeneration = generation;
       _deliveryActionRequest.value = (action: action, confirmed: true);
-      final saved = await _provider.applyDeliveryAction(
-        upload,
-        action,
-        selection,
-      );
+      final saved = await _provider.applyDeliveryAction(upload, action, values);
       if (Get.isRegistered<PosUploadController>() &&
           !Get.isPrepared<PosUploadController>()) {
         unawaited(
@@ -845,19 +839,17 @@ class PosUploadFormController extends GetxController
       }
       if (!_isCurrentDocument(generation) || !isActiveForm()) return;
       if (await _refreshDocument(savedUpload: saved) && isActiveForm()) {
-        GlobalSnackbar.success(message: action.successMessage);
+        GlobalSnackbar.success(
+          message: saved.status == action.label
+              ? '${action.label} recorded'
+              : '${action.label} recorded: now ${saved.status}',
+        );
       }
     } catch (error) {
       if (!isActiveForm()) return;
       if (applyGeneration == null) {
         GlobalSnackbar.error(
-          message: switch (action) {
-            PosDeliveryAction.revertToPending =>
-              'Unable to revert the POS Upload',
-            PosDeliveryAction.complete => 'Unable to complete the POS Upload',
-            PosDeliveryAction.pickUp => 'Unable to record the pick up',
-            _ => 'Unable to load delivery drivers',
-          },
+          message: 'Unable to load the choices for ${action.label}',
         );
         return;
       }
@@ -867,6 +859,31 @@ class PosUploadFormController extends GetxController
       deliveryActionBusy.value = false;
       _deliveryActionRequest.value = null;
     }
+  }
+
+  /// The sheet already enforces these; this keeps a stale or misbehaving
+  /// sheet from sending what the server would refuse.
+  bool _validActionValues(
+    WorkflowAction action,
+    Map<String, WorkflowInputOptions> options,
+    Map<String, String> values,
+  ) {
+    for (final input in action.inputs) {
+      final value = values[input.fieldname]?.trim() ?? '';
+      if (value.isEmpty) {
+        if (input.required) return false;
+        continue;
+      }
+      final valid = switch (input.type) {
+        WorkflowInputType.select => input.options.any((o) => o.value == value),
+        WorkflowInputType.link =>
+          options[input.fieldname]?.contains(value) ?? false,
+        WorkflowInputType.data || WorkflowInputType.smallText =>
+          input.maxLength == null || value.length <= input.maxLength!,
+      };
+      if (!valid) return false;
+    }
+    return true;
   }
 
   Future<void> _handleDeliveryActionFailure(

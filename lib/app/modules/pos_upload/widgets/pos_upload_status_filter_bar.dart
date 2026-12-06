@@ -7,7 +7,7 @@ import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/pos_upload/pos_upload_controller.dart';
 
 /// One-tap status facet rendered above the POS Upload list: an 'All' chip
-/// plus one chip per [PosUpload.statusOptions] entry, each carrying its
+/// plus one chip per [PosUpload.statuses] entry (built-in statuses plus any the server workflow adds), each carrying its
 /// status-ramp dot so the row reads at a glance. Tapping a status applies
 /// it as the list's status filter, tapping it again (or 'All') clears it;
 /// other active filters are preserved. Stays in sync with the filter
@@ -28,10 +28,10 @@ class PosUploadStatusFilterBar extends StatelessWidget {
         border: Border(bottom: BorderSide(color: cs.outlineVariant)),
       ),
       child: SizedBox(
-        height: choiceTargetHeight(context, ['All', ...PosUpload.statusOptions]),
+        height: choiceTargetHeight(context, ['All', ...PosUpload.statuses]),
         child: Obx(() {
           final active = controller.activeFilters['status'] as String?;
-          final items = <String?>[null, ...PosUpload.statusOptions];
+          final items = <String?>[null, ...PosUpload.statuses];
           return ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),

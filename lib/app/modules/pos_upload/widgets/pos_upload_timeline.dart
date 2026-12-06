@@ -425,11 +425,15 @@ class _TimelineRow extends StatelessWidget {
     final loading = checkpoint.state == CheckpointState.loading;
     final muted = context.scheme.textMuted;
     final isDeliveryEvent = checkpoint.isDeliveryEvent;
-    final eventAction = PosDeliveryAction.fromLabel(checkpoint.title);
+    // A delivery step whose name has a status colour (Out for Delivery,
+    // Delivered, Delivery Return) reads as a pill; corrections and other
+    // actions stay plain text.
+    final pillEvent =
+        isDeliveryEvent && StatusPill.hasStatusColour(checkpoint.title);
 
     final rows = <Widget>[
-      if (isDeliveryEvent && eventAction != null && eventAction.requiresDriver)
-        StatusPill(status: eventAction.label)
+      if (pillEvent)
+        StatusPill(status: checkpoint.title)
       else
         Text(
           checkpoint.title,
@@ -446,7 +450,8 @@ class _TimelineRow extends StatelessWidget {
       if (isDeliveryEvent) {
         final time = timestamp == null ? null : DateTime.tryParse(timestamp);
         final label = [
-          if (eventAction == null && checkpoint.statusLabel != checkpoint.title)
+          // A plain-text step also names the status it led to.
+          if (!pillEvent && checkpoint.statusLabel != checkpoint.title)
             checkpoint.statusLabel,
           if (time != null)
             _eventTimeFormat.format(time)

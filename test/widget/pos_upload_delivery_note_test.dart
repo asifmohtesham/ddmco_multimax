@@ -5,7 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' hide Response;
-import 'package:multimax/app/data/models/pos_upload_delivery.dart';
+import 'package:multimax/app/data/models/workflow_action.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/data/providers/api_provider.dart';
 import 'package:multimax/app/data/providers/delivery_note_provider.dart';
@@ -274,9 +274,10 @@ void main() {
     expect(find.byTooltip('Retry delivery actions'), findsNothing);
     expect(find.byType(SnackBar), findsNothing);
     expect(find.text('Workflow None not found'), findsNothing);
-    for (final action in PosDeliveryAction.values) {
-      expect(find.byKey(ValueKey(action)), findsNothing);
-    }
+    expect(
+      find.byWidgetPredicate((widget) => widget.key is ValueKey<WorkflowAction>),
+      findsNothing,
+    );
     final dropdown = find.byType(DropdownButton<String>);
     final statusField = tester.widget<DropdownButton<String>>(dropdown);
     expect(statusField.onChanged, isNotNull);

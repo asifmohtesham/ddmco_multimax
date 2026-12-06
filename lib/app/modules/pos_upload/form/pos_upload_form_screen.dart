@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:multimax/app/data/models/pos_upload_delivery.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/modules/global_widgets/async_action_buttons.dart';
@@ -10,7 +9,7 @@ import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
 import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/global_widgets/realtime_sync_status_icon.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
-import 'package:multimax/app/modules/pos_upload/widgets/pos_delivery_action_sheet.dart';
+import 'package:multimax/app/modules/global_widgets/workflow_action_sheet.dart';
 import 'package:multimax/app/modules/pos_upload/widgets/pos_upload_timeline.dart';
 
 class PosUploadFormScreen extends GetView<PosUploadFormController> {
@@ -145,29 +144,18 @@ class PosUploadFormScreen extends GetView<PosUploadFormController> {
                       showSpinnerWhenBusy: () =>
                           controller.isApplyingDeliveryAction(action),
                       label: action.label,
-                      icon: Icon(switch (action) {
-                        PosDeliveryAction.revertToPending ||
-                        PosDeliveryAction.undoDispatch ||
-                        PosDeliveryAction.undoDelivered ||
-                        PosDeliveryAction.undoPickUp => Icons.undo,
-                        PosDeliveryAction.complete => Icons.task_alt,
-                        PosDeliveryAction.pickUp => Icons.storefront_outlined,
-                        _ => Icons.local_shipping_outlined,
-                      }, size: 18),
+                      icon: Icon(workflowActionIcon(action.icon), size: 18),
                       style: style,
                       spinnerColor: colors.onPrimary,
                       onPressed: () => controller.runDeliveryAction(
                         action,
-                        (options) => showPosDeliveryActionSheet(
+                        (options) => showWorkflowActionSheet(
                           context,
                           action,
-                          options,
+                          options: options,
                         ),
                         isFormCurrent: () =>
                             context.mounted && (route?.isCurrent ?? true),
-                        confirm: () =>
-                            showPosConfirmActionSheet(context, action),
-                        collect: () => showPosPickUpSheet(context),
                       ),
                     ),
                   ),
