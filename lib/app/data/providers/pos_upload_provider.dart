@@ -21,14 +21,13 @@ class PosUploadProvider {
       filters.remove('docstatus');
     }
 
-    return _apiProvider.getDocumentList(
-      'POS Upload',
+    // Also asks for `total_stock_qty` where the site has it.
+    return _apiProvider.getPosUploadList(
       limit: limit,
       limitStart: limitStart,
       filters: filters,
       orFilterTuples: orFilterTuples,
       orderBy: orderBy,
-      // Added 'total_qty'
       fields: ['name', 'customer', 'date', 'modified', 'status', 'total_qty'],
     );
   }

@@ -219,6 +219,7 @@ class ApiProvider {
     _baseUrl = url;
     _stockBalanceUsesListFilters = null;
     _erpNextVersion = null;
+    _posUploadHasTotalStockQty = null;
     clearDeskHtml();
     if (_dioInitialised) {
       _dio.options.baseUrl = _baseUrl;
@@ -2817,8 +2818,71 @@ class ApiProvider {
   Future<Response> getDeliveryNote(String name) async => getDocument('Delivery Note', name);
   Future<Response> getPosUploads({int limit = 20, int limitStart = 0, Map<String, dynamic>? filters}) async {
     if (filters != null && filters.containsKey('docstatus')) filters.remove('docstatus');
-    return getDocumentList('POS Upload', limit: limit, limitStart: limitStart, filters: filters, fields: ['name', 'total_qty']);
+    return getPosUploadList(limit: limit, limitStart: limitStart, filters: filters, fields: ['name', 'total_qty']);
   }
+
+  // Whether this site's POS Upload has `total_stock_qty`; null until a list
+  // request has told. Older sites keep the pieces total only in `total_qty`.
+  bool? _posUploadHasTotalStockQty;
+
+  /// A POS Upload list naming [fields] plus `total_stock_qty`, which only
+  /// sites with the ERPNext-style field names have. A server without it
+  /// rejects the request; see [withOptionalListField] for the retry.
+  Future<Response> getPosUploadList({
+    required List<String> fields,
+    int limit = 20,
+    int limitStart = 0,
+    Map<String, dynamic>? filters,
+    List<List<dynamic>>? orFilterTuples,
+    String orderBy = 'modified desc',
+  }) {
+    return withOptionalListField(
+      known: _posUploadHasTotalStockQty,
+      remember: (hasField) => _posUploadHasTotalStockQty = hasField,
+      request: (withField) => getDocumentList(
+        'POS Upload',
+        limit: limit,
+        limitStart: limitStart,
+        filters: filters,
+        orFilterTuples: orFilterTuples,
+        orderBy: orderBy,
+        fields: [...fields, if (withField) 'total_stock_qty'],
+      ),
+    );
+  }
+
+  /// Runs a list [request] with an optional field the DocType may lack.
+  ///
+  /// [known] is what an earlier request of this session learned: false asks
+  /// without the field; true asks with it and never retries. Unknown (null)
+  /// asks with it; if the server rejects the request ([isRejectedListRequest]),
+  /// asks once more without it and, when that succeeds, [remember]s false.
+  /// A success with the field [remember]s true. A failed retry is rethrown
+  /// and nothing is remembered.
+  static Future<Response> withOptionalListField({
+    required bool? known,
+    required void Function(bool hasField) remember,
+    required Future<Response> Function(bool withField) request,
+  }) async {
+    if (known == false) return request(false);
+    try {
+      final response = await request(true);
+      if (known == null) remember(true);
+      return response;
+    } on DioException catch (error) {
+      if (known == true || !isRejectedListRequest(error)) rethrow;
+    }
+    final response = await request(false);
+    remember(false);
+    return response;
+  }
+
+  /// Whether the server rejected a list request the way Frappe rejects a
+  /// field the DocType does not have: a database error (500) or a validation
+  /// error (417 or 400). Network failures, session/permission errors and
+  /// gateway errors are not retried.
+  static bool isRejectedListRequest(DioException error) =>
+      const {400, 417, 500}.contains(error.response?.statusCode);
   Future<Response> getPosUpload(String name) async => getDocument('POS Upload', name);
   Future<Response> getTodos({int limit = 20, int limitStart = 0, Map<String, dynamic>? filters}) async =>
       getDocumentList('ToDo', limit: limit, limitStart: limitStart, filters: filters, fields: ['name', 'status', 'description', 'modified', 'priority', 'date']);

@@ -95,24 +95,61 @@ class PosUpload {
       status: status.trim().isEmpty ? 'Pending' : status,
       returnReason: returnReason.trim().isEmpty ? null : returnReason,
       totalAmount: (json['total_amount'] as num?)?.toDouble(),
-      totalQty: (json['total_qty'] as num?)
-          ?.toDouble(), // Corrected field name? usually total_qty
+      // Pieces. Sites with the ERPNext-style field names keep it in
+      // `total_stock_qty` (their `total_qty` may become the sum of `qty`, in
+      // the rate's unit); older sites in `total_qty`.
+      totalQty: preferNew(
+        _toDouble(json['total_stock_qty']),
+        _toDouble(json['total_qty']),
+      ),
       items: items,
     );
   }
+
+  /// The [newer] field's value, else the [older] one's. A zero [newer] value
+  /// gives way to a non-zero [older] one: during the schema transition a row
+  /// saved before the migration may carry the new field at its default 0.
+  static double? preferNew(double? newer, double? older) {
+    if (newer != null && (newer != 0 || older == null)) return newer;
+    return older ?? newer;
+  }
 }
+
+double? _toDouble(Object? value) => switch (value) {
+  num v => v.toDouble(),
+  String v => double.tryParse(v.trim()),
+  _ => null,
+};
+
+String _text(Object? value) => value is String ? value.trim() : '';
 
 class PosUploadItem {
   final int idx;
   final String refCode;
   final String itemName;
+
+  /// Always in single pieces: `stock_qty` on sites with the ERPNext-style
+  /// field names, `quantity` on older ones. Never `qty`, which is in the
+  /// rate's unit (e.g. 50 Doz).
   final double quantity;
   final double rate;
 
-  /// Unit the [rate] is quoted in (e.g. `Doz`, `Nos`). Empty on rows uploaded
-  /// before the field existed. [quantity] is always in single pieces.
+  /// Unit the [rate] is quoted in (e.g. `Doz`, `Nos`): `rate_uom`, or `uom`
+  /// on older sites. Empty on rows uploaded before the field existed.
   final String uom;
   final double amount;
+
+  /// Quantity in the rate's unit ([uom]); null on older sites.
+  final double? qty;
+
+  /// Pieces per [uom] (e.g. 12 for Doz); null on older sites.
+  final double? conversionFactor;
+
+  /// The unit [quantity] is counted in (e.g. `Nos`); null on older sites.
+  final String? stockUom;
+
+  /// Rate per [stockUom]; null on older sites.
+  final double? stockUomRate;
 
   PosUploadItem({
     required this.idx,
@@ -122,21 +159,32 @@ class PosUploadItem {
     required this.rate,
     this.uom = '',
     required this.amount,
+    this.qty,
+    this.conversionFactor,
+    this.stockUom,
+    this.stockUomRate,
   });
 
   factory PosUploadItem.fromJson(Map<String, dynamic> json) {
+    final rateUom = _text(json['rate_uom']);
+    final stockUom = _text(json['stock_uom']);
     return PosUploadItem(
       idx: json['idx'] ?? 0,
       refCode: json['ref_code'] ?? '',
       itemName: json['item_name'] ?? '',
-      // Map 'qty' to 'quantity', fallback to 'quantity' if 'qty' is missing, defaulting to 0.0
       quantity:
-          (json['qty'] as num?)?.toDouble() ??
-          (json['quantity'] as num?)?.toDouble() ??
+          PosUpload.preferNew(
+            _toDouble(json['stock_qty']),
+            _toDouble(json['quantity']),
+          ) ??
           0.0,
       rate: (json['rate'] as num?)?.toDouble() ?? 0.0,
-      uom: json['uom'] ?? '',
+      uom: rateUom.isNotEmpty ? rateUom : _text(json['uom']),
       amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      qty: _toDouble(json['qty']),
+      conversionFactor: _toDouble(json['conversion_factor']),
+      stockUom: stockUom.isEmpty ? null : stockUom,
+      stockUomRate: _toDouble(json['stock_uom_rate']),
     );
   }
 }
