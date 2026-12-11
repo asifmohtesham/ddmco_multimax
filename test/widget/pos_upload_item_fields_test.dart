@@ -85,7 +85,7 @@ void main() {
         for (final field in posUploadItemFields.fields)
           if (field.defaultVisible && !field.locked) field.key,
       ],
-      ['rate_uom', 'rate', 'stock_qty', 'amount'],
+      ['qty', 'rate', 'stock_qty', 'amount'],
     );
   });
 
@@ -194,18 +194,36 @@ void main() {
           tester.getBottomLeft(find.text('BELTS CASUAL PSTG')).dy,
         ),
       );
-      for (final label in ['Rate UOM', 'Rate', 'Qty in Stock UOM', 'Amount']) {
+      for (final label in ['Quantity', 'Qty in Stock UOM', 'Rate', 'Amount']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      for (final label in ['Ref Code', 'Quantity', 'Stock UOM']) {
+      for (final label in ['Ref Code', 'UOM', 'Stock UOM', 'Rate UOM']) {
         expect(find.text(label), findsNothing, reason: label);
       }
-      // Child-table order, left to right.
+      // The layout's order, left to right.
       final x = [
-        for (final label in ['Rate UOM', 'Rate', 'Qty in Stock UOM', 'Amount'])
+        for (final label in ['Quantity', 'Qty in Stock UOM', 'Rate', 'Amount'])
           tester.getTopLeft(find.text(label)).dx,
       ];
       expect(x, [...x]..sort());
+      // Each unit sits beside its value, without a cell of its own.
+      for (final (owner, unit, value, text) in [
+        ('qty', 'uom', '4', 'Doz'),
+        ('stock_qty', 'stock_uom', '48', 'Nos'),
+        ('rate', 'rate_uom', '100.00', 'Doz'),
+      ]) {
+        final nested = find.byKey(ValueKey(('nested', owner, unit)));
+        expect(
+          find.descendant(of: nested, matching: find.text(text)),
+          findsOneWidget,
+          reason: owner,
+        );
+        expect(
+          tester.getTopLeft(nested).dx,
+          greaterThan(tester.getTopRight(find.text(value)).dx),
+          reason: owner,
+        );
+      }
       expect(tester.takeException(), isNull);
     });
 
@@ -249,7 +267,7 @@ void main() {
       tester,
     ) async {
       await pumpItems(tester);
-      expect(top(tester, 'Rate UOM'), top(tester, 'Amount'));
+      expect(top(tester, 'Quantity'), top(tester, 'Amount'));
 
       await tester.tap(find.byTooltip('Fields'));
       await tester.pumpAndSettle();
@@ -266,11 +284,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Two to a line, the second line under the first.
-      expect(top(tester, 'Rate UOM'), top(tester, 'Rate'));
-      expect(top(tester, 'Qty in Stock UOM'), top(tester, 'Amount'));
-      expect(top(tester, 'Qty in Stock UOM'), greaterThan(top(tester, 'Rate')));
-      expect(left(tester, 'Qty in Stock UOM'), left(tester, 'Rate UOM'));
-      expect(left(tester, 'Amount'), left(tester, 'Rate'));
+      expect(top(tester, 'Quantity'), top(tester, 'Qty in Stock UOM'));
+      expect(top(tester, 'Rate'), top(tester, 'Amount'));
+      expect(top(tester, 'Rate'), greaterThan(top(tester, 'Quantity')));
+      expect(left(tester, 'Rate'), left(tester, 'Quantity'));
+      expect(left(tester, 'Amount'), left(tester, 'Qty in Stock UOM'));
 
       // Reset to defaults returns to as many as fit.
       await tester.tap(find.byTooltip('Fields'));
@@ -279,7 +297,7 @@ void main() {
       await tester.pumpAndSettle();
       Navigator.of(tester.element(find.text('POS Upload Item'))).pop();
       await tester.pumpAndSettle();
-      expect(top(tester, 'Rate UOM'), top(tester, 'Amount'));
+      expect(top(tester, 'Quantity'), top(tester, 'Amount'));
       expect(tester.takeException(), isNull);
     });
 
@@ -292,18 +310,18 @@ void main() {
 
       // Item Name is the card title: it has no handle.
       expect(find.byKey(const ValueKey(('handle', 'item_name'))), findsNothing);
-      // Rate UOM is third among the movable fields; drag it above Ref Code.
+      // UOM is third among the movable fields; drag it above Ref Code.
       await tester.drag(
-        find.byKey(const ValueKey(('handle', 'rate_uom'))),
+        find.byKey(const ValueKey(('handle', 'uom'))),
         const Offset(0, -200),
       );
       await tester.pumpAndSettle();
       expect(
         Get.find<PosUploadFormController>().itemLayout.layout.value.order.first,
-        'rate_uom',
+        'uom',
       );
       final tiles = [
-        for (final key in ['rate_uom', 'ref_code', 'qty', 'uom'])
+        for (final key in ['uom', 'ref_code', 'qty', 'stock_qty'])
           tester.getTopLeft(find.byKey(ValueKey(key))).dy,
       ];
       expect(tiles, [...tiles]..sort());
@@ -319,7 +337,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final x = [
-        for (final label in ['Amount', 'Rate UOM', 'Rate', 'Qty in Stock UOM'])
+        for (final label in ['Amount', 'Quantity', 'Qty in Stock UOM', 'Rate'])
           left(tester, label),
       ];
       expect(x, [...x]..sort());
@@ -353,7 +371,7 @@ void main() {
         find.byKey(const ValueKey(('nested-remove', 'item_name', 'ref_code'))),
       );
       await tester.pumpAndSettle();
-      expect(layout.layout.value.cells, isEmpty);
+      expect(cellOf(layout.layout.value, 'item_name').nested, isEmpty);
       await tester.tap(find.byKey(const ValueKey(('add-nested', 'item_name'))));
       await tester.pumpAndSettle();
       // A field cannot be nested in itself.
@@ -469,7 +487,7 @@ void main() {
         greaterThan(tester.getTopLeft(find.text('100.00')).dy),
       );
 
-      // Reset to defaults returns to Ref Code alone as the subtitle.
+      // Reset to defaults returns to the layout the card starts with.
       await tester.tap(find.byTooltip('Fields'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Reset to defaults'));
@@ -493,20 +511,23 @@ void main() {
       final layout = Get.find<PosUploadFormController>().itemLayout;
 
       // Half the line each: two to a line without a column count.
-      for (final key in ['rate_uom', 'rate', 'stock_qty', 'amount']) {
+      for (final key in ['qty', 'stock_qty', 'rate', 'amount']) {
         layout.setCell(key, const FieldCell(width: 50));
       }
       await tester.pumpAndSettle();
-      expect(top(tester, 'Rate UOM'), top(tester, 'Rate'));
-      expect(top(tester, 'Qty in Stock UOM'), greaterThan(top(tester, 'Rate')));
-      expect(left(tester, 'Qty in Stock UOM'), left(tester, 'Rate UOM'));
-      expect(left(tester, 'Amount'), left(tester, 'Rate'));
+      expect(top(tester, 'Quantity'), top(tester, 'Qty in Stock UOM'));
+      expect(top(tester, 'Rate'), greaterThan(top(tester, 'Quantity')));
+      expect(left(tester, 'Rate'), left(tester, 'Quantity'));
+      expect(left(tester, 'Amount'), left(tester, 'Qty in Stock UOM'));
 
       // The full line: the next cell starts a new one.
-      layout.setCell('rate_uom', const FieldCell(width: 100));
+      layout.setCell('qty', const FieldCell(width: 100));
       await tester.pumpAndSettle();
-      expect(top(tester, 'Rate'), greaterThan(top(tester, 'Rate UOM')));
-      expect(left(tester, 'Rate'), left(tester, 'Rate UOM'));
+      expect(
+        top(tester, 'Qty in Stock UOM'),
+        greaterThan(top(tester, 'Quantity')),
+      );
+      expect(left(tester, 'Qty in Stock UOM'), left(tester, 'Quantity'));
 
       // This row has no Ref Code: a cell that waits for one is left out, and
       // a nested Ref Code without its label is too.

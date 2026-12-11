@@ -19,8 +19,10 @@ const posUploadItemLabels = <String, String>{
   'amount': 'Amount',
 };
 
-/// What the item card showed before the picker existed.
-const _defaultVisible = {'rate_uom', 'rate', 'stock_qty', 'amount'};
+/// The cells the item card starts with. Each quantity and the rate carry
+/// their unit beside them (see [posUploadItemLayout]), so the units have no
+/// cell of their own.
+const _defaultVisible = {'qty', 'stock_qty', 'rate', 'amount'};
 
 final ReportFieldsDefinition posUploadItemFields = ReportFieldsDefinition(
   id: 'pos_upload_items',
@@ -39,15 +41,38 @@ final ReportFieldsDefinition posUploadItemFields = ReportFieldsDefinition(
       'Row number, match status, packing progress and case chips stay visible.',
 ).immutable();
 
-/// The card as it starts: the fields in child-table order, as many to a line
-/// as fit, and Ref Code as a subtitle under the item name (left out on rows
-/// without one).
+/// The card as it starts: as many cells to a line as fit, Ref Code as a
+/// subtitle under the item name (left out on rows without one), and the unit
+/// of each quantity and of the rate beside its value.
 const FieldsLayout posUploadItemLayout = (
-  order: <String>[],
+  order: [
+    'ref_code',
+    'qty',
+    'uom',
+    'stock_qty',
+    'stock_uom',
+    'rate',
+    'rate_uom',
+    'conversion_factor',
+    'stock_uom_rate',
+    'amount',
+  ],
   columns: 0,
   cells: {
     'item_name': FieldCell(
       nested: [(key: 'ref_code', style: NestedStyle.secondary, label: false)],
+    ),
+    'qty': FieldCell(
+      nested: [(key: 'uom', style: NestedStyle.secondary, label: false)],
+      horizontal: true,
+    ),
+    'stock_qty': FieldCell(
+      nested: [(key: 'stock_uom', style: NestedStyle.secondary, label: false)],
+      horizontal: true,
+    ),
+    'rate': FieldCell(
+      nested: [(key: 'rate_uom', style: NestedStyle.secondary, label: false)],
+      horizontal: true,
     ),
   },
 );
