@@ -154,6 +154,22 @@ class PosUploadItem {
   /// Rate per [stockUom]; null on older sites.
   final double? stockUomRate;
 
+  /// Unit to show beside [quantity]: [stockUom], or `pcs` on older sites.
+  String get quantityUnit => stockUom ?? 'pcs';
+
+  /// Whether a Delivery Note row in [rowUom] may sit on this line: its unit
+  /// must be [stockUom], since the line's [quantity] caps the row's qty as
+  /// is. True when either unit is unknown (older sites, unsaved rows).
+  bool acceptsRowUom(String? rowUom) {
+    final row = (rowUom ?? '').trim().toLowerCase();
+    return stockUom == null || row.isEmpty || row == stockUom!.toLowerCase();
+  }
+
+  /// Unit to show beside [rate] when it is not the one [quantity] is counted
+  /// in (e.g. `Doz` against `Nos`); null when they match or it is unknown.
+  String? get rateUnit =>
+      uom.isEmpty || uom.toLowerCase() == stockUom?.toLowerCase() ? null : uom;
+
   PosUploadItem({
     required this.idx,
     this.refCode = '',

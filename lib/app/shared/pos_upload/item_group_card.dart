@@ -47,6 +47,10 @@ class ItemGroupCard extends StatelessWidget {
   /// the document's stock UOM so the figures match the source document.
   final String unit;
 
+  /// Unit the [rate] is quoted in, shown as `AED 26.00 / Doz`. Pass it only
+  /// when it differs from [unit]; null shows the bare rate.
+  final String? rateUnit;
+
   const ItemGroupCard({
     super.key,
     required this.isExpanded,
@@ -65,6 +69,7 @@ class ItemGroupCard extends StatelessWidget {
     this.posUploadQty,
     this.posUploadQtyLabel = 'POS Upload Qty',
     this.unit = 'pcs',
+    this.rateUnit,
   });
 
   /// Returns a short display symbol for common ISO codes;
@@ -101,9 +106,11 @@ class ItemGroupCard extends StatelessWidget {
     final completionColor = isCompleted ? greenInk : cs.primary;
 
     final currSymbol  = _currencySymbol(currency);
-    final rateDisplay = currSymbol.isEmpty
+    final rateAmount = currSymbol.isEmpty
         ? NumberFormat('#,##0.00').format(rate)
         : '$currSymbol ${NumberFormat('#,##0.00').format(rate)}';
+    final rateDisplay =
+        rateUnit == null ? rateAmount : '$rateAmount / $rateUnit';
 
     // ── POS Upload (demand) chip colour ────────────────────────────
     // Amber when external demand is below the DN commitment (an unexpected

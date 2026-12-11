@@ -48,6 +48,11 @@ eventually linked to one, and a DN row's `custom_invoice_serial_number` is that 
   picker) sets it on a draft, and — once — on a submitted order (`po_no` is `allow_on_submit`,
   written with `frappe.client.set_value`). Only ML/KA uploads; MX/KX are rejected.
 - **Invariant:** a DN's `po_no` is written only when every row's serial is a voucher line.
+- **Unit:** a DN row's `uom` must be its voucher line's `stock_uom` (POS Upload Item), because the
+  line's `stock_qty` caps the row's `qty` as is. A new row takes that unit; the item sheet and
+  **Assign voucher lines** refuse a row in another unit (`PosUploadItem.acceptsRowUom`,
+  `uomMismatchReason`). Not checked on a site whose POS Upload has no `stock_uom`. The item
+  cards show quantities in that unit, and name the rate's unit when it differs (`AED 25.00 / Doz`).
 - **States** (`SoUploadLink` in `so_pick.dart`):
 
 | State | When | Behaviour |

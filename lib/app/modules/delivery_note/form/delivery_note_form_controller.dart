@@ -458,6 +458,11 @@ class DeliveryNoteFormController extends GetxController
     if (assignment.length != note.items.length) {
       return 'Assign every row to a voucher line.';
     }
+    for (final e in assignment.entries) {
+      final reason =
+          uomMismatchReason(e.value.toString(), note.items[e.key].uom);
+      if (reason != null) return 'Row ${e.key + 1}: $reason';
+    }
     final over = SoPick.overAllocatedLines(
       [
         for (final e in assignment.entries)
@@ -544,6 +549,23 @@ class DeliveryNoteFormController extends GetxController
 
   /// The SO line that a new item sheet for [itemCode] binds to.
   SoPickLine? pendingSoLine;
+
+  // ── POS Upload line unit ──────────────────────────────────────────────────
+  /// The POS Upload line a row with invoice [serial] belongs to, or null.
+  PosUploadItem? posLineForSerial(String? serial) {
+    final idx = int.tryParse(serial ?? '');
+    if (idx == null) return null;
+    return posUpload.value?.items.firstWhereOrNull((i) => i.idx == idx);
+  }
+
+  /// Why a row in [uom] may not go on voucher line [serial], or null when it
+  /// may: a Delivery Note row is counted in its POS Upload line's stock unit.
+  String? uomMismatchReason(String? serial, String? uom) {
+    final line = posLineForSerial(serial);
+    if (line == null || line.acceptsRowUom(uom)) return null;
+    return 'POS Upload line #${line.idx} is in ${line.stockUom}, but this '
+        'row is in ${uom!.trim()}. The units must match.';
+  }
 
   // ── POS qty-cap helpers ───────────────────────────────────────────────────
   double posQtyCapForSerial(String serial) {

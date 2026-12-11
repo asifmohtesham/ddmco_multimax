@@ -530,6 +530,8 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                       currency:        currency,
                       totalQtyLabel:   'POS Qty',
                       scannedQtyLabel: 'DN Qty',
+                      unit:            posItem.quantityUnit,
+                      rateUnit:        posItem.rateUnit,
                       packedQty:       cumulativePackedQty,
                       onToggle: () =>
                           controller.toggleInvoiceExpand(expansionKey),

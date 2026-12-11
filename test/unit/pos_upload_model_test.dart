@@ -167,6 +167,32 @@ void main() {
       }
     });
 
+    test('display units: quantity in stock_uom, rate unit only when it differs',
+        () {
+      final dozen = PosUploadItem.fromJson(newItem);
+      expect(dozen.quantityUnit, 'Nos');
+      expect(dozen.rateUnit, 'Doz');
+
+      final pieces = PosUploadItem.fromJson({...newItem, 'rate_uom': 'nos'});
+      expect(pieces.rateUnit, isNull);
+
+      final old = PosUploadItem.fromJson(oldItem);
+      expect(old.quantityUnit, 'pcs');
+      expect(old.rateUnit, 'Doz');
+      expect(PosUploadItem.fromJson({'idx': 1, 'item_name': 'X'}).rateUnit,
+          isNull);
+    });
+
+    test('a Delivery Note row must be in the line stock_uom', () {
+      final line = PosUploadItem.fromJson(newItem);
+      expect(line.acceptsRowUom('Nos'), isTrue);
+      expect(line.acceptsRowUom(' nos '), isTrue);
+      expect(line.acceptsRowUom('Doz'), isFalse);
+      // Unknown on either side is not a mismatch.
+      expect(line.acceptsRowUom(null), isTrue);
+      expect(PosUploadItem.fromJson(oldItem).acceptsRowUom('Doz'), isTrue);
+    });
+
     test('unbackfilled stock_qty of 0 gives way to quantity', () {
       final item = PosUploadItem.fromJson({
         ...oldItem,

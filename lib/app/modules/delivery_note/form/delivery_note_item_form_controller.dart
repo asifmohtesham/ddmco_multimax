@@ -1018,6 +1018,9 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
   Future<void> submit() async {
     final qty = _assertSubmitPreconditions();
     final item = _buildItem(qty: qty);
+    final uomReason =
+        _parent.uomMismatchReason(item.customInvoiceSerialNumber, item.uom);
+    if (uomReason != null) throw Exception(uomReason);
     final before = List<DeliveryNoteItem>.of(_parent.items);
     final header = _parent.setWarehouse.value;
     final generation = _rackGeneration;
@@ -1119,7 +1122,13 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
       name: saved?.name,
       itemCode:                  itemCode.value,
       itemName:                  itemNameRx.value,
-      uom:                       itemUomRx.value,
+      // A new row takes its voucher line's stock unit; a saved row keeps
+      // its own (its conversion factor belongs to it) and submit() refuses
+      // a mismatch.
+      uom: saved == null
+          ? _parent.posLineForSerial(selectedSerial.value)?.stockUom ??
+              itemUomRx.value
+          : itemUomRx.value,
       qty:                       qty,
       rate:                      saved?.rate ?? 0.0,
       batchNo:                   batchController.text.trim(),

@@ -13,6 +13,7 @@ Future<void> _pumpCard(
   String scannedQtyLabel = 'Scanned',
   String posUploadQtyLabel = 'POS Upload Qty',
   String unit = 'pcs',
+  String? rateUnit,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -30,6 +31,7 @@ Future<void> _pumpCard(
             totalQtyLabel: totalQtyLabel,
             scannedQtyLabel: scannedQtyLabel,
             unit: unit,
+            rateUnit: rateUnit,
             onToggle: () {},
             children: const [],
           ),
@@ -84,6 +86,14 @@ void main() {
       expect(find.text('480 Nos'), findsOneWidget);
       expect(find.text('360 Nos'), findsOneWidget);
       expect(find.text('0 Nos'), findsOneWidget);
+    });
+
+    testWidgets('names the rate unit only when one is given', (tester) async {
+      await _pumpCard(tester, unit: 'Nos');
+      expect(find.text('0.00'), findsOneWidget);
+
+      await _pumpCard(tester, unit: 'Nos', rateUnit: 'Doz');
+      expect(find.text('0.00 / Doz'), findsOneWidget);
     });
   });
 }
