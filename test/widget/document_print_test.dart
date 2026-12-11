@@ -10,6 +10,7 @@ import 'package:multimax/app/data/models/print_format_option.dart';
 import 'package:multimax/app/data/services/storage_service.dart';
 import 'package:multimax/app/modules/global_widgets/document_print_button.dart';
 import 'package:multimax/app/modules/global_widgets/document_print_sheet.dart';
+import 'package:multimax/app/modules/global_widgets/link_field_widget.dart';
 
 import '../helpers/print_fakes.dart';
 
@@ -77,13 +78,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  RadioListTile<String> tile(WidgetTester tester, String name) =>
-      tester.widget(find.byKey(ValueKey('print-format-$name')));
+  final link = find.byKey(const ValueKey('print-format-link'));
 
-  bool isSelected(WidgetTester tester, String name) =>
-      tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
-          .groupValue ==
-      tile(tester, name).value;
+  /// What the Print Format link field shows.
+  String selected(WidgetTester tester) => tester
+      .widget<LinkFieldWidget>(link)
+      .controller
+      .text;
 
   group('DocumentPrintSheet', () {
     testWidgets('lists the formats with the default preselected and the '
@@ -91,10 +92,9 @@ void main() {
       await openSheet(tester);
 
       expect(find.text('Print POS Upload PU-1'), findsOneWidget);
-      expect(find.text('Order Form'), findsOneWidget);
-      expect(find.text('Standard'), findsOneWidget);
-      expect(find.text('Default'), findsOneWidget);
-      expect(isSelected(tester, 'Order Form'), isTrue);
+      expect(selected(tester), 'Order Form (Default)');
+      expect(find.byType(RadioListTile<String>), findsNothing);
+      expect(find.byType(DropdownButtonFormField<String>), findsNothing);
       expect(
         tester.widget<SwitchListTile>(find.byKey(const ValueKey('print-letterhead'))).value,
         isFalse,
@@ -111,17 +111,26 @@ void main() {
       expect(prefs.letterhead, isFalse);
     });
 
-    testWidgets('five formats stay radio buttons', (tester) async {
-      final five = PrintFormatList([
-        for (final n in ['A', 'B', 'C', 'D', 'Standard']) PrintFormatOption(n),
-      ]);
-      await openSheet(tester, formats: five);
-      expect(find.byType(RadioListTile<String>), findsNWidgets(5));
-      expect(find.byKey(const ValueKey('print-format-dropdown')), findsNothing);
+    testWidgets('a single format is still a link field', (tester) async {
+      await openSheet(
+        tester,
+        formats: const PrintFormatList([PrintFormatOption('Standard')]),
+      );
+      expect(link, findsOneWidget);
+      expect(selected(tester), 'Standard');
+      expect(find.byType(RadioListTile<String>), findsNothing);
+
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('print-format-Standard')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('print-format-Standard')));
+      await tester.pumpAndSettle();
+      expect(find.byType(DocumentPrintSheet), findsOneWidget);
+      expect(selected(tester), 'Standard');
     });
 
-    testWidgets('more than five formats show as a dropdown and the chosen one '
-        'is printed', (tester) async {
+    testWidgets('many formats use the same link field and the chosen one is '
+        'printed', (tester) async {
       final many = PrintFormatList([
         const PrintFormatOption('Order Form', isDefault: true),
         for (final n in ['B', 'C', 'D', 'E']) PrintFormatOption(n),
@@ -129,15 +138,17 @@ void main() {
       ]);
       await openSheet(tester, formats: many);
 
-      expect(find.byType(RadioListTile<String>), findsNothing);
-      final dropdown = find.byKey(const ValueKey('print-format-dropdown'));
-      expect(dropdown, findsOneWidget);
-      expect(find.text('Order Form (Default)'), findsOneWidget);
+      expect(link, findsOneWidget);
+      expect(selected(tester), 'Order Form (Default)');
 
-      await tester.tap(dropdown);
+      await tester.tap(link);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('D').last);
+      for (final n in ['Order Form', 'B', 'C', 'D', 'E', 'Standard']) {
+        expect(find.byKey(ValueKey('print-format-$n')), findsOneWidget);
+      }
+      await tester.tap(find.byKey(const ValueKey('print-format-D')));
       await tester.pumpAndSettle();
+      expect(selected(tester), 'D');
 
       await tester.tap(find.text('Print'));
       await tester.pumpAndSettle();
@@ -154,7 +165,7 @@ void main() {
         letterhead: true,
       );
       await openSheet(tester);
-      expect(isSelected(tester, 'Standard'), isTrue);
+      expect(selected(tester), 'Standard');
 
       await tester.tap(find.text('Share PDF'));
       await tester.pumpAndSettle();
@@ -245,8 +256,11 @@ void main() {
 
       expect(find.textContaining('"Order Form" no longer exists'), findsOneWidget);
       expect(provider.invalidations, 1);
+      expect(selected(tester), 'Standard');
+      await tester.tap(link);
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('print-format-Order Form')), findsNothing);
-      expect(isSelected(tester, 'Standard'), isTrue);
+      expect(find.byKey(const ValueKey('print-format-Standard')), findsOneWidget);
     });
 
     testWidgets('a device without a print dialog offers Share only', (

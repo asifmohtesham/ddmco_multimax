@@ -13,6 +13,8 @@ import 'package:multimax/app/data/utils/print_error.dart';
 import 'package:multimax/app/modules/auth/authentication_controller.dart';
 import 'package:multimax/app/modules/global_widgets/async_action_buttons.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
+import 'package:multimax/app/modules/global_widgets/link_field_widget.dart';
+import 'package:multimax/app/modules/global_widgets/option_picker_sheet.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -128,10 +130,6 @@ Future<void> startDocumentPrint(
 /// Picks a print format and letterhead, then prints or shares the PDF the
 /// server renders. Generic: it works for any DocType.
 class DocumentPrintSheet extends StatefulWidget {
-  /// Up to this many formats show as radio buttons (one tap, all visible);
-  /// more show as a dropdown so a long list doesn't push the actions away.
-  static const maxRadioFormats = 5;
-
   const DocumentPrintSheet({
     super.key,
     required this.doctype,
@@ -173,6 +171,7 @@ class _DocumentPrintSheetState extends State<DocumentPrintSheet> {
   bool _deviceCanPrint = true;
   final _pdfs = <String, Uint8List>{};
   final _shareKey = GlobalKey();
+  final _formatField = TextEditingController();
 
   PrintProvider get _provider => widget.provider ?? PrintProvider.instance;
   PrintOutput get _output => widget.output ?? _defaultOutput();
@@ -196,7 +195,67 @@ class _DocumentPrintSheetState extends State<DocumentPrintSheet> {
         : _storage?.getPrintPrefs(widget.doctype, user);
     _format = _formats.initialSelection(prefs?.format);
     _letterhead = prefs?.letterhead ?? false;
+    _formatField.text = _formatLabel(_format);
     unawaited(_checkDevice());
+  }
+
+  @override
+  void dispose() {
+    _formatField.dispose();
+    super.dispose();
+  }
+
+  /// The format as the link field and the picker show it.
+  String _formatLabel(String name) =>
+      _formats.options.any((o) => o.name == name && o.isDefault)
+      ? '$name (Default)'
+      : name;
+
+  void _selectFormat(String name) {
+    setState(() => _format = name);
+    _formatField.text = _formatLabel(name);
+  }
+
+  Future<void> _pickFormat() async {
+    if (busy.value) return;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.7,
+          ),
+          child: OptionPickerSheetShell(
+            title: 'Print Format',
+            mainAxisSize: MainAxisSize.min,
+            child: Flexible(
+              // The shell paints its own surface; ink needs a Material on it.
+              child: Material(
+                type: MaterialType.transparency,
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final option in _formats.options)
+                      ListTile(
+                        key: ValueKey('print-format-${option.name}'),
+                        title: Text(_formatLabel(option.name)),
+                        trailing: option.name == _format
+                            ? const Icon(Icons.check)
+                            : null,
+                        onTap: () =>
+                            Navigator.of(sheetContext).pop(option.name),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted || busy.value) return;
+    _selectFormat(picked);
   }
 
   Future<void> _checkDevice() async {
@@ -272,6 +331,7 @@ class _DocumentPrintSheetState extends State<DocumentPrintSheet> {
             _formats = fresh;
             _format = fresh.initialSelection(_format);
           });
+          _formatField.text = _formatLabel(_format);
         }
       }
     } finally {
@@ -307,78 +367,18 @@ class _DocumentPrintSheetState extends State<DocumentPrintSheet> {
                 'Print ${widget.doctype} ${widget.name}',
                 style: theme.textTheme.titleMedium,
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Print format',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: scheme.textMuted,
-                ),
+              const SizedBox(height: 12),
+              // Always a link field, whether one format is offered or many,
+              // so the sheet looks the same for every DocType.
+              LinkFieldWidget(
+                key: const ValueKey('print-format-link'),
+                controller: _formatField,
+                labelText: 'Print Format',
+                hintText: 'Select Print Format',
+                prefixIcon: Icons.description_outlined,
+                onTap: _pickFormat,
               ),
-              if (_formats.options.length > DocumentPrintSheet.maxRadioFormats)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  // Keyed on the list so a refetch (a format deleted while
-                  // the sheet was open) resets the field to the new choice.
-                  child: KeyedSubtree(
-                    key: ValueKey(_formats.names.join('|')),
-                    child: DropdownButtonFormField<String>(
-                      key: const ValueKey('print-format-dropdown'),
-                      initialValue: _format,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                      items: [
-                        for (final option in _formats.options)
-                          DropdownMenuItem(
-                            value: option.name,
-                            child: Text(
-                              option.isDefault
-                                  ? '${option.name} (Default)'
-                                  : option.name,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                      onChanged: (value) {
-                        if (value == null || busy.value) return;
-                        setState(() => _format = value);
-                      },
-                    ),
-                  ),
-                )
-              else
-              Flexible(
-                child: SingleChildScrollView(
-                  child: RadioGroup<String>(
-                    groupValue: _format,
-                    onChanged: (value) {
-                      if (value == null || busy.value) return;
-                      setState(() => _format = value);
-                    },
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final option in _formats.options)
-                          RadioListTile<String>(
-                            key: ValueKey('print-format-${option.name}'),
-                            value: option.name,
-                            contentPadding: EdgeInsets.zero,
-                            minTileHeight: 48,
-                            title: Text(option.name),
-                            subtitle: option.isDefault
-                                ? Text(
-                                    'Default',
-                                    style: TextStyle(color: scheme.textMuted),
-                                  )
-                                : null,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              const SizedBox(height: 4),
               if (_formats.partial)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
