@@ -10,6 +10,7 @@ import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/global_widgets/document_print_button.dart';
 import 'package:multimax/app/modules/global_widgets/realtime_sync_status_icon.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_field.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_layout.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_sheet.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_item_fields.dart';
@@ -81,7 +82,10 @@ class PosUploadFormScreen extends GetView<PosUploadFormController> {
                     isConnected: controller.isRealtimeConnected,
                     isSyncing: controller.isRemoteSyncing,
                   ),
-                  ReportFieldsAction(controller: controller.itemFields),
+                  ReportFieldsAction(
+                    controller: controller.itemFields,
+                    layout: controller.itemLayout,
+                  ),
                 ],
                 bottom: hasDeliveryActions
                     ? PreferredSize(
@@ -961,6 +965,7 @@ class _ItemsTabState extends State<_ItemsTab> {
                     final allPsItems = ctrl.resolvedPsItems[item.idx] ?? [];
                     final cf = ctrl.activeCaseFilter.value;
                     final fields = ctrl.itemFields.state.value;
+                    final layout = ctrl.itemLayout.layout.value;
                     final visiblePsItems = cf == null
                         ? allPsItems
                         : allPsItems
@@ -970,6 +975,7 @@ class _ItemsTabState extends State<_ItemsTab> {
                       key: ValueKey(item.idx),
                       item: item,
                       fields: fields,
+                      layout: layout,
                       displayIndex: item.idx,
                       isLoadingLinked: ctrl.isLoadingLinked.value,
                       isLoadingPS: ctrl.isLoadingPackingSlips.value,
@@ -998,6 +1004,7 @@ class _ItemsTabState extends State<_ItemsTab> {
 class _ItemCard extends StatefulWidget {
   final PosUploadItem item;
   final FieldsState fields;
+  final FieldsLayout layout;
   final int displayIndex;
   final bool isLoadingLinked;
   final bool isLoadingPS;
@@ -1012,6 +1019,7 @@ class _ItemCard extends StatefulWidget {
     super.key,
     required this.item,
     required this.fields,
+    required this.layout,
     required this.displayIndex,
     required this.isLoadingLinked,
     required this.isLoadingPS,
@@ -1068,9 +1076,17 @@ class _ItemCardState extends State<_ItemCard> {
 
     final matchStatus = _resolveMatchStatus();
     final stats = [
-      for (final key in posUploadItemStatKeys)
+      for (final key in orderFields(posUploadItemStatKeys, widget.layout))
         if (widget.fields.shows(key)) key,
     ];
+    final columns = widget.layout.columns;
+    Widget stat(String key) => _Stat(
+      key: ValueKey(('stat', key)),
+      label: widget.fields.label(key) ?? posUploadItemLabels[key]!,
+      value: posUploadItemFieldValue(key, widget.item),
+      highlight: key == 'amount',
+      colorScheme: cs,
+    );
     final packedQty = _showProgressBar ? _packedQty : 0.0;
 
     final chips = <Widget>[];
@@ -1236,28 +1252,40 @@ class _ItemCardState extends State<_ItemCard> {
                 const SizedBox(height: 8),
                 const Divider(height: 1),
                 const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    alignment: stats.length > 1
-                        ? WrapAlignment.spaceBetween
-                        : WrapAlignment.start,
-                    spacing: 16,
-                    runSpacing: 8,
-                    children: [
-                      for (final key in stats)
-                        _Stat(
-                          key: ValueKey(('stat', key)),
-                          label:
-                              widget.fields.label(key) ??
-                              posUploadItemLabels[key]!,
-                          value: posUploadItemFieldValue(key, widget.item),
-                          highlight: key == 'amount',
-                          colorScheme: cs,
-                        ),
-                    ],
-                  ),
-                ),
+                if (columns == 0)
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: stats.length > 1
+                          ? WrapAlignment.spaceBetween
+                          : WrapAlignment.start,
+                      spacing: 16,
+                      runSpacing: 8,
+                      children: [for (final key in stats) stat(key)],
+                    ),
+                  )
+                else
+                  // A set number of equal columns; long text wraps in its own.
+                  for (var row = 0; row < stats.length; row += columns)
+                    Padding(
+                      padding: EdgeInsets.only(top: row == 0 ? 0 : 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (var cell = row; cell < row + columns; cell++)
+                            Expanded(
+                              child: Padding(
+                                padding: EdgeInsetsDirectional.only(
+                                  start: cell == row ? 0 : 16,
+                                ),
+                                child: cell < stats.length
+                                    ? stat(stats[cell])
+                                    : const SizedBox.shrink(),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
               ],
 
               // ── Chips ────────────────────────────────────────────────────

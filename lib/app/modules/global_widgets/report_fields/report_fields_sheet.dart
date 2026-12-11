@@ -10,11 +10,16 @@ import 'package:multimax/app/data/constants/app_theme.dart';
 
 import 'report_field.dart';
 import 'report_fields_controller.dart';
+import 'report_fields_layout.dart';
 
 class ReportFieldsAction extends StatefulWidget {
-  const ReportFieldsAction({super.key, required this.controller});
+  const ReportFieldsAction({super.key, required this.controller, this.layout});
 
   final ReportFieldsController controller;
+
+  /// Given, the sheet also lets the user reorder the fields and set how many
+  /// go on a line.
+  final ReportFieldsLayoutController? layout;
 
   @override
   State<ReportFieldsAction> createState() => _ReportFieldsActionState();
@@ -34,7 +39,11 @@ class _ReportFieldsActionState extends State<ReportFieldsAction> {
     if (_open) return;
     _open = true;
     try {
-      await showReportFieldsSheet(context, widget.controller);
+      await showReportFieldsSheet(
+        context,
+        widget.controller,
+        layout: widget.layout,
+      );
     } finally {
       _open = false;
       if (mounted && ModalRoute.isCurrentOf(context) == true) {
@@ -54,23 +63,26 @@ class _ReportFieldsActionState extends State<ReportFieldsAction> {
 
 Future<void> showReportFieldsSheet(
   BuildContext context,
-  ReportFieldsController controller,
-) {
+  ReportFieldsController controller, {
+  ReportFieldsLayoutController? layout,
+}) {
   unawaited(controller.bind());
+  layout?.bind();
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
     backgroundColor: context.scheme.fg,
-    builder: (_) => _FieldsSheet(controller: controller),
+    builder: (_) => _FieldsSheet(controller: controller, layout: layout),
   );
 }
 
 class _FieldsSheet extends StatelessWidget {
-  const _FieldsSheet({required this.controller});
+  const _FieldsSheet({required this.controller, this.layout});
 
   final ReportFieldsController controller;
+  final ReportFieldsLayoutController? layout;
 
   @override
   Widget build(BuildContext context) => DraggableScrollableSheet(
@@ -81,6 +93,15 @@ class _FieldsSheet extends StatelessWidget {
       final state = controller.state.value;
       final definition = state.definition;
       final theme = Theme.of(context);
+      final layout = this.layout;
+      final arranged = layout?.layout.value;
+      final saveFailed = layout?.saveFailed.value ?? false;
+      final settled =
+          !(state.binding ||
+              (!state.sessionOnly && !state.snapshot.loaded) ||
+              state.snapshot.failure == FieldsFailure.load ||
+              state.resetting ||
+              state.retrying);
       return Scrollbar(
         controller: scroll,
         child: CustomScrollView(
@@ -115,17 +136,12 @@ class _FieldsSheet extends StatelessWidget {
                               style: TextButton.styleFrom(
                                 minimumSize: const Size(48, 48),
                               ),
-                              onPressed:
-                                  state.binding ||
-                                      (!state.sessionOnly &&
-                                          !state.snapshot.loaded) ||
-                                      state.snapshot.failure ==
-                                          FieldsFailure.load ||
-                                      state.resetting ||
-                                      state.retrying
+                              onPressed: !settled
                                   ? null
-                                  : () =>
-                                        unawaited(controller.resetToDefaults()),
+                                  : () {
+                                      unawaited(controller.resetToDefaults());
+                                      layout?.reset();
+                                    },
                               child: const Text(
                                 'Reset to defaults',
                                 textAlign: TextAlign.center,
@@ -143,60 +159,259 @@ class _FieldsSheet extends StatelessWidget {
                 ),
               ),
             ),
-            SliverPadding(
-              padding: EdgeInsets.only(
-                bottom: 16 + MediaQuery.viewPaddingOf(context).bottom,
-              ),
-              sliver: SliverList.list(
-                children: [
-                  if (definition.alwaysShown.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                      child: Text(
-                        definition.alwaysShown,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: context.scheme.textMuted,
-                        ),
-                      ),
-                    ),
-                  if (definition.fields.isEmpty && !state.binding)
-                    const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text('Run the report to see its fields'),
-                    ),
-                  for (final section in definition.sections)
-                    if (definition.fields.any(
-                      (f) => f.section == section.id,
-                    )) ...[
+            if (layout != null && arranged != null)
+              ..._arrangedSlivers(
+                context,
+                state,
+                layout,
+                arranged,
+                enabled: settled,
+                saveFailed: saveFailed,
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.only(
+                  bottom: 16 + MediaQuery.viewPaddingOf(context).bottom,
+                ),
+                sliver: SliverList.list(
+                  children: [
+                    if (definition.alwaysShown.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            section.title,
-                            style: theme.textTheme.titleSmall,
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                        child: Text(
+                          definition.alwaysShown,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: context.scheme.textMuted,
                           ),
                         ),
                       ),
-                      for (final field in definition.fields)
-                        if (field.section == section.id)
-                          _tile(context, field, section, state),
-                    ],
-                ],
+                    if (definition.fields.isEmpty && !state.binding)
+                      const Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Text('Run the report to see its fields'),
+                      ),
+                    for (final section in definition.sections)
+                      if (definition.fields.any(
+                        (f) => f.section == section.id,
+                      )) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              section.title,
+                              style: theme.textTheme.titleSmall,
+                            ),
+                          ),
+                        ),
+                        for (final field in definition.fields)
+                          if (field.section == section.id)
+                            _tile(context, field, section, state),
+                      ],
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       );
     }),
   );
 
+  Widget _sectionTitle(BuildContext context, FieldSection section) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+    child: Semantics(
+      header: true,
+      child: Text(section.title, style: Theme.of(context).textTheme.titleSmall),
+    ),
+  );
+
+  /// The list when the fields can be rearranged: the column count, then per
+  /// section the locked fields followed by the movable ones in their order.
+  List<Widget> _arrangedSlivers(
+    BuildContext context,
+    FieldsState state,
+    ReportFieldsLayoutController layout,
+    FieldsLayout arranged, {
+    required bool enabled,
+    required bool saveFailed,
+  }) {
+    final definition = state.definition;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return [
+      SliverList.list(
+        children: [
+          if (saveFailed)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  'Could not save the order and columns',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: dark ? AppColors.red300 : AppColors.red700,
+                  ),
+                ),
+              ),
+            ),
+          if (definition.alwaysShown.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                definition.alwaysShown,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: context.scheme.textMuted,
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            child: Semantics(
+              header: true,
+              child: Text('Columns', style: theme.textTheme.titleSmall),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SegmentedButton<int>(
+                  key: const ValueKey('fields-columns'),
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final count in layout.columnChoices)
+                      ButtonSegment(
+                        value: count,
+                        label: Text(count == 0 ? 'Auto' : '$count'),
+                        tooltip: count == 0
+                            ? 'As many fields on a line as fit'
+                            : null,
+                      ),
+                  ],
+                  selected: {arranged.columns},
+                  onSelectionChanged: enabled
+                      ? (picked) => layout.setColumns(picked.first)
+                      : null,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Text(
+              'Drag a handle to change the order of the fields.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: context.scheme.textMuted,
+              ),
+            ),
+          ),
+        ],
+      ),
+      for (final section in definition.sections)
+        if (definition.fields.any((f) => f.section == section.id)) ...[
+          SliverList.list(
+            children: [
+              _sectionTitle(context, section),
+              for (final field in definition.fields)
+                if (field.section == section.id && field.locked)
+                  _tile(context, field, section, state),
+            ],
+          ),
+          _movable(context, state, layout, arranged, section, enabled),
+        ],
+      SliverToBoxAdapter(
+        child: SizedBox(height: 16 + MediaQuery.viewPaddingOf(context).bottom),
+      ),
+    ];
+  }
+
+  Widget _movable(
+    BuildContext context,
+    FieldsState state,
+    ReportFieldsLayoutController layout,
+    FieldsLayout arranged,
+    FieldSection section,
+    bool enabled,
+  ) {
+    // The saved order covers every section; a move rewrites it whole.
+    final all = orderFields([
+      for (final field in state.definition.fields)
+        if (!field.locked) field.key,
+    ], arranged);
+    final keys = [
+      for (final key in all)
+        if (state.definition.field(key)?.section == section.id) key,
+    ];
+    // [to] counts as in `ReorderableListView.onReorder`: before removal.
+    void move(int from, int to) {
+      if (from < 0 || from >= keys.length || to < 0 || to > keys.length) {
+        return;
+      }
+      final moved = [...keys];
+      final key = moved.removeAt(from);
+      moved.insert(to > from ? to - 1 : to, key);
+      // Refill this section's slots in the full order with the new sequence.
+      var next = 0;
+      final full = [
+        for (final key in all) keys.contains(key) ? moved[next++] : key,
+      ];
+      layout.setOrder(full);
+    }
+
+    return SliverReorderableList(
+      itemCount: keys.length,
+      onReorder: move,
+      proxyDecorator: (child, _, _) =>
+          Material(color: context.scheme.fg, elevation: 4, child: child),
+      itemBuilder: (context, index) {
+        final field = state.definition.field(keys[index])!;
+        final label = field.column.label;
+        final icon = SizedBox.square(
+          dimension: 48,
+          child: Icon(
+            Icons.drag_handle,
+            color: enabled
+                ? context.scheme.textMuted
+                : context.scheme.textSubtle,
+          ),
+        );
+        return _tile(
+          context,
+          field,
+          section,
+          state,
+          handle: !enabled
+              ? ExcludeSemantics(child: icon)
+              : Semantics(
+                  key: ValueKey(('handle', field.key)),
+                  label: 'Reorder $label',
+                  customSemanticsActions: {
+                    if (index > 0)
+                      const CustomSemanticsAction(label: 'Move up'): () =>
+                          move(index, index - 1),
+                    if (index < keys.length - 1)
+                      const CustomSemanticsAction(label: 'Move down'): () =>
+                          move(index, index + 2),
+                  },
+                  child: ReorderableDragStartListener(
+                    index: index,
+                    child: icon,
+                  ),
+                ),
+        );
+      },
+    );
+  }
+
   Widget _tile(
     BuildContext context,
     ReportField field,
     FieldSection section,
-    FieldsState state,
-  ) {
+    FieldsState state, {
+    Widget? handle,
+  }) {
     final prerequisite = field.requiresKey;
     final prerequisiteLabel = prerequisite == null
         ? null
@@ -223,6 +438,7 @@ class _FieldsSheet extends StatelessWidget {
         minTileHeight: 48,
         tileColor: focused ? Theme.of(context).focusColor : null,
         controlAffinity: ListTileControlAffinity.leading,
+        secondary: handle,
         title: Semantics(
           label: '${section.title}, ${field.column.label}',
           excludeSemantics: true,

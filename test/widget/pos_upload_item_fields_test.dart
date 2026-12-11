@@ -6,6 +6,7 @@ import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/data/models/workflow_action.dart';
 import 'package:multimax/app/data/providers/api_provider.dart';
 import 'package:multimax/app/data/providers/pos_upload_provider.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_layout.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_binding.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_screen.dart';
@@ -119,6 +120,17 @@ void main() {
     }
   });
 
+  test('a saved order goes first, unknown fields keep their place after', () {
+    const keys = ['a', 'b', 'c', 'd'];
+    expect(orderFields(keys, defaultFieldsLayout), keys);
+    expect(orderFields(keys, (order: const ['c', 'gone', 'a'], columns: 0)), [
+      'c',
+      'a',
+      'b',
+      'd',
+    ]);
+  });
+
   group('item card', () {
     setUp(() {
       Get.testMode = true;
@@ -204,6 +216,110 @@ void main() {
       expect(find.text('Rate'), findsNothing);
       expect(find.text('100.00'), findsNothing);
       expect(find.text('Qty in Stock UOM'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    double left(WidgetTester tester, String label) =>
+        tester.getTopLeft(find.text(label)).dx;
+    double top(WidgetTester tester, String label) =>
+        tester.getTopLeft(find.text(label)).dy;
+
+    testWidgets('the picker sets the number of columns on the card', (
+      tester,
+    ) async {
+      await pumpItems(tester);
+      expect(top(tester, 'Rate UOM'), top(tester, 'Amount'));
+
+      await tester.tap(find.byTooltip('Fields'));
+      await tester.pumpAndSettle();
+      Finder choice(String label) => find.descendant(
+        of: find.byKey(const ValueKey('fields-columns')),
+        matching: find.text(label),
+      );
+      for (final label in ['Auto', '1', '2', '3', '4']) {
+        expect(choice(label), findsOneWidget, reason: label);
+      }
+      await tester.tap(choice('2'));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.text('POS Upload Item'))).pop();
+      await tester.pumpAndSettle();
+
+      // Two to a line, the second line under the first.
+      expect(top(tester, 'Rate UOM'), top(tester, 'Rate'));
+      expect(top(tester, 'Qty in Stock UOM'), top(tester, 'Amount'));
+      expect(top(tester, 'Qty in Stock UOM'), greaterThan(top(tester, 'Rate')));
+      expect(left(tester, 'Qty in Stock UOM'), left(tester, 'Rate UOM'));
+      expect(left(tester, 'Amount'), left(tester, 'Rate'));
+
+      // Reset to defaults returns to as many as fit.
+      await tester.tap(find.byTooltip('Fields'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset to defaults'));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.text('POS Upload Item'))).pop();
+      await tester.pumpAndSettle();
+      expect(top(tester, 'Rate UOM'), top(tester, 'Amount'));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('dragging a handle in the picker reorders the card', (
+      tester,
+    ) async {
+      await pumpItems(tester);
+      await tester.tap(find.byTooltip('Fields'));
+      await tester.pumpAndSettle();
+
+      // Item Name is the card title: it has no handle.
+      expect(find.byKey(const ValueKey(('handle', 'item_name'))), findsNothing);
+      // Rate UOM is third among the movable fields; drag it above Ref Code.
+      await tester.drag(
+        find.byKey(const ValueKey(('handle', 'rate_uom'))),
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        Get.find<PosUploadFormController>().itemLayout.layout.value.order.first,
+        'rate_uom',
+      );
+      final tiles = [
+        for (final key in ['rate_uom', 'ref_code', 'qty', 'uom'])
+          tester.getTopLeft(find.byKey(ValueKey(key))).dy,
+      ];
+      expect(tiles, [...tiles]..sort());
+
+      // Move Amount to the front through the layout, as the handle would.
+      final layout = Get.find<PosUploadFormController>().itemLayout;
+      layout.setOrder([
+        'amount',
+        ...layout.layout.value.order.where((key) => key != 'amount'),
+      ]);
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.text('POS Upload Item'))).pop();
+      await tester.pumpAndSettle();
+
+      final x = [
+        for (final label in ['Amount', 'Rate UOM', 'Rate', 'Qty in Stock UOM'])
+          left(tester, label),
+      ];
+      expect(x, [...x]..sort());
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('every field fits in four columns on a narrow phone', (
+      tester,
+    ) async {
+      await pumpItems(tester);
+      final controller = Get.find<PosUploadFormController>();
+      for (final key in posUploadItemStatKeys) {
+        await controller.itemFields.setVisible(key, true);
+      }
+      controller.itemLayout.setColumns(4);
+      tester.view.physicalSize = const Size(320, 1400);
+      await tester.pumpAndSettle();
+
+      for (final key in posUploadItemStatKeys) {
+        expect(find.text(posUploadItemLabels[key]!), findsOneWidget);
+      }
       expect(tester.takeException(), isNull);
     });
 

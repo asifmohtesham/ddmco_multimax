@@ -23,6 +23,7 @@ import 'package:multimax/app/data/providers/stock_entry_provider.dart';
 import 'package:multimax/app/modules/auth/authentication_controller.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_controller.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_layout.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_item_fields.dart';
 import 'package:multimax/app/modules/pos_upload/pos_upload_controller.dart';
 
@@ -676,10 +677,15 @@ class PosUploadFormController extends GetxController
   late final ReportFieldsController itemFields =
       ScopedReportFieldsController.forReport(posUploadItemFields);
 
+  /// The order of those fields on a card and how many go on a line.
+  late final ReportFieldsLayoutController itemLayout =
+      ReportFieldsLayoutController.forReport(itemFields);
+
   @override
   void onInit() {
     super.onInit();
     unawaited(itemFields.bind());
+    itemLayout.bind();
     unawaited(fetchPosUpload());
     // A state the server workflow adds takes its Desk colour on the pill.
     unawaited(_provider.loadWorkflowStates());
@@ -688,6 +694,7 @@ class PosUploadFormController extends GetxController
   @override
   void onClose() {
     disposeRealtimeSync();
+    itemLayout.dispose();
     itemFields.dispose();
     super.onClose();
   }
