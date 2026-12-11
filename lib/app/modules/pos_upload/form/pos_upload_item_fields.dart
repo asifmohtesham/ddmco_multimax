@@ -1,0 +1,73 @@
+import 'package:intl/intl.dart';
+import 'package:multimax/app/data/models/pos_upload_model.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_field.dart';
+
+/// The POS Upload Item child table's fields, in the DocType's own order and
+/// under its own labels. `item_name` is the card's title and cannot be hidden.
+const posUploadItemLabels = <String, String>{
+  'item_name': 'Item Name',
+  'ref_code': 'Ref Code',
+  'qty': 'Quantity',
+  'uom': 'UOM',
+  'rate_uom': 'Rate UOM',
+  'rate': 'Rate',
+  'conversion_factor': 'UOM Conversion Factor',
+  'stock_uom': 'Stock UOM',
+  'stock_qty': 'Qty in Stock UOM',
+  'stock_uom_rate': 'Rate of Stock UOM',
+  'amount': 'Amount',
+};
+
+/// What the item card showed before the picker existed.
+const _defaultVisible = {'rate_uom', 'rate', 'stock_qty', 'amount'};
+
+final ReportFieldsDefinition posUploadItemFields = ReportFieldsDefinition(
+  id: 'pos_upload_items',
+  sections: const [(id: 'item', title: 'POS Upload Item')],
+  fields: [
+    for (final MapEntry(:key, :value) in posUploadItemLabels.entries)
+      ReportField(
+        key: key,
+        column: (fieldname: key, label: value),
+        section: 'item',
+        defaultVisible: _defaultVisible.contains(key),
+        locked: key == 'item_name',
+      ),
+  ],
+  alwaysShown:
+      'Row number, match status, packing progress and case chips stay visible.',
+).immutable();
+
+/// The item card's stat keys, in child-table order (`item_name` is the title).
+final List<String> posUploadItemStatKeys = List.unmodifiable(
+  posUploadItemLabels.keys.where((key) => key != 'item_name'),
+);
+
+final _money = NumberFormat('#,##0.00');
+final _preciseMoney = NumberFormat('#,##0.00####');
+final _number = NumberFormat('#,##0.######');
+
+String _qty(double value) =>
+    value.toStringAsFixed(value.truncateToDouble() == value ? 0 : 2);
+
+String _text(String? value) =>
+    value == null || value.trim().isEmpty ? '—' : value.trim();
+
+/// The text shown for [key] on an item card; a dash when the row or the site
+/// has no value for it.
+String posUploadItemFieldValue(String key, PosUploadItem item) => switch (key) {
+  'item_name' => _text(item.itemName),
+  'ref_code' => _text(item.refCode),
+  'qty' => item.qty == null ? '—' : _qty(item.qty!),
+  'uom' => _text(item.qtyUom),
+  'rate_uom' => _text(item.uom),
+  'rate' => _money.format(item.rate),
+  'conversion_factor' =>
+    item.conversionFactor == null ? '—' : _number.format(item.conversionFactor),
+  'stock_uom' => _text(item.stockUom),
+  'stock_qty' => _qty(item.quantity),
+  'stock_uom_rate' =>
+    item.stockUomRate == null ? '—' : _preciseMoney.format(item.stockUomRate),
+  'amount' => _money.format(item.amount),
+  _ => '—',
+};

@@ -142,6 +142,9 @@ class PosUploadItem {
   /// Quantity in the rate's unit ([uom]); null on older sites.
   final double? qty;
 
+  /// The row's own `uom` field: the unit [qty] is in. Null when empty.
+  final String? qtyUom;
+
   /// Pieces per [uom] (e.g. 12 for Doz); null on older sites.
   final double? conversionFactor;
 
@@ -160,6 +163,7 @@ class PosUploadItem {
     this.uom = '',
     required this.amount,
     this.qty,
+    this.qtyUom,
     this.conversionFactor,
     this.stockUom,
     this.stockUomRate,
@@ -168,6 +172,7 @@ class PosUploadItem {
   factory PosUploadItem.fromJson(Map<String, dynamic> json) {
     final rateUom = _text(json['rate_uom']);
     final stockUom = _text(json['stock_uom']);
+    final qtyUom = _text(json['uom']);
     return PosUploadItem(
       idx: json['idx'] ?? 0,
       refCode: json['ref_code'] ?? '',
@@ -179,9 +184,10 @@ class PosUploadItem {
           ) ??
           0.0,
       rate: (json['rate'] as num?)?.toDouble() ?? 0.0,
-      uom: rateUom.isNotEmpty ? rateUom : _text(json['uom']),
+      uom: rateUom.isNotEmpty ? rateUom : qtyUom,
       amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
       qty: _toDouble(json['qty']),
+      qtyUom: qtyUom.isEmpty ? null : qtyUom,
       conversionFactor: _toDouble(json['conversion_factor']),
       stockUom: stockUom.isEmpty ? null : stockUom,
       stockUomRate: _toDouble(json['stock_uom_rate']),

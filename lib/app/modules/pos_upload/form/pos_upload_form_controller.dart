@@ -22,6 +22,8 @@ import 'package:multimax/app/data/providers/pos_upload_provider.dart';
 import 'package:multimax/app/data/providers/stock_entry_provider.dart';
 import 'package:multimax/app/modules/auth/authentication_controller.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_controller.dart';
+import 'package:multimax/app/modules/pos_upload/form/pos_upload_item_fields.dart';
 import 'package:multimax/app/modules/pos_upload/pos_upload_controller.dart';
 
 enum LinkedDocType { deliveryNote, stockEntry, none }
@@ -669,9 +671,15 @@ class PosUploadFormController extends GetxController
     }
   }
 
+  /// Which POS Upload Item fields the item cards show; saved per site and
+  /// user like the report Fields pickers.
+  late final ReportFieldsController itemFields =
+      ScopedReportFieldsController.forReport(posUploadItemFields);
+
   @override
   void onInit() {
     super.onInit();
+    unawaited(itemFields.bind());
     unawaited(fetchPosUpload());
     // A state the server workflow adds takes its Desk colour on the pill.
     unawaited(_provider.loadWorkflowStates());
@@ -680,6 +688,7 @@ class PosUploadFormController extends GetxController
   @override
   void onClose() {
     disposeRealtimeSync();
+    itemFields.dispose();
     super.onClose();
   }
 

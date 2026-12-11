@@ -9,7 +9,10 @@ import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
 import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/global_widgets/document_print_button.dart';
 import 'package:multimax/app/modules/global_widgets/realtime_sync_status_icon.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_field.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_sheet.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
+import 'package:multimax/app/modules/pos_upload/form/pos_upload_item_fields.dart';
 import 'package:multimax/app/modules/global_widgets/workflow_action_sheet.dart';
 import 'package:multimax/app/modules/pos_upload/widgets/pos_upload_timeline.dart';
 
@@ -78,6 +81,7 @@ class PosUploadFormScreen extends GetView<PosUploadFormController> {
                     isConnected: controller.isRealtimeConnected,
                     isSyncing: controller.isRemoteSyncing,
                   ),
+                  ReportFieldsAction(controller: controller.itemFields),
                 ],
                 bottom: hasDeliveryActions
                     ? PreferredSize(
@@ -956,6 +960,7 @@ class _ItemsTabState extends State<_ItemsTab> {
                   return Obx(() {
                     final allPsItems = ctrl.resolvedPsItems[item.idx] ?? [];
                     final cf = ctrl.activeCaseFilter.value;
+                    final fields = ctrl.itemFields.state.value;
                     final visiblePsItems = cf == null
                         ? allPsItems
                         : allPsItems
@@ -964,6 +969,7 @@ class _ItemsTabState extends State<_ItemsTab> {
                     return _ItemCard(
                       key: ValueKey(item.idx),
                       item: item,
+                      fields: fields,
                       displayIndex: item.idx,
                       isLoadingLinked: ctrl.isLoadingLinked.value,
                       isLoadingPS: ctrl.isLoadingPackingSlips.value,
@@ -991,6 +997,7 @@ class _ItemsTabState extends State<_ItemsTab> {
 
 class _ItemCard extends StatefulWidget {
   final PosUploadItem item;
+  final FieldsState fields;
   final int displayIndex;
   final bool isLoadingLinked;
   final bool isLoadingPS;
@@ -1004,6 +1011,7 @@ class _ItemCard extends StatefulWidget {
   const _ItemCard({
     super.key,
     required this.item,
+    required this.fields,
     required this.displayIndex,
     required this.isLoadingLinked,
     required this.isLoadingPS,
@@ -1059,6 +1067,10 @@ class _ItemCardState extends State<_ItemCard> {
     final cs = theme.colorScheme;
 
     final matchStatus = _resolveMatchStatus();
+    final stats = [
+      for (final key in posUploadItemStatKeys)
+        if (widget.fields.shows(key)) key,
+    ];
     final packedQty = _showProgressBar ? _packedQty : 0.0;
 
     final chips = <Widget>[];
@@ -1219,36 +1231,34 @@ class _ItemCardState extends State<_ItemCard> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              const Divider(height: 1),
-              const SizedBox(height: 8),
-
-              // ── Stats ────────────────────────────────────────────────────
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _Stat(
-                    label: 'Qty',
-                    value: PosUploadFormController.fmtQty(widget.item.quantity),
+              // ── Stats: the POS Upload Item fields picked in Fields ──────
+              if (stats.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                const Divider(height: 1),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: stats.length > 1
+                        ? WrapAlignment.spaceBetween
+                        : WrapAlignment.start,
+                    spacing: 16,
+                    runSpacing: 8,
+                    children: [
+                      for (final key in stats)
+                        _Stat(
+                          key: ValueKey(('stat', key)),
+                          label:
+                              widget.fields.label(key) ??
+                              posUploadItemLabels[key]!,
+                          value: posUploadItemFieldValue(key, widget.item),
+                          highlight: key == 'amount',
+                          colorScheme: cs,
+                        ),
+                    ],
                   ),
-                  _Stat(
-                    label: 'Rate',
-                    value: PosUploadFormController.fmtAmount(widget.item.rate),
-                  ),
-                  _Stat(
-                    label: 'UOM',
-                    value: widget.item.uom.isEmpty ? '—' : widget.item.uom,
-                  ),
-                  _Stat(
-                    label: 'Amount',
-                    value: PosUploadFormController.fmtAmount(
-                      widget.item.amount,
-                    ),
-                    highlight: true,
-                    colorScheme: cs,
-                  ),
-                ],
-              ),
+                ),
+              ],
 
               // ── Chips ────────────────────────────────────────────────────
               if (chips.isNotEmpty) ...[
@@ -1534,6 +1544,7 @@ class _Stat extends StatelessWidget {
   final bool highlight;
   final ColorScheme? colorScheme;
   const _Stat({
+    super.key,
     required this.label,
     required this.value,
     this.highlight = false,
