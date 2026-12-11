@@ -151,6 +151,16 @@ void main() {
 
       expect(find.text('Preparing…'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      // Visible on the disabled (grey) button, not white-on-grey.
+      final context = tester.element(find.byType(DocumentPrintSheet));
+      expect(
+        tester
+            .widget<CircularProgressIndicator>(
+              find.byType(CircularProgressIndicator),
+            )
+            .color,
+        Theme.of(context).colorScheme.onSurface,
+      );
       await tester.tap(find.text('Share PDF'), warnIfMissed: false);
       await tester.pump();
       expect(provider.pdfRequests, hasLength(1));
