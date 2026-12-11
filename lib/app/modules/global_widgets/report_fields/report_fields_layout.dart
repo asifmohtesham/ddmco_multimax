@@ -8,12 +8,128 @@ import 'report_field.dart';
 import 'report_fields_controller.dart';
 import 'report_fields_store.dart';
 
+/// How a field nested in another field's cell is written.
+enum NestedStyle {
+  normal('Normal'),
+  secondary('Secondary'),
+  bold('Bold');
+
+  const NestedStyle(this.title);
+  final String title;
+}
+
+/// A field shown inside another field's cell: which one, how it is written
+/// and whether its label goes in front of the value.
+typedef NestedField = ({String key, NestedStyle style, bool label});
+
+/// The settings of one field's cell: the fields nested in it, whether they
+/// run beside the value instead of under it, the share of the line the cell
+/// takes, and the field that must have a value on the row for the cell to
+/// show.
+class FieldCell {
+  const FieldCell({
+    this.nested = const [],
+    this.horizontal = false,
+    this.width = 0,
+    this.showWhen,
+  });
+
+  /// The widths on offer, in percent of the line; 0 leaves it to the layout.
+  static const widths = [0, 25, 33, 50, 67, 75, 100];
+
+  final List<NestedField> nested;
+  final bool horizontal;
+  final int width;
+  final String? showWhen;
+
+  bool get isDefault =>
+      nested.isEmpty && !horizontal && width == 0 && showWhen == null;
+
+  /// [width] as a share of the line, null when the layout decides.
+  double? get fraction => switch (width) {
+    0 => null,
+    33 => 1 / 3,
+    67 => 2 / 3,
+    _ => width / 100,
+  };
+
+  FieldCell copyWith({
+    List<NestedField>? nested,
+    bool? horizontal,
+    int? width,
+  }) => FieldCell(
+    nested: nested == null ? this.nested : List.unmodifiable(nested),
+    horizontal: horizontal ?? this.horizontal,
+    width: width ?? this.width,
+    showWhen: showWhen,
+  );
+
+  FieldCell withShowWhen(String? key) => FieldCell(
+    nested: nested,
+    horizontal: horizontal,
+    width: width,
+    showWhen: key,
+  );
+
+  Map<String, Object?> toJson() => {
+    'nested': [
+      for (final field in nested)
+        {'key': field.key, 'style': field.style.name, 'label': field.label},
+    ],
+    'horizontal': horizontal,
+    'width': width,
+    'showWhen': showWhen,
+  };
+
+  /// The cell [stored] describes; anything it gets wrong falls back to the
+  /// default for that setting.
+  static FieldCell fromJson(Object? stored) {
+    if (stored is! Map) return const FieldCell();
+    final nested = stored['nested'];
+    final width = stored['width'];
+    final showWhen = stored['showWhen'];
+    final seen = <String>{};
+    return FieldCell(
+      nested: List.unmodifiable([
+        if (nested is List)
+          for (final field in nested)
+            if (field is Map)
+              if (field['key'] case final String key when seen.add(key))
+                (
+                  key: key,
+                  style: NestedStyle.values.firstWhere(
+                    (style) => style.name == field['style'],
+                    orElse: () => NestedStyle.secondary,
+                  ),
+                  label: field['label'] == true,
+                ),
+      ]),
+      horizontal: stored['horizontal'] == true,
+      width: width is int && widths.contains(width) ? width : 0,
+      showWhen: showWhen is String ? showWhen : null,
+    );
+  }
+}
+
 /// How the picked fields are laid out. [order] lists the movable field keys
 /// first to last, empty for the definition's own order. [columns] is the
-/// number of fields per line, 0 to fit as many as the width allows.
-typedef FieldsLayout = ({List<String> order, int columns});
+/// number of fields per line, 0 to fit as many as the width allows. [cells]
+/// holds the settings of the fields that have any, by field key.
+typedef FieldsLayout = ({
+  List<String> order,
+  int columns,
+  Map<String, FieldCell> cells,
+});
 
-const FieldsLayout defaultFieldsLayout = (order: <String>[], columns: 0);
+const FieldsLayout defaultFieldsLayout = (
+  order: <String>[],
+  columns: 0,
+  cells: <String, FieldCell>{},
+);
+
+/// The cell settings of [key], the defaults when it has none.
+FieldCell cellOf(FieldsLayout layout, String key) =>
+    layout.cells[key] ?? const FieldCell();
 
 /// [keys] in the layout's order. Keys the saved order does not know, such as
 /// a field added in a later release, keep their place after the known ones.
@@ -31,7 +147,8 @@ List<String> orderFields(Iterable<String> keys, FieldsLayout layout) {
   ];
 }
 
-/// The order and column count that go with a [ReportFieldsController].
+/// The order, column count and cell settings that go with a
+/// [ReportFieldsController].
 ///
 /// It follows that controller's owner: the layout is kept per site and user
 /// next to the field choices, and only for the session when those are.
@@ -40,12 +157,15 @@ class ReportFieldsLayoutController {
     required this.fields,
     required DatabaseService? database,
     this.columnChoices = const [0, 1, 2, 3, 4],
+    this.defaults = defaultFieldsLayout,
   }) : _database = database;
 
   factory ReportFieldsLayoutController.forReport(
-    ReportFieldsController fields,
-  ) => ReportFieldsLayoutController(
+    ReportFieldsController fields, {
+    FieldsLayout defaults = defaultFieldsLayout,
+  }) => ReportFieldsLayoutController(
     fields: fields,
+    defaults: defaults,
     database:
         Get.isRegistered<ReportFieldsStore>() &&
             Get.isRegistered<DatabaseService>()
@@ -59,7 +179,10 @@ class ReportFieldsLayoutController {
   /// The column counts on offer; 0 is "Auto".
   final List<int> columnChoices;
 
-  final layout = Rx<FieldsLayout>(defaultFieldsLayout);
+  /// The layout before the user changes anything, and after a reset.
+  final FieldsLayout defaults;
+
+  late final layout = Rx<FieldsLayout>(defaults);
   final saveFailed = false.obs;
 
   StreamSubscription<FieldsState>? _watch;
@@ -83,7 +206,7 @@ class ReportFieldsLayoutController {
     if (_disposed || scope == _scope) return;
     _scope = scope;
     final generation = ++_generation;
-    layout.value = defaultFieldsLayout;
+    layout.value = defaults;
     saveFailed.value = false;
     final database = _database;
     if (scope == null || database == null) return;
@@ -102,12 +225,13 @@ class ReportFieldsLayoutController {
   }
 
   FieldsLayout _decode(String? stored) {
-    if (stored == null) return defaultFieldsLayout;
+    if (stored == null) return defaults;
     try {
       final decoded = jsonDecode(stored);
-      if (decoded is! Map) return defaultFieldsLayout;
+      if (decoded is! Map) return defaults;
       final order = decoded['order'];
       final columns = decoded['columns'];
+      final cells = decoded['cells'];
       return (
         order: List.unmodifiable([
           if (order is List)
@@ -117,30 +241,53 @@ class ReportFieldsLayoutController {
         columns: columns is int && columnChoices.contains(columns)
             ? columns
             : 0,
+        // A layout saved before cells existed keeps the default cells.
+        cells: cells is! Map
+            ? defaults.cells
+            : Map.unmodifiable({
+                for (final MapEntry(:key, :value) in cells.entries)
+                  if (key is String && !FieldCell.fromJson(value).isDefault)
+                    key: FieldCell.fromJson(value),
+              }),
       );
     } on FormatException {
-      return defaultFieldsLayout;
+      return defaults;
     }
   }
 
   /// Records [order], every movable field key first to last.
-  void setOrder(List<String> order) =>
-      _apply((order: List.unmodifiable(order), columns: layout.value.columns));
+  void setOrder(List<String> order) => _apply((
+    order: List.unmodifiable(order),
+    columns: layout.value.columns,
+    cells: layout.value.cells,
+  ));
 
   void setColumns(int columns) {
     if (!columnChoices.contains(columns)) return;
-    _apply((order: layout.value.order, columns: columns));
+    _apply((
+      order: layout.value.order,
+      columns: columns,
+      cells: layout.value.cells,
+    ));
   }
 
-  void reset() => _apply(defaultFieldsLayout);
+  /// Records the settings of [key]'s cell; the defaults drop the entry.
+  void setCell(String key, FieldCell cell) => _apply((
+    order: layout.value.order,
+    columns: layout.value.columns,
+    cells: Map.unmodifiable({
+      for (final entry in layout.value.cells.entries)
+        if (entry.key != key) entry.key: entry.value,
+      if (!cell.isDefault) key: cell,
+    }),
+  ));
+
+  void reset() => _apply(defaults);
 
   void _apply(FieldsLayout next) {
     if (_disposed) return;
-    final current = layout.value;
-    if (current.columns == next.columns &&
-        _sameOrder(current.order, next.order)) {
-      return;
-    }
+    final value = _encode(next);
+    if (_encode(layout.value) == value) return;
     _edits++;
     layout.value = next;
     final scope = _scope;
@@ -148,7 +295,6 @@ class ReportFieldsLayoutController {
     if (scope == null || database == null) return;
     final generation = _generation;
     final key = configKey(fields.state.value.definition.id, scope);
-    final value = jsonEncode({'order': next.order, 'columns': next.columns});
     _writes = _writes.then((_) async {
       var failed = false;
       try {
@@ -160,13 +306,13 @@ class ReportFieldsLayoutController {
     });
   }
 
-  static bool _sameOrder(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
+  static String _encode(FieldsLayout layout) => jsonEncode({
+    'order': layout.order,
+    'columns': layout.columns,
+    'cells': {
+      for (final entry in layout.cells.entries) entry.key: entry.value.toJson(),
+    },
+  });
 
   void dispose() {
     if (_disposed) return;

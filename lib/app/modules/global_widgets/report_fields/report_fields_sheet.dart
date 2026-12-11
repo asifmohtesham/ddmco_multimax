@@ -78,11 +78,22 @@ Future<void> showReportFieldsSheet(
   );
 }
 
-class _FieldsSheet extends StatelessWidget {
+class _FieldsSheet extends StatefulWidget {
   const _FieldsSheet({required this.controller, this.layout});
 
   final ReportFieldsController controller;
   final ReportFieldsLayoutController? layout;
+
+  @override
+  State<_FieldsSheet> createState() => _FieldsSheetState();
+}
+
+class _FieldsSheetState extends State<_FieldsSheet> {
+  ReportFieldsController get controller => widget.controller;
+  ReportFieldsLayoutController? get layout => widget.layout;
+
+  /// The field whose cell settings are open, if any.
+  String? _open;
 
   @override
   Widget build(BuildContext context) => DraggableScrollableSheet(
@@ -247,7 +258,7 @@ class _FieldsSheet extends StatelessWidget {
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  'Could not save the order and columns',
+                  'Could not save the layout',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: dark ? AppColors.red300 : AppColors.red700,
                   ),
@@ -301,7 +312,8 @@ class _FieldsSheet extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
             child: Text(
-              'Drag a handle to change the order of the fields.',
+              'Drag a handle to change the order. The sliders icon opens a '
+              'field\'s nested fields, direction, width and condition.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: context.scheme.textMuted,
               ),
@@ -316,7 +328,15 @@ class _FieldsSheet extends StatelessWidget {
               _sectionTitle(context, section),
               for (final field in definition.fields)
                 if (field.section == section.id && field.locked)
-                  _tile(context, field, section, state),
+                  _withSettings(
+                    context,
+                    state,
+                    layout,
+                    arranged,
+                    field,
+                    section,
+                    enabled: enabled,
+                  ),
             ],
           ),
           _movable(context, state, layout, arranged, section, enabled),
@@ -377,11 +397,14 @@ class _FieldsSheet extends StatelessWidget {
                 : context.scheme.textSubtle,
           ),
         );
-        return _tile(
+        return _withSettings(
           context,
+          state,
+          layout,
+          arranged,
           field,
           section,
-          state,
+          enabled: enabled,
           handle: !enabled
               ? ExcludeSemantics(child: icon)
               : Semantics(
@@ -402,6 +425,65 @@ class _FieldsSheet extends StatelessWidget {
                 ),
         );
       },
+    );
+  }
+
+  /// The field's tile with the button that opens its cell settings, and
+  /// those settings under it while they are open.
+  Widget _withSettings(
+    BuildContext context,
+    FieldsState state,
+    ReportFieldsLayoutController layout,
+    FieldsLayout arranged,
+    ReportField field,
+    FieldSection section, {
+    required bool enabled,
+    Widget? handle,
+  }) {
+    final open = _open == field.key;
+    final cell = cellOf(arranged, field.key);
+    final label = field.column.label;
+    return Column(
+      key: ValueKey(('item', field.key)),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _tile(
+          context,
+          field,
+          section,
+          state,
+          handle: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                key: ValueKey(('settings', field.key)),
+                tooltip: open ? 'Close $label settings' : '$label settings',
+                // Set here: a locked field's tile would grey the button out,
+                // though it still opens the settings.
+                color: context.scheme.textMuted,
+                isSelected: open,
+                icon: Badge(
+                  isLabelVisible: !cell.isDefault,
+                  smallSize: 8,
+                  child: const Icon(Icons.tune),
+                ),
+                onPressed: () =>
+                    setState(() => _open = open ? null : field.key),
+              ),
+              ?handle,
+            ],
+          ),
+        ),
+        if (open)
+          _CellSettings(
+            definition: state.definition,
+            field: field,
+            cell: cell,
+            enabled: enabled,
+            onChanged: (next) => layout.setCell(field.key, next),
+          ),
+      ],
     );
   }
 
@@ -456,6 +538,363 @@ class _FieldsSheet extends StatelessWidget {
                 if (checked != null) toggle(checked);
               }
             : null,
+      ),
+    );
+  }
+}
+
+/// One field's cell settings, after the Print Format Builder's column
+/// panel: the fields nested in the cell, their direction, the cell's width
+/// and the condition for showing it.
+class _CellSettings extends StatelessWidget {
+  const _CellSettings({
+    required this.definition,
+    required this.field,
+    required this.cell,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final ReportFieldsDefinition definition;
+  final ReportField field;
+  final FieldCell cell;
+  final bool enabled;
+  final ValueChanged<FieldCell> onChanged;
+
+  String _label(String key) => definition.field(key)?.column.label ?? key;
+
+  void _move(int from, int to) {
+    final nested = [...cell.nested];
+    if (from < 0 || from >= nested.length || to < 0 || to > nested.length) {
+      return;
+    }
+    final moved = nested.removeAt(from);
+    nested.insert(to > from ? to - 1 : to, moved);
+    onChanged(cell.copyWith(nested: nested));
+  }
+
+  void _replace(int index, NestedField next) => onChanged(
+    cell.copyWith(
+      nested: [
+        for (final (at, nested) in cell.nested.indexed)
+          at == index ? next : nested,
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = context.scheme;
+    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.textMuted);
+    final name = field.column.label;
+    // A stored key the definition no longer has stays stored but is not shown.
+    final nested = [
+      for (final (index, entry) in cell.nested.indexed)
+        if (definition.field(entry.key) != null) (index: index, entry: entry),
+    ];
+    final addable = [
+      for (final other in definition.fields)
+        if (other.key != field.key &&
+            !cell.nested.any((entry) => entry.key == other.key))
+          other,
+    ];
+    Widget setting(String title, Widget child) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          SizedBox(width: 92, child: Text(title, style: muted)),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 16, 12),
+      child: Semantics(
+        container: true,
+        label: '$name settings',
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.subtle,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: scheme.border),
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Nested fields', style: theme.textTheme.labelLarge),
+                if (nested.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'None. A nested field shows inside $name.',
+                      style: muted,
+                    ),
+                  )
+                else
+                  ReorderableListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    buildDefaultDragHandles: false,
+                    itemCount: nested.length,
+                    onReorder: (from, to) => _move(
+                      nested[from].index,
+                      to >= nested.length
+                          ? cell.nested.length
+                          : nested[to].index,
+                    ),
+                    proxyDecorator: (child, _, _) =>
+                        Material(color: scheme.fg, elevation: 4, child: child),
+                    itemBuilder: (context, at) {
+                      final (:index, :entry) = nested[at];
+                      final label = _label(entry.key);
+                      final grip = SizedBox.square(
+                        dimension: 40,
+                        child: Icon(
+                          Icons.drag_indicator,
+                          size: 20,
+                          color: enabled ? scheme.textMuted : scheme.textSubtle,
+                        ),
+                      );
+                      return Row(
+                        key: ValueKey(('nested', field.key, entry.key)),
+                        children: [
+                          if (!enabled)
+                            ExcludeSemantics(child: grip)
+                          else
+                            Semantics(
+                              key: ValueKey((
+                                'nested-handle',
+                                field.key,
+                                entry.key,
+                              )),
+                              label: 'Reorder $label in $name',
+                              customSemanticsActions: {
+                                if (at > 0)
+                                  const CustomSemanticsAction(
+                                    label: 'Move up',
+                                  ): () =>
+                                      _move(index, nested[at - 1].index),
+                                if (at < nested.length - 1)
+                                  const CustomSemanticsAction(
+                                    label: 'Move down',
+                                  ): () =>
+                                      _move(index, nested[at + 1].index + 1),
+                              },
+                              child: ReorderableDragStartListener(
+                                index: at,
+                                child: grip,
+                              ),
+                            ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(label, style: theme.textTheme.bodyMedium),
+                                DropdownButton<NestedStyle>(
+                                  key: ValueKey((
+                                    'nested-style',
+                                    field.key,
+                                    entry.key,
+                                  )),
+                                  value: entry.style,
+                                  isDense: true,
+                                  underline: const SizedBox.shrink(),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.textMuted,
+                                  ),
+                                  items: [
+                                    for (final style in NestedStyle.values)
+                                      DropdownMenuItem(
+                                        value: style,
+                                        child: Text(style.title),
+                                      ),
+                                  ],
+                                  onChanged: !enabled
+                                      ? null
+                                      : (style) {
+                                          if (style == null) return;
+                                          _replace(index, (
+                                            key: entry.key,
+                                            style: style,
+                                            label: entry.label,
+                                          ));
+                                        },
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            key: ValueKey((
+                              'nested-label',
+                              field.key,
+                              entry.key,
+                            )),
+                            tooltip: entry.label
+                                ? 'Hide the $label label'
+                                : 'Show the $label label',
+                            isSelected: entry.label,
+                            color: scheme.textMuted,
+                            icon: const Icon(Icons.label_off_outlined),
+                            selectedIcon: const Icon(Icons.label),
+                            onPressed: !enabled
+                                ? null
+                                : () => _replace(index, (
+                                    key: entry.key,
+                                    style: entry.style,
+                                    label: !entry.label,
+                                  )),
+                          ),
+                          IconButton(
+                            key: ValueKey((
+                              'nested-remove',
+                              field.key,
+                              entry.key,
+                            )),
+                            tooltip: 'Remove $label from $name',
+                            color: scheme.textMuted,
+                            icon: const Icon(Icons.close),
+                            onPressed: !enabled
+                                ? null
+                                : () => onChanged(
+                                    cell.copyWith(
+                                      nested: [
+                                        for (final (at, nested)
+                                            in cell.nested.indexed)
+                                          if (at != index) nested,
+                                      ],
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: MenuAnchor(
+                    menuChildren: [
+                      for (final other in addable)
+                        MenuItemButton(
+                          key: ValueKey(('nest', field.key, other.key)),
+                          onPressed: () => onChanged(
+                            cell.copyWith(
+                              nested: [
+                                ...cell.nested,
+                                (
+                                  key: other.key,
+                                  style: NestedStyle.secondary,
+                                  label: false,
+                                ),
+                              ],
+                            ),
+                          ),
+                          child: Text(other.column.label),
+                        ),
+                    ],
+                    builder: (context, menu, _) => TextButton.icon(
+                      key: ValueKey(('add-nested', field.key)),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add field'),
+                      onPressed: !enabled || addable.isEmpty
+                          ? null
+                          : () => menu.isOpen ? menu.close() : menu.open(),
+                    ),
+                  ),
+                ),
+                setting(
+                  'Direction',
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SegmentedButton<bool>(
+                      key: ValueKey(('direction', field.key)),
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: false, label: Text('Vertical')),
+                        ButtonSegment(value: true, label: Text('Horizontal')),
+                      ],
+                      selected: {cell.horizontal},
+                      onSelectionChanged: enabled
+                          ? (picked) => onChanged(
+                              cell.copyWith(horizontal: picked.first),
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+                // A locked field is the title: it has the full line and
+                // always shows.
+                if (!field.locked) ...[
+                  setting(
+                    'Width',
+                    DropdownButton<int>(
+                      key: ValueKey(('width', field.key)),
+                      value: cell.width,
+                      items: [
+                        for (final width in FieldCell.widths)
+                          DropdownMenuItem(
+                            value: width,
+                            child: Text(width == 0 ? 'Auto' : '$width%'),
+                          ),
+                      ],
+                      onChanged: !enabled
+                          ? null
+                          : (width) {
+                              if (width != null) {
+                                onChanged(cell.copyWith(width: width));
+                              }
+                            },
+                    ),
+                  ),
+                  setting(
+                    'Show when',
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: DropdownButton<String>(
+                        key: ValueKey(('show-when', field.key)),
+                        isExpanded: true,
+                        value: definition.field(cell.showWhen ?? '') == null
+                            ? ''
+                            : cell.showWhen,
+                        items: [
+                          const DropdownMenuItem(
+                            value: '',
+                            child: Text('Always'),
+                          ),
+                          for (final other in definition.fields)
+                            DropdownMenuItem(
+                              value: other.key,
+                              child: Text(
+                                '${other.column.label} has a value',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: !enabled
+                            ? null
+                            : (key) => onChanged(
+                                cell.withShowWhen(
+                                  key == null || key.isEmpty ? null : key,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

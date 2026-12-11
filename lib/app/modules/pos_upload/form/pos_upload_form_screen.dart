@@ -1075,17 +1075,53 @@ class _ItemCardState extends State<_ItemCard> {
     final cs = theme.colorScheme;
 
     final matchStatus = _resolveMatchStatus();
+    String label(String key) =>
+        widget.fields.label(key) ?? posUploadItemLabels[key]!;
+    String value(String key) => posUploadItemFieldValue(key, widget.item);
+    // A cell with a condition shows only on rows where that field has a value.
+    bool applies(String key) {
+      final condition = cellOf(widget.layout, key).showWhen;
+      return condition == null ||
+          !posUploadItemLabels.containsKey(condition) ||
+          value(condition) != '—';
+    }
+
+    // The fields nested in [key]'s cell. One without its label is left out
+    // on rows where it has no value.
+    List<_Nested> nested(String key) => [
+      for (final entry in cellOf(widget.layout, key).nested)
+        if (posUploadItemLabels.containsKey(entry.key))
+          if (entry.label || value(entry.key) != '—')
+            (
+              key: entry.key,
+              label: entry.label ? label(entry.key) : null,
+              value: value(entry.key),
+              style: entry.style,
+            ),
+    ];
+
     final stats = [
       for (final key in orderFields(posUploadItemStatKeys, widget.layout))
-        if (widget.fields.shows(key)) key,
+        if (widget.fields.shows(key) && applies(key)) key,
     ];
     final columns = widget.layout.columns;
+    final sized =
+        columns != 0 ||
+        stats.any((key) => cellOf(widget.layout, key).width != 0);
     Widget stat(String key) => _Stat(
       key: ValueKey(('stat', key)),
-      label: widget.fields.label(key) ?? posUploadItemLabels[key]!,
-      value: posUploadItemFieldValue(key, widget.item),
+      label: label(key),
+      value: value(key),
       highlight: key == 'amount',
       colorScheme: cs,
+      nested: nested(key),
+      horizontal: cellOf(widget.layout, key).horizontal,
+    );
+    final titleCell = cellOf(widget.layout, 'item_name');
+    final titleNested = nested('item_name');
+    final title = Text(
+      widget.item.itemName,
+      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
     );
     final packedQty = _showProgressBar ? _packedQty : 0.0;
 
@@ -1187,12 +1223,19 @@ class _ItemCardState extends State<_ItemCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              child: Text(
-                                widget.item.itemName,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                              child: titleNested.isEmpty
+                                  ? title
+                                  : _NestedLayout(
+                                      horizontal: titleCell.horizontal,
+                                      children: [
+                                        title,
+                                        for (final entry in titleNested)
+                                          _NestedText(
+                                            entry,
+                                            owner: 'item_name',
+                                          ),
+                                      ],
+                                    ),
                             ),
                             if (widget.psItems.isNotEmpty) ...[
                               const SizedBox(width: 4),
@@ -1252,7 +1295,7 @@ class _ItemCardState extends State<_ItemCard> {
                 const SizedBox(height: 8),
                 const Divider(height: 1),
                 const SizedBox(height: 8),
-                if (columns == 0)
+                if (!sized)
                   SizedBox(
                     width: double.infinity,
                     child: Wrap(
@@ -1265,27 +1308,42 @@ class _ItemCardState extends State<_ItemCard> {
                     ),
                   )
                 else
-                  // A set number of equal columns; long text wraps in its own.
-                  for (var row = 0; row < stats.length; row += columns)
-                    Padding(
-                      padding: EdgeInsets.only(top: row == 0 ? 0 : 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (var cell = row; cell < row + columns; cell++)
-                            Expanded(
-                              child: Padding(
-                                padding: EdgeInsetsDirectional.only(
-                                  start: cell == row ? 0 : 16,
+                  // Cells of a set width: the column count's equal share of
+                  // the line, or the cell's own share. Long text wraps in its
+                  // cell, and a cell that does not fit starts a new line.
+                  LayoutBuilder(
+                    builder: (context, box) {
+                      const gap = 16.0;
+                      final line = box.maxWidth;
+                      double? width(String key) {
+                        final share =
+                            cellOf(widget.layout, key).fraction ??
+                            (columns == 0 ? null : 1 / columns);
+                        if (share == null) return null;
+                        // Rounded down so shares that add up to a line fit it.
+                        final exact = (line + gap) * share - gap;
+                        return ((exact * 100).floor() / 100).clamp(0.0, line);
+                      }
+
+                      return SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          spacing: gap,
+                          runSpacing: 8,
+                          children: [
+                            for (final key in stats)
+                              if (width(key) case final cellWidth?)
+                                SizedBox(width: cellWidth, child: stat(key))
+                              else
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(maxWidth: line),
+                                  child: stat(key),
                                 ),
-                                child: cell < stats.length
-                                    ? stat(stats[cell])
-                                    : const SizedBox.shrink(),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
               ],
 
               // ── Chips ────────────────────────────────────────────────────
@@ -1566,22 +1624,103 @@ class _InfoChip extends StatelessWidget {
   }
 }
 
+/// A field nested in another field's cell, ready to draw: its label when
+/// the picker asks for one, its value and how to write it.
+typedef _Nested = ({
+  String key,
+  String? label,
+  String value,
+  NestedStyle style,
+});
+
+/// A cell's own value followed by its nested fields: under it, or beside it
+/// (wrapping when the line is too short).
+class _NestedLayout extends StatelessWidget {
+  const _NestedLayout({required this.horizontal, required this.children});
+
+  final bool horizontal;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => horizontal
+      ? Wrap(
+          spacing: 8,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: children,
+        )
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        );
+}
+
+class _NestedText extends StatelessWidget {
+  _NestedText(this.nested, {required String owner})
+    : super(key: ValueKey(('nested', owner, nested.key)));
+
+  final _Nested nested;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final style = switch (nested.style) {
+      NestedStyle.normal => theme.textTheme.bodyMedium,
+      NestedStyle.secondary => theme.textTheme.bodySmall?.copyWith(
+        color: cs.onSurfaceVariant,
+      ),
+      NestedStyle.bold => theme.textTheme.bodyMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+    };
+    final label = nested.label;
+    if (label == null) return Text(nested.value, style: style);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label: ',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+          TextSpan(text: nested.value),
+        ],
+      ),
+      style: style,
+    );
+  }
+}
+
 class _Stat extends StatelessWidget {
   final String label;
   final String value;
   final bool highlight;
   final ColorScheme? colorScheme;
+  final List<_Nested> nested;
+  final bool horizontal;
   const _Stat({
     super.key,
     required this.label,
     required this.value,
     this.highlight = false,
     this.colorScheme,
+    this.nested = const [],
+    this.horizontal = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = colorScheme ?? Theme.of(context).colorScheme;
+    final own = Text(
+      value,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: highlight ? cs.tertiary : null,
+      ),
+    );
+    final owner = (key as ValueKey?)?.value;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1591,13 +1730,20 @@ class _Stat extends StatelessWidget {
             context,
           ).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
         ),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: highlight ? cs.tertiary : null,
+        if (nested.isEmpty)
+          own
+        else
+          _NestedLayout(
+            horizontal: horizontal,
+            children: [
+              own,
+              for (final entry in nested)
+                _NestedText(
+                  entry,
+                  owner: owner is (String, String) ? owner.$2 : '',
+                ),
+            ],
           ),
-        ),
       ],
     );
   }

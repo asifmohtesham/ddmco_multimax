@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_field.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_layout.dart';
 
 /// The POS Upload Item child table's fields, in the DocType's own order and
 /// under its own labels. `item_name` is the card's title and cannot be hidden.
@@ -37,6 +38,19 @@ final ReportFieldsDefinition posUploadItemFields = ReportFieldsDefinition(
   alwaysShown:
       'Row number, match status, packing progress and case chips stay visible.',
 ).immutable();
+
+/// The card as it starts: the fields in child-table order, as many to a line
+/// as fit, and Ref Code as a subtitle under the item name (left out on rows
+/// without one).
+const FieldsLayout posUploadItemLayout = (
+  order: <String>[],
+  columns: 0,
+  cells: {
+    'item_name': FieldCell(
+      nested: [(key: 'ref_code', style: NestedStyle.secondary, label: false)],
+    ),
+  },
+);
 
 /// The item card's stat keys, in child-table order (`item_name` is the title).
 final List<String> posUploadItemStatKeys = List.unmodifiable(

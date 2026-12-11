@@ -29,6 +29,9 @@ const _row = <String, dynamic>{
   'amount': 400,
 };
 
+/// The row the fake provider serves; a test may swap it.
+Map<String, dynamic> _served = _row;
+
 class _FakePosUploadProvider extends PosUploadProvider {
   @override
   Future<Response> getPosUpload(String name) async => Response(
@@ -38,7 +41,7 @@ class _FakePosUploadProvider extends PosUploadProvider {
       'data': {
         'name': name,
         'status': 'In Progress',
-        'items': [_row],
+        'items': [_served],
       },
     },
   );
@@ -123,17 +126,20 @@ void main() {
   test('a saved order goes first, unknown fields keep their place after', () {
     const keys = ['a', 'b', 'c', 'd'];
     expect(orderFields(keys, defaultFieldsLayout), keys);
-    expect(orderFields(keys, (order: const ['c', 'gone', 'a'], columns: 0)), [
-      'c',
-      'a',
-      'b',
-      'd',
-    ]);
+    expect(
+      orderFields(keys, (
+        order: const ["c", "gone", "a"],
+        columns: 0,
+        cells: const {},
+      )),
+      ['c', 'a', 'b', 'd'],
+    );
   });
 
   group('item card', () {
     setUp(() {
       Get.testMode = true;
+      _served = _row;
       Get.put<ApiProvider>(_UnusedApiProvider());
     });
     tearDown(Get.reset);
@@ -174,6 +180,20 @@ void main() {
       await pumpItems(tester);
 
       expect(find.text('BELTS CASUAL PSTG'), findsOneWidget);
+      // Ref Code is the subtitle: under the name, without a label.
+      final subtitle = find.byKey(
+        const ValueKey(('nested', 'item_name', 'ref_code')),
+      );
+      expect(
+        find.descendant(of: subtitle, matching: find.text('RC-77')),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(subtitle).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(find.text('BELTS CASUAL PSTG')).dy,
+        ),
+      );
       for (final label in ['Rate UOM', 'Rate', 'Qty in Stock UOM', 'Amount']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
@@ -212,7 +232,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Ref Code'), findsOneWidget);
-      expect(find.text('RC-77'), findsOneWidget);
+      // Once as the subtitle, once in its own cell.
+      expect(find.text('RC-77'), findsNWidgets(2));
       expect(find.text('Rate'), findsNothing);
       expect(find.text('100.00'), findsNothing);
       expect(find.text('Qty in Stock UOM'), findsOneWidget);
@@ -302,6 +323,207 @@ void main() {
           left(tester, label),
       ];
       expect(x, [...x]..sort());
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the picker nests a field in another field\'s cell', (
+      tester,
+    ) async {
+      await pumpItems(tester);
+      final layout = Get.find<PosUploadFormController>().itemLayout;
+      Finder nestedText(String owner, String key) =>
+          find.byKey(ValueKey(('nested', owner, key)));
+
+      await tester.tap(find.byTooltip('Fields'));
+      await tester.pumpAndSettle();
+      // The settings open under the field; the title has no width or
+      // condition of its own.
+      await tester.tap(find.byKey(const ValueKey(('settings', 'item_name'))));
+      await tester.pumpAndSettle();
+      expect(find.text('Nested fields'), findsOneWidget);
+      expect(find.byKey(const ValueKey(('direction', 'item_name'))), findsOne);
+      expect(find.byKey(const ValueKey(('width', 'item_name'))), findsNothing);
+      expect(
+        find.byKey(const ValueKey(('show-when', 'item_name'))),
+        findsNothing,
+      );
+
+      // Ref Code starts nested as the subtitle; take it out and put it back.
+      await tester.tap(
+        find.byKey(const ValueKey(('nested-remove', 'item_name', 'ref_code'))),
+      );
+      await tester.pumpAndSettle();
+      expect(layout.layout.value.cells, isEmpty);
+      await tester.tap(find.byKey(const ValueKey(('add-nested', 'item_name'))));
+      await tester.pumpAndSettle();
+      // A field cannot be nested in itself.
+      expect(
+        find.byKey(const ValueKey(('nest', 'item_name', 'item_name'))),
+        findsNothing,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey(('nest', 'item_name', 'ref_code'))),
+      );
+      await tester.pumpAndSettle();
+      expect(cellOf(layout.layout.value, 'item_name').nested, [
+        (key: 'ref_code', style: NestedStyle.secondary, label: false),
+      ]);
+
+      // Show its label, then nest a second field and move it first.
+      await tester.tap(
+        find.byKey(const ValueKey(('nested-label', 'item_name', 'ref_code'))),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        cellOf(layout.layout.value, 'item_name').nested.single.label,
+        isTrue,
+      );
+      await tester.tap(find.byKey(const ValueKey(('add-nested', 'item_name'))));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey(('nest', 'item_name', 'uom'))),
+      );
+      await tester.pumpAndSettle();
+      // Stepwise, as a finger moves: one jump ends before the list reacts.
+      final drag = await tester.startGesture(
+        tester.getCenter(
+          find.byKey(const ValueKey(('nested-handle', 'item_name', 'uom'))),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      for (var step = 0; step < 8; step++) {
+        await drag.moveBy(const Offset(0, -10));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(
+        [
+          for (final entry in cellOf(layout.layout.value, 'item_name').nested)
+            entry.key,
+        ],
+        ['uom', 'ref_code'],
+      );
+      await tester.tap(
+        find.byKey(const ValueKey(('nested-remove', 'item_name', 'uom'))),
+      );
+      await tester.pumpAndSettle();
+      // The settings of the fields below are reachable too.
+      await tester.tap(find.byKey(const ValueKey(('settings', 'item_name'))));
+      await tester.pumpAndSettle();
+      expect(find.text('Nested fields'), findsNothing);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey(('settings', 'rate'))),
+      );
+      await tester.tap(find.byKey(const ValueKey(('settings', 'rate'))));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey(('width', 'rate'))), findsOne);
+      expect(find.byKey(const ValueKey(('show-when', 'rate'))), findsOne);
+      Navigator.of(tester.element(find.text('POS Upload Item'))).pop();
+      await tester.pumpAndSettle();
+
+      // Vertical: under the title, with its label.
+      final title = find.text('BELTS CASUAL PSTG');
+      final nested = nestedText('item_name', 'ref_code');
+      expect(
+        find.descendant(
+          of: nested,
+          matching: find.textContaining('Ref Code: RC-77', findRichText: true),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(nested).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(title).dy),
+      );
+      expect(tester.getTopLeft(nested).dx, tester.getTopLeft(title).dx);
+
+      // Horizontal: beside it.
+      layout.setCell(
+        'item_name',
+        cellOf(layout.layout.value, 'item_name').copyWith(horizontal: true),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(nested).dx,
+        greaterThan(tester.getTopRight(title).dx),
+      );
+      expect(
+        tester.getCenter(nested).dy,
+        closeTo(tester.getCenter(title).dy, 1),
+      );
+
+      // A stat cell nests the same way; a nested field need not be ticked.
+      layout.setCell(
+        'rate',
+        const FieldCell(
+          nested: [(key: 'uom', style: NestedStyle.bold, label: false)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('UOM'), findsNothing);
+      final unit = nestedText('rate', 'uom');
+      expect(find.descendant(of: unit, matching: find.text('Doz')), findsOne);
+      expect(
+        tester.getTopLeft(unit).dy,
+        greaterThan(tester.getTopLeft(find.text('100.00')).dy),
+      );
+
+      // Reset to defaults returns to Ref Code alone as the subtitle.
+      await tester.tap(find.byTooltip('Fields'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset to defaults'));
+      await tester.pumpAndSettle();
+      expect(layout.layout.value, posUploadItemLayout);
+      Navigator.of(tester.element(find.text('POS Upload Item'))).pop();
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: nested, matching: find.text('RC-77')),
+        findsOne,
+      );
+      expect(unit, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a cell takes its width and shows on its condition', (
+      tester,
+    ) async {
+      _served = {..._row}..remove('ref_code');
+      await pumpItems(tester);
+      final layout = Get.find<PosUploadFormController>().itemLayout;
+
+      // Half the line each: two to a line without a column count.
+      for (final key in ['rate_uom', 'rate', 'stock_qty', 'amount']) {
+        layout.setCell(key, const FieldCell(width: 50));
+      }
+      await tester.pumpAndSettle();
+      expect(top(tester, 'Rate UOM'), top(tester, 'Rate'));
+      expect(top(tester, 'Qty in Stock UOM'), greaterThan(top(tester, 'Rate')));
+      expect(left(tester, 'Qty in Stock UOM'), left(tester, 'Rate UOM'));
+      expect(left(tester, 'Amount'), left(tester, 'Rate'));
+
+      // The full line: the next cell starts a new one.
+      layout.setCell('rate_uom', const FieldCell(width: 100));
+      await tester.pumpAndSettle();
+      expect(top(tester, 'Rate'), greaterThan(top(tester, 'Rate UOM')));
+      expect(left(tester, 'Rate'), left(tester, 'Rate UOM'));
+
+      // This row has no Ref Code: a cell that waits for one is left out, and
+      // a nested Ref Code without its label is too.
+      layout.setCell('amount', const FieldCell(showWhen: 'ref_code'));
+      layout.setCell(
+        'rate',
+        const FieldCell(
+          nested: [(key: 'ref_code', style: NestedStyle.normal, label: false)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Amount'), findsNothing);
+      expect(find.text('Rate'), findsOneWidget);
+      expect(find.text('—'), findsNothing);
+      layout.setCell('amount', const FieldCell(showWhen: 'rate'));
+      await tester.pumpAndSettle();
+      expect(find.text('Amount'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

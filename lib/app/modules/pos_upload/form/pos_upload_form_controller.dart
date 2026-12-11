@@ -679,7 +679,10 @@ class PosUploadFormController extends GetxController
 
   /// The order of those fields on a card and how many go on a line.
   late final ReportFieldsLayoutController itemLayout =
-      ReportFieldsLayoutController.forReport(itemFields);
+      ReportFieldsLayoutController.forReport(
+        itemFields,
+        defaults: posUploadItemLayout,
+      );
 
   @override
   void onInit() {

@@ -87,6 +87,7 @@ void main() {
     expect(jsonDecode(database.config[key]!), {
       'order': ['b', 'a'],
       'columns': 3,
+      'cells': {},
     });
 
     // Another user starts from the defaults; the first finds theirs again.
@@ -101,7 +102,127 @@ void main() {
     layout.reset();
     await settle();
     expect(layout.layout.value, defaultFieldsLayout);
-    expect(jsonDecode(database.config[key]!), {'order': [], 'columns': 0});
+    expect(jsonDecode(database.config[key]!), {
+      'order': [],
+      'columns': 0,
+      'cells': {},
+    });
+  });
+
+  test(
+    'cell settings are saved, read back and dropped at the defaults',
+    () async {
+      fields.scope = _asif;
+      layout.bind();
+      await settle();
+      const cell = FieldCell(
+        nested: [(key: 'b', style: NestedStyle.bold, label: true)],
+        horizontal: true,
+        width: 50,
+        showWhen: 'b',
+      );
+      layout.setCell('a', cell);
+      await settle();
+      final key = ReportFieldsLayoutController.configKey('cards', _asif);
+      expect(jsonDecode(database.config[key]!)['cells'], {
+        'a': {
+          'nested': [
+            {'key': 'b', 'style': 'bold', 'label': true},
+          ],
+          'horizontal': true,
+          'width': 50,
+          'showWhen': 'b',
+        },
+      });
+      expect(cellOf(layout.layout.value, 'a').fraction, .5);
+      expect(cellOf(layout.layout.value, 'b').isDefault, isTrue);
+
+      fields.signIn(_noor);
+      fields.signIn(_asif);
+      await settle();
+      final read = cellOf(layout.layout.value, 'a');
+      expect(read.nested, cell.nested);
+      expect(read.horizontal, isTrue);
+      expect(read.width, 50);
+      expect(read.showWhen, 'b');
+
+      // Back at the defaults the entry goes; the order and columns stay.
+      layout.setColumns(2);
+      layout.setCell('a', const FieldCell());
+      await settle();
+      expect(layout.layout.value.cells, isEmpty);
+      expect(jsonDecode(database.config[key]!), {
+        'order': [],
+        'columns': 2,
+        'cells': {},
+      });
+    },
+  );
+
+  test('a screen\'s own defaults apply until the user changes them', () async {
+    const start = (
+      order: <String>[],
+      columns: 0,
+      cells: {
+        'a': FieldCell(
+          nested: [(key: 'b', style: NestedStyle.secondary, label: false)],
+        ),
+      },
+    );
+    final own = ReportFieldsLayoutController(
+      fields: fields,
+      database: database,
+      defaults: start,
+    );
+    addTearDown(own.dispose);
+    // A layout saved before cells existed keeps its order and the default
+    // cells.
+    final key = ReportFieldsLayoutController.configKey('cards', _asif);
+    database.config[key] = jsonEncode({
+      'order': ['b', 'a'],
+      'columns': 2,
+    });
+    fields.scope = _asif;
+    own.bind();
+    await settle();
+    expect(own.layout.value.order, ['b', 'a']);
+    expect(own.layout.value.cells, start.cells);
+
+    // Taking the nested field out is kept, not undone by the defaults.
+    own.setCell('a', const FieldCell());
+    await settle();
+    fields.signIn(_noor);
+    await settle();
+    expect(own.layout.value, start);
+    fields.signIn(_asif);
+    await settle();
+    expect(own.layout.value.cells, isEmpty);
+
+    own.reset();
+    await settle();
+    expect(own.layout.value, start);
+  });
+
+  test('a stored cell keeps what the app can use', () {
+    final cell = FieldCell.fromJson({
+      'nested': [
+        {'key': 'b', 'style': 'loud', 'label': 1},
+        {'key': 'b', 'style': 'bold'},
+        {'style': 'bold'},
+        'c',
+      ],
+      'horizontal': 'yes',
+      'width': 40,
+      'showWhen': 3,
+    });
+    expect(cell.nested, [
+      (key: 'b', style: NestedStyle.secondary, label: false),
+    ]);
+    expect(cell.horizontal, isFalse);
+    expect(cell.width, 0);
+    expect(cell.showWhen, isNull);
+    expect(FieldCell.fromJson('nonsense').isDefault, isTrue);
+    expect(const FieldCell(width: 33).fraction, closeTo(1 / 3, 1e-9));
   });
 
   test(
