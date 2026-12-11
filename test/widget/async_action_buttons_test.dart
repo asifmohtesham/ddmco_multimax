@@ -181,6 +181,76 @@ void main() {
       expect(taps, 0);
     });
 
+    for (final brightness in Brightness.values) {
+      testWidgets(
+          'spinner stands out on the disabled fill by default '
+          '(${brightness.name})', (tester) async {
+        final busy = true.obs;
+        addTearDown(busy.close);
+        final theme = ThemeData(brightness: brightness);
+
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: AsyncFilledButton(
+              busy: busy,
+              onPressed: () {},
+              icon: const Icon(Icons.print_outlined),
+              label: 'Print',
+            ),
+          ),
+        ));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final spinner = tester.widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        );
+        expect(spinner.color, theme.colorScheme.onSurface);
+        // Material's disabled fill is onSurface at 12% over the surface.
+        final fill = Color.alphaBlend(
+          theme.colorScheme.onSurface.withValues(alpha: 0.12),
+          theme.colorScheme.surface,
+        );
+        expect(
+          _contrast(spinner.color!, fill),
+          greaterThanOrEqualTo(3.0),
+          reason: 'a spinner is a graphical object: WCAG 1.4.11 needs 3:1',
+        );
+      });
+    }
+
+    testWidgets('spinner follows a style that keeps the button coloured',
+        (tester) async {
+      final busy = true.obs;
+      addTearDown(busy.close);
+      const fill = Color(0xFF7A1020);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: AsyncFilledButton(
+            busy: busy,
+            onPressed: () {},
+            icon: const Icon(Icons.refresh),
+            label: 'Retry',
+            style: FilledButton.styleFrom(
+              disabledBackgroundColor: fill,
+              disabledForegroundColor: Colors.white,
+            ),
+          ),
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(
+        tester
+            .widget<CircularProgressIndicator>(
+              find.byType(CircularProgressIndicator),
+            )
+            .color,
+        Colors.white,
+      );
+    });
+
     testWidgets('cross-fades between icon and spinner instead of an instant swap',
         (tester) async {
       final busy = false.obs;
@@ -212,4 +282,12 @@ void main() {
       expect(find.byIcon(Icons.receipt_long), findsNothing);
     });
   });
+}
+
+double _contrast(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final hi = la > lb ? la : lb;
+  final lo = la > lb ? lb : la;
+  return (hi + 0.05) / (lo + 0.05);
 }

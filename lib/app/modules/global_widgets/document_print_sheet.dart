@@ -391,10 +391,6 @@ class _DocumentPrintSheetState extends State<DocumentPrintSheet> {
                               icon: const Icon(Icons.print_outlined),
                               label: 'Print',
                               loadingLabel: 'Preparing…',
-                              // The button is disabled while busy, so the
-                              // spinner sits on the grey disabled fill: the
-                              // default white (onPrimary) barely shows there.
-                              spinnerColor: theme.colorScheme.onSurface,
                             ),
                     ),
                     const SizedBox(width: 12),

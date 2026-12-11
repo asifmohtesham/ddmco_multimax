@@ -75,8 +75,14 @@ class AsyncIconButton extends StatelessWidget {
 /// [FilledButton.icon] that shows a spinner + [loadingLabel] and disables
 /// itself while [busy] is true.
 ///
-/// The spinner defaults to `colorScheme.onPrimary` — the FilledButton's
-/// foreground on its primary-coloured background.
+/// The button is disabled while the spinner shows, so the spinner sits on the
+/// *disabled* fill. It therefore defaults to the button's own disabled
+/// foreground (from [style], then the theme's `FilledButtonThemeData`) at full
+/// opacity, and to `colorScheme.onSurface` when neither sets one — the
+/// Material disabled fill is a faint grey on which the old `onPrimary`
+/// (white) default barely showed. A style that keeps the button coloured
+/// while busy (`disabledBackgroundColor: primary`,
+/// `disabledForegroundColor: onPrimary`) gets an `onPrimary` spinner.
 class AsyncFilledButton extends StatelessWidget {
   final RxBool busy;
   final bool Function()? showSpinnerWhenBusy;
@@ -121,7 +127,7 @@ class AsyncFilledButton extends StatelessWidget {
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     color: spinnerColor ??
-                        Theme.of(context).colorScheme.onPrimary,
+                        defaultSpinnerColor(context, style),
                   ),
                 )
               : KeyedSubtree(key: const ValueKey('icon'), child: icon),
@@ -130,5 +136,16 @@ class AsyncFilledButton extends StatelessWidget {
         style: style,
       );
     });
+  }
+
+  /// The spinner colour when none is given: the disabled foreground of
+  /// [style] or the theme's filled-button style, opaque, else `onSurface`.
+  static Color defaultSpinnerColor(BuildContext context, ButtonStyle? style) {
+    const disabled = {WidgetState.disabled};
+    final resolved =
+        style?.foregroundColor?.resolve(disabled) ??
+        FilledButtonTheme.of(context).style?.foregroundColor?.resolve(disabled);
+    return (resolved ?? Theme.of(context).colorScheme.onSurface)
+        .withValues(alpha: 1);
   }
 }

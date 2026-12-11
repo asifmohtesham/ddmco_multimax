@@ -96,7 +96,7 @@ When hand-rolling instead of using those widgets, three things must hold:
 
 - **Disabled + guarded** while in flight, so a double-tap can't fire duplicate work.
 - **Actually repaints.** Beware render layers that skip rebuilds for content-only changes — a `SliverPersistentHeader` whose `shouldRebuild` keys on action *count* will not repaint an icon→spinner swap. Wrap the reactive control in its own `Obx`.
-- **Visible.** A bare `CircularProgressIndicator` renders in `colorScheme.primary` (maroon) and is invisible on the solid-maroon form header. Use `colorScheme.onPrimary` (or the ambient `IconTheme` colour) on primary-coloured surfaces.
+- **Visible.** A bare `CircularProgressIndicator` renders in `colorScheme.primary` (maroon) and is invisible on the solid-maroon form header. Use `colorScheme.onPrimary` (or the ambient `IconTheme` colour) on primary-coloured surfaces. `AsyncFilledButton` is disabled while busy, so its spinner defaults to the button's disabled foreground (else `onSurface`), not white on the grey disabled fill; a style that keeps the button coloured while busy sets `disabledForegroundColor`.
 
 Verify by toggling the flag in a widget test or on-device — a clean `flutter analyze` proves nothing here.
 
