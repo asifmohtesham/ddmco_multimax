@@ -111,6 +111,40 @@ void main() {
       expect(prefs.letterhead, isFalse);
     });
 
+    testWidgets('five formats stay radio buttons', (tester) async {
+      final five = PrintFormatList([
+        for (final n in ['A', 'B', 'C', 'D', 'Standard']) PrintFormatOption(n),
+      ]);
+      await openSheet(tester, formats: five);
+      expect(find.byType(RadioListTile<String>), findsNWidgets(5));
+      expect(find.byKey(const ValueKey('print-format-dropdown')), findsNothing);
+    });
+
+    testWidgets('more than five formats show as a dropdown and the chosen one '
+        'is printed', (tester) async {
+      final many = PrintFormatList([
+        const PrintFormatOption('Order Form', isDefault: true),
+        for (final n in ['B', 'C', 'D', 'E']) PrintFormatOption(n),
+        const PrintFormatOption('Standard'),
+      ]);
+      await openSheet(tester, formats: many);
+
+      expect(find.byType(RadioListTile<String>), findsNothing);
+      final dropdown = find.byKey(const ValueKey('print-format-dropdown'));
+      expect(dropdown, findsOneWidget);
+      expect(find.text('Order Form (Default)'), findsOneWidget);
+
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('D').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Print'));
+      await tester.pumpAndSettle();
+      expect(provider.pdfRequests.single, ('POS Upload', 'PU-1', 'D', false));
+      expect(storage.getPrintPrefs('POS Upload', 'u@x').format, 'D');
+    });
+
     testWidgets('the remembered choice wins and Standard with letterhead is '
         'sent', (tester) async {
       await storage.savePrintPrefs(

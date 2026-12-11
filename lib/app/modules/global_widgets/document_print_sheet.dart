@@ -128,6 +128,10 @@ Future<void> startDocumentPrint(
 /// Picks a print format and letterhead, then prints or shares the PDF the
 /// server renders. Generic: it works for any DocType.
 class DocumentPrintSheet extends StatefulWidget {
+  /// Up to this many formats show as radio buttons (one tap, all visible);
+  /// more show as a dropdown so a long list doesn't push the actions away.
+  static const maxRadioFormats = 5;
+
   const DocumentPrintSheet({
     super.key,
     required this.doctype,
@@ -310,6 +314,41 @@ class _DocumentPrintSheetState extends State<DocumentPrintSheet> {
                   color: scheme.textMuted,
                 ),
               ),
+              if (_formats.options.length > DocumentPrintSheet.maxRadioFormats)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  // Keyed on the list so a refetch (a format deleted while
+                  // the sheet was open) resets the field to the new choice.
+                  child: KeyedSubtree(
+                    key: ValueKey(_formats.names.join('|')),
+                    child: DropdownButtonFormField<String>(
+                      key: const ValueKey('print-format-dropdown'),
+                      initialValue: _format,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: [
+                        for (final option in _formats.options)
+                          DropdownMenuItem(
+                            value: option.name,
+                            child: Text(
+                              option.isDefault
+                                  ? '${option.name} (Default)'
+                                  : option.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null || busy.value) return;
+                        setState(() => _format = value);
+                      },
+                    ),
+                  ),
+                )
+              else
               Flexible(
                 child: SingleChildScrollView(
                   child: RadioGroup<String>(

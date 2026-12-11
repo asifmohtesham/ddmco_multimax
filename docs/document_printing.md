@@ -17,7 +17,9 @@ POS Upload is the first DocType wired up. The pieces are generic; see
   A tap still opens the form.
 
 The print sheet lists the formats (the DocType default first, marked
-"Default"), a **Letterhead** switch (off by default) and two actions:
+"Default") as radio buttons, or as a dropdown when there are more than five
+(`DocumentPrintSheet.maxRadioFormats`; the same server list, no extra
+request), a **Letterhead** switch (off by default) and two actions:
 **Print** (the system print dialog, which shows its own page preview) and
 **Share PDF**. The last format and letterhead choice is remembered per user
 and DocType. With unsaved changes on the form, both actions are disabled:
