@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/models/customer_model.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/data/providers/customer_provider.dart';
 import 'package:multimax/app/data/providers/pos_upload_provider.dart';
 import 'package:multimax/app/core/utils/app_notification.dart';
+import 'package:multimax/app/modules/global_widgets/document_print_sheet.dart';
 
 class PosUploadController extends GetxController {
   final PosUploadProvider _provider = Get.find<PosUploadProvider>();
@@ -33,6 +35,9 @@ class PosUploadController extends GetxController {
   // Customer list for filter picker
   var customers = <CustomerEntry>[].obs;
   var isFetchingCustomers = false.obs;
+
+  /// The row whose print sheet is being prepared (long-press), or null.
+  final printBusyName = RxnString();
 
   PosUpload? get detailedUpload =>
       _detailedUploadsCache[expandedUploadName.value];
@@ -63,6 +68,21 @@ class PosUploadController extends GetxController {
     } catch (_) {
     } finally {
       isFetchingCustomers.value = false;
+    }
+  }
+
+  // ── Print (long-press a row) ──────────────────────────────────────────────
+
+  /// Opens the print sheet for [name] after the server confirms the user may
+  /// print it. One row at a time: a long-press while another row is busy is
+  /// ignored.
+  Future<void> printFromList(BuildContext context, String name) async {
+    if (printBusyName.value != null) return;
+    printBusyName.value = name;
+    try {
+      await startDocumentPrint(context, doctype: 'POS Upload', name: name);
+    } finally {
+      printBusyName.value = null;
     }
   }
 

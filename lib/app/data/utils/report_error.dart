@@ -1,8 +1,7 @@
-import 'dart:convert';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:multimax/app/core/utils/html_text.dart';
+import 'package:multimax/app/data/utils/frappe_server_messages.dart';
 
 /// User-visible error text for reports that run through Frappe.
 String readableReportError(Object error, {required String reportName}) {
@@ -34,7 +33,7 @@ String readableReportError(Object error, {required String reportName}) {
   // Extract the actual message field from Frappe's JSON and leave metadata
   // in the debug log.
   if (status == 417 || type == 'ValidationError') {
-    final message = _serverMessageText(body['_server_messages']);
+    final message = serverMessageText(body['_server_messages']);
     if (message != null) return message;
     if (exceptionClass == 'ValidationError') {
       final separator = exception.indexOf(':');
@@ -55,23 +54,3 @@ String readableReportError(Object error, {required String reportName}) {
 }
 
 final _exceptionClass = RegExp(r'^(?:\w+\.)*(\w+)(?=:|$)');
-
-/// API v1 uses a JSON array of JSON-encoded message objects.
-String? _serverMessageText(Object? raw) {
-  if (raw is! String || raw.isEmpty) return null;
-  try {
-    final outer = jsonDecode(raw);
-    if (outer is! List) return null;
-    final texts = <String>[];
-    for (final entry in outer) {
-      final decoded = entry is String ? jsonDecode(entry) : entry;
-      final message = decoded is Map ? decoded['message'] : null;
-      if (message is! String) continue;
-      final text = htmlToSingleLine(message);
-      if (text.isNotEmpty) texts.add(text);
-    }
-    return texts.isEmpty ? null : texts.join('\n');
-  } on FormatException {
-    return null;
-  }
-}

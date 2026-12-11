@@ -296,6 +296,17 @@ Report's `module` to `Selling` in Desk. The app follows that value on refresh.
 Report visibility still uses the exact-name Desk allowlist and permission
 guards.
 
+## Document printing (11 December 2026)
+
+Printing (`docs/document_printing.md`) uses three standard methods with the
+same arguments on v15 and v16: `frappe.desk.form.load.getdoctype` (its
+`__print_formats` and `default_print_format`), `frappe.client.has_permission`
+with `perm_type=print` and a document name, and
+`frappe.utils.print_format.download_pdf` (a GET, so no CSRF token). When
+getdoctype carries no `__print_formats`, the app reads Print Format through
+`frappe.client.get_list`, and offers Standard alone when that is refused.
+Not yet verified on the live server as an ordinary user.
+
 ## How both versions are served
 
 No fix depends on knowing the server version. Each one either uses a form both

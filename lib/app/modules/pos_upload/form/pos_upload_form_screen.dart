@@ -7,6 +7,7 @@ import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/modules/global_widgets/async_action_buttons.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
 import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
+import 'package:multimax/app/modules/global_widgets/document_print_button.dart';
 import 'package:multimax/app/modules/global_widgets/realtime_sync_status_icon.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
 import 'package:multimax/app/modules/global_widgets/workflow_action_sheet.dart';
@@ -66,6 +67,13 @@ class PosUploadFormScreen extends GetView<PosUploadFormController> {
                       tooltip: 'Retry delivery actions',
                     );
                   }),
+                  Obx(
+                    () => DocumentPrintButton(
+                      doctype: 'POS Upload',
+                      name: controller.posUpload.value?.name,
+                      isDirty: controller.isDirty,
+                    ),
+                  ),
                   RealtimeSyncStatusIcon(
                     isConnected: controller.isRealtimeConnected,
                     isSyncing: controller.isRemoteSyncing,

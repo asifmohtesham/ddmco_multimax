@@ -5,9 +5,13 @@ import 'package:get/get.dart' hide Response;
 import 'package:multimax/app/data/models/workflow_action.dart';
 import 'package:multimax/app/data/providers/api_provider.dart';
 import 'package:multimax/app/data/providers/pos_upload_provider.dart';
+import 'package:multimax/app/data/providers/print_provider.dart';
+import 'package:multimax/app/modules/global_widgets/document_print_sheet.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_binding.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_screen.dart';
+
+import '../helpers/print_fakes.dart';
 
 class _UnusedApiProvider extends Fake implements ApiProvider {}
 
@@ -227,5 +231,27 @@ void main() {
     final navigationBarTop =
         (physicalSize.height - navigationBar) / devicePixelRatio;
     expect(tester.getRect(recorder).bottom, lessThan(navigationBarTop));
+  });
+
+  testWidgets('the header prints the loaded POS Upload', (tester) async {
+    final printer = FakePrintProvider();
+    Get.put<PrintProvider>(printer);
+    Get.put<PrintOutput>(FakePrintOutput());
+    await pumpForm(tester, _FakePosUploadProvider('Pending'));
+
+    final button = find.byKey(const ValueKey('document-print-button'));
+    expect(button, findsOneWidget);
+    expect(printer.permissionChecks, ['PU-0001']);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.byType(DocumentPrintSheet), findsOneWidget);
+    expect(find.text('Print POS Upload PU-0001'), findsOneWidget);
+  });
+
+  testWidgets('no print action when the role may not print', (tester) async {
+    Get.put<PrintProvider>(FakePrintProvider()..canPrintResult = false);
+    await pumpForm(tester, _FakePosUploadProvider('Pending'));
+    expect(find.byKey(const ValueKey('document-print-button')), findsNothing);
   });
 }

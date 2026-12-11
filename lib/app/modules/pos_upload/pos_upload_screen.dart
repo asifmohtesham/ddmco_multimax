@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/utils/formatting_helper.dart';
 import 'package:multimax/app/modules/global_widgets/app_shell_scaffold.dart';
 import 'package:multimax/app/modules/global_widgets/doctype_list_header.dart';
@@ -306,8 +308,27 @@ class _PosUploadScreenState extends State<PosUploadScreen> {
                             ),
                           ],
                         ),
-                        trailing: Icon(Icons.chevron_right,
-                            color: colorScheme.onSurfaceVariant),
+                        trailing: Obx(() {
+                          if (controller.printBusyName.value != upload.name) {
+                            return Icon(Icons.chevron_right,
+                                color: colorScheme.onSurfaceVariant);
+                          }
+                          return SizedBox(
+                            key: const ValueKey('row-print-spinner'),
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: context.scheme.textSubtle,
+                            ),
+                          );
+                        }),
+                        // Long-press prints (docs/document_printing.md).
+                        onLongPress: () {
+                          if (controller.printBusyName.value != null) return;
+                          HapticFeedback.mediumImpact();
+                          controller.printFromList(context, upload.name);
+                        },
                         onTap: () => Get.toNamed(
                           AppRoutes.POS_UPLOAD_FORM,
                           arguments: {

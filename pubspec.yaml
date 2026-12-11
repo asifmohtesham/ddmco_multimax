@@ -72,6 +72,9 @@ dependencies:
   # Android only for now; the app registers its token with ERP's Mobile Push Device.
   firebase_core: ^5.2.0
   firebase_messaging: ^17.1.0
+  # System print dialog (Android print framework, iOS AirPrint) for the PDFs
+  # the ERP renders with its print formats (docs/document_printing.md).
+  printing: ^5.14.3
 
 dev_dependencies:
   flutter_test:

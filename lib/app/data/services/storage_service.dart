@@ -256,6 +256,38 @@ class StorageService {
     printInfo(info: "User data cleared from local storage.");
   }
 
+  // --- Print choices (per user and DocType) ---
+
+  String _printPrefsKey(String doctype, String user) =>
+      'print_prefs::$doctype::$user';
+
+  /// The print format and letterhead choice [user] last used for [doctype].
+  /// The letterhead defaults to off.
+  ({String? format, bool letterhead}) getPrintPrefs(
+    String doctype,
+    String user,
+  ) {
+    final raw = _box.read<Object>(_printPrefsKey(doctype, user));
+    if (raw is! Map) return (format: null, letterhead: false);
+    final format = raw['format'];
+    return (
+      format: format is String && format.isNotEmpty ? format : null,
+      letterhead: raw['letterhead'] == true,
+    );
+  }
+
+  Future<void> savePrintPrefs(
+    String doctype,
+    String user, {
+    required String format,
+    required bool letterhead,
+  }) async {
+    await _box.write(_printPrefsKey(doctype, user), {
+      'format': format,
+      'letterhead': letterhead,
+    });
+  }
+
   String _recentSearchesKey(String context, String user) =>
       'recent_searches::$context::$user';
 

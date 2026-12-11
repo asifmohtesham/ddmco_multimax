@@ -85,6 +85,7 @@ Shared form components (used across modules) live in `lib/app/modules/global_wid
 - `ItemSheet` — bottom-sheet for inline item selection within form screens
 - `RackField` / `SharedRackField` — warehouse rack picker (universal delegate pattern)
 - `DocTypeGuard` — wraps a widget and hides it when the user lacks access to a DocType
+- `DocumentPrintButton` / `startDocumentPrint` — print any DocType through the ERP's print formats (server-chosen formats, Role Permission Manager decides who may print); see `docs/document_printing.md`
 - `AsyncIconButton` / `AsyncFilledButton` — action controls that bake in spinner + disabled state + repaint-safe loading feedback (see Async feedback below)
 
 ### Async feedback
@@ -159,4 +160,5 @@ The `docs/` folder contains important design and architecture notes:
 - `docs/erp_scripts_repository.md` — Desk-only ERP material (Server / Client Scripts, Script Report source, POS Upload delivery workflow, mobile push, Item Image field, Batch-Wise Balance History - Custom) lives in the private `erp-scripts` repository; table of what moved where
 - `docs/sales_order_delivery_flow.md` — Dashboard Sales Order → scan-to-pick Delivery Note (SO line binding, caps, resume, v16 CSRF)
 - `docs/items_from_photos.md` — Items from Photos (share/drag/choose label photos → reviewed Excel/PDF with stock): every screen, message, rule, platform route (Android, iOS share extension, Mac), code map, release history and open items in one file
+- `docs/document_printing.md` — printing a document (POS Upload first): formats from `getdoctype` `__print_formats` with fallbacks, `has_permission` print check, `download_pdf` parameters and errors, Android/iOS print and share, how to add another DocType
 - `docs/batch_age_validation.md` — Oldest stock first: a batch is refused while an older batch of the item has stock (age = earliest Purchase Receipt, `WH-` warehouses under the pick warehouse's parent, drafts netted, no in-app override)

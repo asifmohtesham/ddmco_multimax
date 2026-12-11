@@ -1580,6 +1580,30 @@ class ApiProvider {
     return data is Uint8List ? data : Uint8List.fromList(data);
   }
 
+  /// The raw bytes a whitelisted [method] answers to a GET with [params],
+  /// such as the PDF from `frappe.utils.print_format.download_pdf`.
+  /// [receiveTimeout] overrides the client's 20-second default. An error
+  /// body arrives as bytes too (`DioException.response.data` is a
+  /// `List<int>`). Throws [DioException] on an HTTP or network error.
+  Future<Uint8List> getMethodBytes(
+    String method, {
+    Map<String, dynamic>? params,
+    Duration? receiveTimeout,
+  }) async {
+    if (!_dioInitialised) await _initDio();
+    final response = await _dio.get<List<int>>(
+      '/api/method/$method',
+      queryParameters: params,
+      options: Options(
+        responseType: ResponseType.bytes,
+        receiveTimeout: receiveTimeout,
+      ),
+    );
+    final data = response.data;
+    if (data == null) return Uint8List(0);
+    return data is Uint8List ? data : Uint8List.fromList(data);
+  }
+
   // ---------------------------------------------------------------------------
   // getItemDetails — Item Variant Details tile helper
   // ---------------------------------------------------------------------------
