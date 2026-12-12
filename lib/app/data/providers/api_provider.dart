@@ -1703,8 +1703,12 @@ class ApiProvider {
   // ---------------------------------------------------------------------------
 
   /// Fetch per-rack stock balance rows for [itemCode], optionally scoped to
-  /// [warehouse] or [warehouses] and filtered by [batchNo]. A non-empty
-  /// [warehouses] selection takes precedence over [warehouse].
+  /// [warehouse] or [warehouses]. A non-empty [warehouses] selection takes
+  /// precedence over [warehouse].
+  ///
+  /// With a [batchNo] the rows hold that batch's balance per rack, read from
+  /// the Stock Ledger ([parseRackBatchLedger]): Stock Balance ignores its
+  /// `batch_no` filter and would report the whole item on every rack.
   ///
   /// Always sends `show_variant_attributes=1` and
   /// `show_dimension_wise_stock=1` so the Stock Balance report expands
@@ -1717,12 +1721,19 @@ class ApiProvider {
     String? warehouse,
     List<String> warehouses = const [],
     String? batchNo,
-  }) async => (
+  }) async => batchNo != null && batchNo.trim().isNotEmpty
+      ? _queryRackBatchBalance(
+          itemCode: itemCode,
+          batchNo: batchNo.trim(),
+          warehouses: warehouses.isNotEmpty
+              ? warehouses
+              : [if (warehouse?.isNotEmpty == true) warehouse!],
+        )
+      : (
     await _queryStockBalanceDimension(
       itemCode: itemCode,
       warehouse: warehouse,
       warehouses: warehouses,
-      batchNo: batchNo,
       reportErrors: false,
     )
   ).rows;
@@ -1743,7 +1754,6 @@ class ApiProvider {
     required List<String> warehouses,
     required bool reportErrors,
     String? warehouse,
-    String? batchNo,
   }) async {
     if (!_dioInitialised) await _initDio();
 
@@ -1762,7 +1772,6 @@ class ApiProvider {
       'show_dimension_wise_stock': 1,
       if (warehouseFilter != null) 'warehouse': warehouseFilter,
     };
-    if (batchNo   != null && batchNo.isNotEmpty)   filters['batch_no']  = batchNo;
 
     late final Response response;
     try {
@@ -2539,88 +2548,105 @@ class ApiProvider {
     );
   }
 
-  /// Fetches per-rack available quantity for [itemCode] + [batchNo] within
-  /// [warehouse] from the Stock Ledger report.
-  Future<Map<String, double>> getRackBatchStock({
+  /// Per-rack balance of one batch, from the Stock Ledger report.
+  ///
+  /// Stock Balance ignores `batch_no`, so it cannot answer "how much of this
+  /// batch is on each rack". Stock Ledger honours it on v15 and v16 (v16 reads
+  /// the batch through the Serial and Batch Bundle, so SLE.batch_no is empty)
+  /// and reports the batch's own quantity on each movement. Summing those
+  /// movements per warehouse and rack gives the batch's balance there.
+  ///
+  /// Stock Ledger's warehouse filter is a single Link on v15, so one warehouse
+  /// goes to the server and a selection of several is filtered here.
+  /// Fail-open like [getStockBalanceWithDimension]: errors return `[]`.
+  Future<List<Map<String, dynamic>>> _queryRackBatchBalance({
     required String itemCode,
     required String batchNo,
-    required String warehouse,
+    required List<String> warehouses,
   }) async {
     if (!_dioInitialised) await _initDio();
-
-    final storage  = Get.find<StorageService>();
-    final company  = storage.getCompany();
-    final today    = DateFormat('yyyy-MM-dd').format(DateTime.now());
-
+    final company = Get.find<StorageService>().getCompany();
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
     final filters = <String, dynamic>{
       'company'  : company,
       'item_code': await stockBalanceItemCodeFilter(itemCode),
       'batch_no' : batchNo,
-      'warehouse': warehouse,
+      if (warehouses.length == 1) 'warehouse': warehouses.single,
       'from_date': '2000-01-01',
       'to_date'  : today,
     };
-
-    late final Response response;
     try {
-      response = await _dio.get(
+      final response = await _dio.get(
         '/api/method/frappe.desk.query_report.run',
         queryParameters: {
-          'report_name'          : 'Stock Ledger',
-          'filters'              : json.encode(filters),
+          'report_name'           : 'Stock Ledger',
+          'filters'               : json.encode(filters),
           'ignore_prepared_report': 'true',
-          'are_default_filters'  : 'false',
-          '_'                    : DateTime.now().millisecondsSinceEpoch,
+          'are_default_filters'   : 'false',
+          '_'                     : DateTime.now().millisecondsSinceEpoch,
         },
       );
-    } on DioException {
-      return {};
+      if (response.statusCode != 200) return [];
+      final message = response.data is Map ? response.data['message'] : null;
+      if (message is! Map) return [];
+      return parseRackBatchLedger(
+        message,
+        batchNo: batchNo,
+        warehouses: warehouses.toSet(),
+      );
     } catch (_) {
-      return {};
+      return [];
     }
+  }
 
-    if (response.statusCode != 200) return {};
-
-    try {
-      final message = response.data['message'] as Map<String, dynamic>?;
-      if (message == null) return {};
-
-      final rawColumns = message['columns'] as List<dynamic>?;
-      final rawRows    = message['result']  as List<dynamic>?;
-      if (rawColumns == null || rawRows == null || rawRows.isEmpty) return {};
-
-      String fieldname(dynamic col) {
-        if (col is Map) return (col['fieldname'] as String? ?? '').toLowerCase();
-        return col.toString().toLowerCase();
-      }
-
-      final colNames = rawColumns.map(fieldname).toList();
-      final rackIdx  = colNames.indexOf('rack');
-      final qtyIdx   = colNames.indexOf('qty_after_transaction');
-
-      if (rackIdx == -1 || qtyIdx == -1) return {};
-
-      final result = <String, double>{};
-      for (final row in rawRows) {
-        if (row is! List || row.length <= rackIdx || row.length <= qtyIdx) {
-          continue;
-        }
-        final rack = row[rackIdx]?.toString().trim() ?? '';
-        if (rack.isEmpty) continue;
-
-        final qty = switch (row[qtyIdx]) {
-          final num n   => n.toDouble(),
-          final String s => double.tryParse(s) ?? 0.0,
-          _              => 0.0,
-        };
-
-        result[rack] = qty;
-      }
-
-      return result;
-    } catch (_) {
-      return {};
+  /// Sums Stock Ledger movements of [batchNo] into `{rack, qty, warehouse}`
+  /// rows, one per warehouse and rack that still holds the batch.
+  ///
+  /// Skips opening, closing and total rows (no voucher), movements without a
+  /// rack, rows of another batch (a ledger that splits a bundle per batch),
+  /// and warehouses outside [warehouses] when it is not empty. Racks whose
+  /// movements net to zero or less hold none of the batch and are dropped.
+  /// Rows come back largest balance first.
+  static List<Map<String, dynamic>> parseRackBatchLedger(
+    Map message, {
+    required String batchNo,
+    Set<String> warehouses = const {},
+  }) {
+    final rawRows = message['result'];
+    if (rawRows is! List) return [];
+    final columns = decodeDeskColumns(message['columns']);
+    final totals = <(String, String), double>{};
+    for (final raw in rawRows) {
+      final row = decodeDeskRow(raw, columns);
+      if (row == null || _stockReportFlag(row['is_total_row'])) continue;
+      final voucher = (row['voucher_no'] ?? '').toString().trim();
+      if (voucher.isEmpty) continue;
+      final rack = (row['rack'] ?? '').toString().trim();
+      if (rack.isEmpty) continue;
+      final rowBatch = (row['batch_no'] ?? '').toString().trim();
+      if (rowBatch.isNotEmpty && rowBatch != batchNo) continue;
+      final warehouse = (row['warehouse'] ?? '').toString().trim();
+      if (warehouses.isNotEmpty && !warehouses.contains(warehouse)) continue;
+      final inQty = _stockReportNumber(row['in_qty']);
+      final outQty = _stockReportNumber(row['out_qty']);
+      final qty = inQty != null || outQty != null
+          ? (inQty ?? 0) + (outQty ?? 0)
+          : _stockReportNumber(row['actual_qty']) ?? 0;
+      totals.update((warehouse, rack), (sum) => sum + qty, ifAbsent: () => qty);
     }
+    final rows = [
+      for (final MapEntry(key: (warehouse, rack), :value) in totals.entries)
+        if (value > 1e-9)
+          <String, dynamic>{
+            'rack': rack,
+            'qty': value,
+            if (warehouse.isNotEmpty) 'warehouse': warehouse,
+          },
+    ]..sort((a, b) {
+        final byQty = (b['qty'] as double).compareTo(a['qty'] as double);
+        return byQty != 0 ? byQty : (a['rack'] as String).compareTo(b['rack'] as String);
+      });
+    return rows;
   }
 
   /// Legacy list projection of the ledger for callers with fail-open handling.

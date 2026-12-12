@@ -1396,15 +1396,24 @@ class StockEntryItemFormController extends ItemSheetControllerBase
     unawaited(_preloadRackStockMap());
   }
 
+  /// Seeds the rack → balance map that rack auto-fill and the rack picker's
+  /// fallback read. Scoped to the row's batch when one is set, so a rack
+  /// that holds only other batches is never offered; re-run after the batch
+  /// changes ([validateBatch]).
   Future<void> _preloadRackStockMap() async {
     try {
       final warehouse = resolvedWarehouse;
       final item = itemCode.value;
+      final batch = batchController.text.trim();
       final rows = await ApiProvider().getStockBalanceWithDimension(
         itemCode: item,
         warehouse: warehouse,
+        batchNo: batch.isEmpty ? null : batch,
       );
-      if (isClosed || item != itemCode.value || warehouse != resolvedWarehouse) return;
+      if (isClosed || item != itemCode.value || warehouse != resolvedWarehouse ||
+          batch != batchController.text.trim()) {
+        return;
+      }
       final map = <String, double>{};
       for (final r in rows) {
         final rack = r['rack'] as String?;
@@ -1586,6 +1595,8 @@ class StockEntryItemFormController extends ItemSheetControllerBase
     validateSheet();
     await pending;
     if (isClosed || batch.trim() != batchController.text.trim()) return;
+    _rackStockMap.clear();
+    unawaited(_preloadRackStockMap());
     if (rack.isNotEmpty && rack == sourceRackController.text.trim() &&
         !isValidatingSourceRack.value) {
       await validateDualRack(rack, true, allowInitialization: _sourceMayInitialize);

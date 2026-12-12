@@ -72,7 +72,6 @@ void main() {
       await api.getStockBalanceWithDimension(
         itemCode: 'Variant',
         warehouse: 'Legacy WH',
-        batchNo: 'Batch 1',
       );
 
       expect(rows, [
@@ -85,7 +84,7 @@ void main() {
         ['WH-A', 'WH-B'],
         'Legacy WH',
       ]);
-      expect(requests.last['batch_no'], 'Batch 1');
+      expect(requests.any((filters) => filters.containsKey('batch_no')), isFalse);
       for (final filters in requests) {
         expect(filters['item_code'], ['Variant']);
         expect(filters['show_dimension_wise_stock'], 1);
