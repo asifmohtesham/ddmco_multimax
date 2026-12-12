@@ -23,6 +23,7 @@ import 'package:multimax/app/shared/item_sheet/rack_picker_sheet.dart';
 import 'package:multimax/app/data/models/stock_entry_model.dart';
 import 'package:multimax/app/modules/stock_entry/form/stock_entry_form_controller.dart';
 import 'package:multimax/app/shared/item_sheet/serial_number_field_delegate.dart';
+import 'package:multimax/app/shared/item_sheet/target_rack_suggestions.dart';
 // docs only — tree-shaken at compile time; surfaces TEC rules in IDE hover
 
 /// Item-level sheet controller for Stock Entry.
@@ -515,6 +516,21 @@ class StockEntryItemFormController extends ItemSheetControllerBase
   final sourceRackVerdict = Rxn<RackPairVerdict>();
   final targetRackVerdict = Rxn<RackPairVerdict>();
   final targetRackError = ''.obs;
+
+  // ── Suggested target racks ───────────────────────────────────────────────
+  /// Racks holding the item in the target warehouse, largest balance first.
+  /// The sheet drops the source rack and shows the first few.
+  final targetRackSuggestions = <TargetRackSuggestion>[].obs;
+  final isLoadingTargetSuggestions = false.obs;
+  late final TargetRackSuggestionLoader _suggestionLoader =
+      TargetRackSuggestionLoader(({
+        required String itemCode,
+        String? warehouse,
+      }) => ApiProvider().getStockBalanceWithDimension(
+        itemCode: itemCode,
+        warehouse: warehouse,
+      ));
+  int _suggestionRequest = 0;
   var _sourceRequest = 0;
   var _targetRequest = 0;
   var _sourcePinned = false;
@@ -583,6 +599,7 @@ class StockEntryItemFormController extends ItemSheetControllerBase
     } else {
       _targetPinned = true;
       itemTargetWarehouse.value = warehouse;
+      unawaited(refreshTargetRackSuggestions());
     }
     await validateDualRack(rack, source);
     final batch = batchController.text.trim();
@@ -1135,6 +1152,9 @@ class StockEntryItemFormController extends ItemSheetControllerBase
     _targetPinned = false;
     _sourceRequest++;
     _targetRequest++;
+    _suggestionRequest++;
+    targetRackSuggestions.clear();
+    isLoadingTargetSuggestions.value = false;
     sourceRackVerdict.value = null;
     targetRackVerdict.value = null;
     targetRackError.value = '';
@@ -1394,6 +1414,56 @@ class StockEntryItemFormController extends ItemSheetControllerBase
     if (scannedEan8.isNotEmpty) currentScannedEan = scannedEan8;
 
     unawaited(_preloadRackStockMap());
+    unawaited(refreshTargetRackSuggestions());
+  }
+
+  /// Whether the sheet shows suggested target racks: the row moves stock
+  /// into a rack and can still be edited.
+  bool get showsTargetRackSuggestions =>
+      targetApplies && docStatus.value == 0;
+
+  /// Loads the racks that already hold this item in the target warehouse
+  /// (any warehouse while none is set). Called when the item or the target
+  /// warehouse changes; repeat calls are answered from cache.
+  Future<void> refreshTargetRackSuggestions() async {
+    if (isClosed) return;
+    final item = itemCode.value;
+    if (item.isEmpty || !showsTargetRackSuggestions) {
+      _suggestionRequest++;
+      targetRackSuggestions.clear();
+      isLoadingTargetSuggestions.value = false;
+      return;
+    }
+    final request = ++_suggestionRequest;
+    final warehouse = resolvedTargetWarehouse;
+    isLoadingTargetSuggestions.value = true;
+    try {
+      final ranked = await _suggestionLoader.load(
+        itemCode: item,
+        warehouse: warehouse,
+      );
+      if (isClosed || request != _suggestionRequest) return;
+      targetRackSuggestions.assignAll(ranked);
+    } finally {
+      if (!isClosed && request == _suggestionRequest) {
+        isLoadingTargetSuggestions.value = false;
+      }
+    }
+  }
+
+  /// The suggestions to show now, without the rack the stock leaves.
+  List<TargetRackSuggestion> get visibleTargetSuggestions =>
+      visibleTargetRackSuggestions(
+        targetRackSuggestions,
+        sourceRack: sourceRackController.text,
+      );
+
+  /// A suggestion chip was tapped: fill the target rack and check it like a
+  /// scanned rack.
+  Future<void> chooseSuggestedTargetRack(String rack) async {
+    if (_submittingRow || isClosed) return;
+    targetRackController.text = rack;
+    await validateDualRack(rack, false, allowInitialization: true);
   }
 
   Future<void> _preloadRackStockMap() async {
@@ -1571,6 +1641,7 @@ class StockEntryItemFormController extends ItemSheetControllerBase
   void onClose() {
     _sourceRequest++;
     _targetRequest++;
+    _suggestionRequest++;
     _serialWorker?.dispose();
     disposeBarcodeListener();
     disposeAutoFillListener();

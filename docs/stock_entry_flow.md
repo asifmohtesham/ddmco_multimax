@@ -479,6 +479,40 @@ ever/debounce(itemSourceWarehouse) — 200 ms
 
 ---
 
+### Suggested Target Racks
+
+Under the Target Rack field the item sheet lists the racks that already hold
+the item in the target warehouse ("Already stored in"), so the floor user
+knows where to put the stock without asking.
+
+```
+initialise() / chooseRowWarehouse(target)
+└── refreshTargetRackSuggestions()
+    ├── skipped unless the row moves stock in (targetApplies) and docstatus == 0
+    ├── TargetRackSuggestionLoader.load(item, resolvedTargetWarehouse)
+    │   └── getStockBalanceWithDimension(item, warehouse)   ← cached per item + warehouse
+    │       (no warehouse set → every warehouse of the company)
+    └── targetRackSuggestions = racks with stock > 0, largest balance first
+
+RackSection (target side)
+└── TargetRackSuggestionsRow
+    ├── visibleTargetRackSuggestions: drops the source rack, first 5
+    ├── chip tap → chooseSuggestedTargetRack → validateDualRack(rack, target)
+    └── loading / "No rack here holds this item yet. Scan any rack."
+```
+
+- Scanning a rack label stays the normal way in; a chip fills the field the
+  same way and goes through the same target-rack check.
+- Batches are not considered. The Stock Balance report ignores a `batch_no`
+  filter (checked on v16 staging on 12 December 2026) and v16 keeps batches in
+  Serial and Batch Bundles, not on the ledger row.
+- Only racks with stock today are listed; a rack the item left last week
+  does not appear.
+- Code: `lib/app/shared/item_sheet/target_rack_suggestions.dart` (ranking,
+  loader) and `widgets/target_rack_suggestions_row.dart` (chips).
+
+---
+
 ### Warehouse Resolution Cascade
 
 Used identically across `resolvedWarehouse` (which scopes `fetchRackBalance`,
