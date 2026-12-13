@@ -242,8 +242,15 @@ class RackPickerController extends GetxController {
         }
       }
 
-      usedFallback.value = live.isEmpty;
-      final stock = Map<String, double>.of(fallbackMap)..addAll(live);
+      // A batch's balance comes only from the live batch-scoped query: the
+      // fallback map may hold the whole item's racks, which would offer racks
+      // that do not carry the batch.
+      final useFallback = batchNo.isEmpty;
+      usedFallback.value = live.isEmpty && useFallback;
+      final stock = <String, double>{
+        if (useFallback) ...fallbackMap,
+        ...live,
+      };
       final built = stock.entries.map((entry) {
         final reported = reportedWarehouses[entry.key];
         return RackPickerEntry(

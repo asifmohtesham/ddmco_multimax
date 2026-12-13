@@ -399,7 +399,23 @@ purposes for subcontracting. `StatusPill` handles `To Pay`.
 - **P3** — `/api/method/frappe.boot` names a module and answers 500.
 - `ApiProvider.getStockBalance` sends `batch_no`, which the Stock Balance report
   ignores on both versions.
-- `ApiProvider.getRackBatchStock` has no callers.
+- `ApiProvider.getRackBatchStock` had no callers and took the item's running
+  total as each rack's balance; it was removed on 12 December 2026.
+- **Rack × batch balance.** `getStockBalanceWithDimension` also sent `batch_no`
+  to Stock Balance, so the Stock Entry and Delivery Note source-rack checks,
+  rack auto-fill and the rack picker showed the whole item's quantity on every
+  rack, whatever the batch (erp-testing 16.60: batch `20014360-T3N` holds 372,
+  yet rack `KA-WH-DXB1-148B`, which holds none of it, showed 480). With a batch
+  it now reads the **Stock Ledger** report with `batch_no` and sums each
+  movement's `in_qty` + `out_qty` per warehouse and rack
+  (`ApiProvider.parseRackBatchLedger`). Stock Ledger honours the filter on v15
+  and v16; on v16 the batch lives in the Serial and Batch Bundle, `batch_no` in
+  the result is empty, and the quantities are still the batch's own (the sum
+  equals the batch's `batch_qty`). It runs under the same roles as Stock
+  Balance (Stock User, Accounts Manager). Only one warehouse goes to the
+  server, because Stock Ledger's warehouse filter is a single Link on v15; a
+  selection of several is filtered in the app. Without a batch the item-wide
+  Stock Balance call is unchanged.
 
 ## Not verified
 
