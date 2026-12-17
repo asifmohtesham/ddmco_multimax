@@ -132,6 +132,34 @@ class ApiProvider {
     return null;
   }
 
+  /// Versions of the apps installed on the site, keyed by app name
+  /// (`frappe`, `erpnext`, `hrms`, …), from the standard
+  /// `frappe.utils.change_log.get_versions` (v15 and v16). Empty when the
+  /// call fails. Not cached: the System Information screen wants it fresh.
+  Future<Map<String, String>> getAppVersions() async {
+    if (!_dioInitialised) await _initDio();
+    try {
+      final r = await _dio.get('/api/method/frappe.utils.change_log.get_versions');
+      return appVersionsFromResponse(r.data);
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Parses a `get_versions` response body into app → version.
+  static Map<String, String> appVersionsFromResponse(dynamic body) {
+    final msg = body is Map ? body['message'] : null;
+    if (msg is! Map) return const {};
+    final out = <String, String>{};
+    msg.forEach((app, info) {
+      final v = info is Map ? info['version'] : null;
+      if (app is String && v is String && v.trim().isNotEmpty) {
+        out[app] = v.trim();
+      }
+    });
+    return out;
+  }
+
   /// Returns the cached ERPNext version string, fetching it if needed.
   Future<String?> getErpNextVersion() async {
     if (_erpNextVersion != null || _stockBalanceUsesListFilters != null) {

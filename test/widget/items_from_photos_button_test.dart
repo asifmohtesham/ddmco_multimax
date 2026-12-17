@@ -169,7 +169,7 @@ void main() {
         matching: find.byType(SliverPersistentHeader),
       ),
     );
-    expect(sliver.delegate.maxExtent, 200);
+    expect(sliver.delegate.maxExtent, 160);
     expect(tester.getSize(band).height, 48);
     controller.activeFilters.add(
       FilterRow(field: 'item_code', label: 'Item Code', value: '1002890'),

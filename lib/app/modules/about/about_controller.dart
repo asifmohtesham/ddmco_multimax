@@ -31,6 +31,10 @@ class AboutController extends GetxController {
   final RxString version = ''.obs;
   final RxString buildNumber = ''.obs;
 
+  // Connected site and its app versions (Frappe, ERPNext, HRMS, …).
+  final RxString site = ''.obs;
+  final RxMap<String, String> appVersions = <String, String>{}.obs;
+
   // Dynamic System Status
   final RxList<SystemIntegration> systemStatus = <SystemIntegration>[].obs;
   final RxBool isCheckingHealth = true.obs;
@@ -61,6 +65,9 @@ class AboutController extends GetxController {
 
   /// Real-world technique: Parallel execution of independent health checks
   Future<void> runHealthChecks() async {
+    // onInit starts the first run, so the flag starts true; only a later
+    // tap can land while a run is in flight.
+    if (isCheckingHealth.value && systemStatus.isNotEmpty) return;
     isCheckingHealth.value = true;
 
     // Initialise placeholders
@@ -71,13 +78,37 @@ class AboutController extends GetxController {
     ]);
 
     // Execute checks in parallel
-    await Future.wait([
-      _checkApiStatus(0),
-      _checkDatabaseStatus(1),
-      _checkScannerStatus(2),
-    ]);
+    try {
+      await Future.wait([
+        _checkApiStatus(0),
+        _checkDatabaseStatus(1),
+        _checkScannerStatus(2),
+        _loadServerInfo(),
+      ]);
+    } finally {
+      isCheckingHealth.value = false;
+    }
+  }
 
-    isCheckingHealth.value = false;
+  /// Which site the app talks to, and the versions of its installed apps,
+  /// so testers can tell a test site from production at a glance.
+  Future<void> _loadServerInfo() async {
+    try {
+      final api = Get.find<ApiProvider>();
+      site.value = siteLabel(api.baseUrl);
+      appVersions.assignAll(await api.getAppVersions());
+    } catch (_) {
+      appVersions.clear();
+    }
+  }
+
+  /// The host of [baseUrl] (with a non-default port), without the scheme.
+  static String siteLabel(String baseUrl) {
+    final uri = Uri.tryParse(baseUrl.trim());
+    if (uri == null || uri.host.isEmpty) return baseUrl.trim();
+    return uri.hasPort && uri.port != 80 && uri.port != 443
+        ? '${uri.host}:${uri.port}'
+        : uri.host;
   }
 
   Future<void> _checkApiStatus(int index) async {
@@ -93,7 +124,7 @@ class AboutController extends GetxController {
         statusItem.state = IntegrationState.connected;
         statusItem.latency = '${elapsed}ms';
         final erpVersion = await api.getErpNextVersion();
-        statusItem.details = erpVersion != null ? 'ERP v$erpVersion' : 'Server Online';
+        statusItem.details = erpVersion != null ? 'ERPNext v$erpVersion' : 'Server Online';
       } else {
         statusItem.state = IntegrationState.error;
         statusItem.details = 'Status: ${response.statusCode}';

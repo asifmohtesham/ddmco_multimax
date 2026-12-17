@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/modules/about/about_controller.dart';
 import 'package:multimax/app/modules/global_widgets/app_nav_drawer.dart';
+import 'package:multimax/app/modules/global_widgets/async_action_buttons.dart';
 import 'package:multimax/app/modules/global_widgets/main_app_bar.dart';
 import 'package:multimax/app/modules/global_widgets/settings_group.dart';
 
@@ -16,8 +17,11 @@ class AboutScreen extends GetView<AboutController> {
       appBar: MainAppBar(
         title: 'System Information',
         actions: [
-          IconButton(
+          AsyncIconButton(
+            busy: controller.isCheckingHealth,
+            tooltip: 'Run checks again',
             icon: const Icon(Icons.refresh),
+            spinnerColor: Theme.of(context).colorScheme.onPrimary,
             onPressed: controller.runHealthChecks,
           ),
         ],
@@ -35,6 +39,9 @@ class AboutScreen extends GetView<AboutController> {
               _header(context),
               const SizedBox(height: AppSpace.s5),
               _versionCard(context),
+              const SizedBox(height: AppSpace.s5),
+              const SectionLabel(text: 'Server'),
+              _serverCard(context),
               const SizedBox(height: AppSpace.s5),
               const SectionLabel(text: 'System health'),
               _healthCard(context),
@@ -78,6 +85,83 @@ class AboutScreen extends GetView<AboutController> {
                   fontSize: 20, fontWeight: FontWeight.w700, color: s.text),
             )),
       ],
+    );
+  }
+
+  /// Known apps first, in stack order; anything else after, by name.
+  static const _appOrder = ['frappe', 'erpnext', 'hrms'];
+  static const _appNames = {
+    'frappe': 'Frappe',
+    'erpnext': 'ERPNext',
+    'hrms': 'HRMS',
+  };
+
+  Widget _serverCard(BuildContext context) {
+    final s = context.scheme;
+    Widget row(String k, String v, {bool strong = false, bool muted = false}) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(k,
+                  style: TextStyle(fontSize: 14, color: s.textMuted)),
+              const SizedBox(width: 16),
+              Expanded(
+                child: SelectableText(
+                  v,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontSize: muted ? 13 : 14,
+                    fontWeight: muted
+                        ? FontWeight.w400
+                        : (strong ? FontWeight.w700 : FontWeight.w600),
+                    color: muted ? s.textMuted : s.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: s.fg,
+        border: Border.all(color: s.border),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Obx(() {
+        final versions = controller.appVersions;
+        // The stack apps get a row each; other installed apps (a site can
+        // carry a dozen) share one line so System health stays in view.
+        final main = [for (final a in _appOrder) if (versions.containsKey(a)) a];
+        final others = versions.keys.where((a) => !_appOrder.contains(a)).toList()
+          ..sort();
+        final rows = <Widget>[
+          row('Site',
+              controller.site.value.isEmpty ? '—' : controller.site.value,
+              strong: true),
+          for (final app in main) row(_appNames[app]!, 'v${versions[app]}'),
+          if (others.isNotEmpty)
+            row(
+              'Other apps',
+              [for (final a in others) '$a v${versions[a]}'].join(' · '),
+              muted: true,
+            ),
+          if (versions.isEmpty)
+            row('Versions',
+                controller.isCheckingHealth.value ? 'Checking…' : 'Not available'),
+        ];
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: s.border),
+              rows[i],
+            ],
+          ],
+        );
+      }),
     );
   }
 

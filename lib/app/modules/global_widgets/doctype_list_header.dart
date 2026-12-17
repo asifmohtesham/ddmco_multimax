@@ -17,7 +17,10 @@ import 'package:multimax/app/modules/theme/theme_controller.dart';
 import 'package:multimax/app/shared/image_scan/image_scan_result.dart';
 
 const double _target = 48;
-const double _expandedBand = 96;
+// Minimum height of the expanded large-title band under the toolbar. Just
+// above one line of headlineMedium plus its 8 dp bottom inset, so the title
+// sits close under the toolbar instead of below a ~60 dp gap (UX audit 1.1).
+const double _expandedBand = 56;
 const double _middleSpacing = 8;
 // Room for the result count and the start of the first card.
 const double _resultsSpace = 88;
@@ -685,6 +688,19 @@ class _ListHeaderDelegate extends SliverPersistentHeaderDelegate {
       child: SingleChildScrollView(primary: false, child: child),
     );
 
+    final titleBand = SizedBox(
+      height: band,
+      child: large || g.compact > 0
+          ? Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, large ? 8 : 0),
+              child: Align(
+                alignment: AlignmentDirectional.bottomStart,
+                child: _heading(large ? g.largeStyle : g.compactStyle),
+              ),
+            )
+          : null,
+    );
+
     final contents = AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -708,35 +724,22 @@ class _ListHeaderDelegate extends SliverPersistentHeaderDelegate {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(height: status),
-              SizedBox(
-                height: band,
-                child: large || g.compact > 0
-                    ? Padding(
-                        padding: EdgeInsetsDirectional.fromSTEB(
-                          16,
-                          0,
-                          16,
-                          large ? 8 : 0,
-                        ),
-                        child: Align(
-                          alignment: AlignmentDirectional.bottomStart,
-                          child: _heading(
-                            large ? g.largeStyle : g.compactStyle,
-                          ),
-                        ),
-                      )
-                    : null,
-              ),
-              if (scrollToolbar)
+              // Toolbar first, large title below it (Material 3 large top
+              // app bar): the band shrinks under the pinned toolbar as the
+              // list scrolls. The title used to sit above the toolbar,
+              // pushing the menu and actions ~100 dp down the screen.
+              if (scrollToolbar) ...[
+                titleBand,
                 scrollControls(
                   controlsSpace,
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [toolbar, rows],
                   ),
-                )
-              else ...[
+                ),
+              ] else ...[
                 toolbar,
+                titleBand,
                 if (scrollRows) scrollControls(rowsSpace, rows) else rows,
               ],
             ],
