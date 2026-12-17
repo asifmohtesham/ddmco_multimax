@@ -1,8 +1,10 @@
-import 'package:flutter/foundation.dart';
-
 class User {
   final String id;
   final String name;
+
+  /// The person's First Name as Frappe stores it on User (or Employee), e.g.
+  /// "Muhammad Asif". Null when the source did not send it.
+  final String? firstName;
   final String email;
   final String? image;
   final String? designation;
@@ -14,6 +16,7 @@ class User {
   User({
     required this.id,
     required this.name,
+    this.firstName,
     required this.email,
     this.image,
     this.designation,
@@ -40,6 +43,7 @@ class User {
     return User(
       id:          json['name'],
       name:        json['full_name'] ?? json['name'],
+      firstName:   json['first_name'] is String ? json['first_name'] : null,
       email:       json['email'] ?? json['name'],
       image:       imageUrl,
       designation: json['designation'],
@@ -54,6 +58,7 @@ class User {
     return {
       'name':        id,
       'full_name':   name,
+      'first_name':  firstName,
       'email':       email,
       'user_image':  image,
       'designation': designation,
@@ -67,6 +72,7 @@ class User {
   User copyWith({
     String? id,
     String? name,
+    String? firstName,
     String? email,
     String? image,
     String? designation,
@@ -78,6 +84,7 @@ class User {
     return User(
       id:          id          ?? this.id,
       name:        name        ?? this.name,
+      firstName:   firstName   ?? this.firstName,
       email:       email       ?? this.email,
       image:       image       ?? this.image,
       designation: designation ?? this.designation,
@@ -86,6 +93,15 @@ class User {
       employeeId:  employeeId  ?? this.employeeId,
       roles:       roles       ?? this.roles,
     );
+  }
+
+  /// The name the Dashboard greets the user by: the whole First Name, which
+  /// may hold several words ("Muhammad Asif"). Falls back to the full name
+  /// when no First Name is known — never to its first word, which would cut
+  /// a multi-word first name short.
+  String get greetingName {
+    final first = firstName?.trim() ?? '';
+    return first.isNotEmpty ? first : name.trim();
   }
 
   bool hasRole(String role) => roles.contains(role);

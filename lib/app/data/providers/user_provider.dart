@@ -10,7 +10,7 @@ class UserProvider {
     return await _apiProvider.getDocumentList(
       'User',
       filters: {'enabled': 1},
-      fields: ['name', 'full_name', 'email'],
+      fields: ['name', 'full_name', 'first_name', 'email'],
       limit: 0,
     );
   }
@@ -24,7 +24,7 @@ class UserProvider {
         'status': 'Active',
         'user_id': ['!=', '']
       },
-      fields: ['name', 'employee_name', 'user_id'], // 'name' is Employee ID
+      fields: ['name', 'employee_name', 'first_name', 'user_id'], // 'name' is Employee ID
       limit: 0,
     );
   }
