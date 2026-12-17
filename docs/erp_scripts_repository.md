@@ -22,3 +22,7 @@ change alters what the app receives, update the matching doc here as well.
 
 `reports/pos-upload-by-account-manager/` was written there from the start; the app's
 side of it is in [`pos_upload_dashboard.md`](pos_upload_dashboard.md).
+
+`reports/open-pos-uploads-by-age/` (Script Report "Open POS Uploads by Age") was
+also written there from the start. The app does not call it; its list filter with
+the same rules is in [`pos_upload_open_age.md`](pos_upload_open_age.md).

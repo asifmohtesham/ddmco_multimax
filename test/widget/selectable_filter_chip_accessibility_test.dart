@@ -34,6 +34,7 @@ import 'package:multimax/app/modules/item/form/item_tab_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_screen.dart';
 import 'package:multimax/app/modules/pos_upload/pos_upload_controller.dart';
+import 'package:multimax/app/modules/pos_upload/pos_upload_open_age.dart';
 import 'package:multimax/app/modules/pos_upload/pos_upload_screen.dart';
 import 'package:multimax/app/modules/stock/reports/stock_balance/stock_balance_controller.dart';
 import 'package:multimax/app/modules/stock/reports/stock_balance/stock_balance_screen.dart';
@@ -464,7 +465,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      _expectTarget(tester, _chip('All'));
+      // The row starts with the open-too-long chip; at 2× it pushes 'All'
+      // partly off screen, so the fully visible first chip is measured.
+      _expectTarget(
+        tester,
+        _chip(PosUploadOpenAge.label(PosUploadOpenAge.defaultDays)),
+      );
       final status = PosUpload.statusOptions.last;
       await revealAndTap(status);
       expect(pos.activeFilters['status'], status);

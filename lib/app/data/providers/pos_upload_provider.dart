@@ -28,7 +28,29 @@ class PosUploadProvider {
       filters: filters,
       orFilterTuples: orFilterTuples,
       orderBy: orderBy,
-      fields: ['name', 'customer', 'date', 'modified', 'status', 'total_qty'],
+      fields: [
+        'name',
+        'customer',
+        'date',
+        'modified',
+        'status',
+        'total_qty',
+        'total_amount',
+      ],
+    );
+  }
+
+  /// Every POS Upload matching [filters], only `total_amount`, so the list
+  /// can show a count and total that cover all of them rather than the
+  /// loaded page. Plain rows rather than an SQL `SUM`: v16 refuses SQL
+  /// functions written as strings, and its dict form is newer than v15.
+  Future<Response> getAmountRows(Map<String, dynamic> filters) {
+    return _apiProvider.getDocumentList(
+      'POS Upload',
+      limit: 0,
+      fields: ['total_amount'],
+      filters: Map.of(filters)..remove('docstatus'),
+      orderBy: 'date asc',
     );
   }
 
