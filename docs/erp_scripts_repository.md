@@ -22,3 +22,6 @@ change alters what the app receives, update the matching doc here as well.
 
 `reports/pos-upload-by-account-manager/` was written there from the start; the app's
 side of it is in [`pos_upload_dashboard.md`](pos_upload_dashboard.md).
+
+`pos-upload-links/` (POS Upload `customer_link` and `item_code`) was too; the app's
+side is in [`pos_upload_customer_item_links.md`](pos_upload_customer_item_links.md).

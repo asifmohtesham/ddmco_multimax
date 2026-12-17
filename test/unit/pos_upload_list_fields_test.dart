@@ -19,12 +19,14 @@ DioException _rejected(int? status) {
         );
 }
 
-/// A site whose POS Upload lacks `total_stock_qty` when [hasField] is false:
-/// naming it fails with [status].
+/// A site whose POS Upload lacks `total_stock_qty` when [hasField] is false,
+/// and `customer_link` when [hasLink] is false: naming either fails with
+/// [status].
 class _Api extends ApiProvider {
-  _Api({required this.hasField, this.status = 500});
+  _Api({required this.hasField, this.hasLink = true, this.status = 500});
 
   bool hasField;
+  bool hasLink;
   final int status;
   final requested = <List<String>>[];
 
@@ -44,6 +46,7 @@ class _Api extends ApiProvider {
     expect(doctype, 'POS Upload');
     requested.add(fields!);
     if (!hasField && fields.contains('total_stock_qty')) throw _rejected(status);
+    if (!hasLink && fields.contains('customer_link')) throw _rejected(status);
     return _ok('/api/resource/$doctype');
   }
 }
@@ -118,23 +121,47 @@ void main() {
   group('ApiProvider.getPosUploadList', () {
     const base = ['name', 'customer', 'date', 'modified', 'status', 'total_qty'];
 
-    test('new site: asks for total_stock_qty every page', () async {
+    test('new site: asks for total_stock_qty and customer_link every page',
+        () async {
       final api = _Api(hasField: true);
       await api.getPosUploadList(fields: base);
       await api.getPosUploadList(fields: base, limitStart: 20);
       expect(api.requested, [
+        [...base, 'total_stock_qty', 'customer_link'],
+        [...base, 'total_stock_qty', 'customer_link'],
+      ]);
+    });
+
+    test('site without the Customer link: learns it once, keeps the rest',
+        () async {
+      final api = _Api(hasField: true, hasLink: false);
+      await api.getPosUploadList(fields: base);
+      await api.getPosUploadList(fields: base, limitStart: 20);
+      expect(api.requested, [
+        [...base, 'total_stock_qty', 'customer_link'],
+        [...base, 'customer_link'],
         [...base, 'total_stock_qty'],
         [...base, 'total_stock_qty'],
       ]);
     });
 
-    test('old site: one rejected request per session, then old list',
+    test('a list without customer never asks for customer_link', () async {
+      final api = _Api(hasField: true);
+      await api.getPosUploads();
+      expect(api.requested, [
+        ['name', 'total_qty', 'total_stock_qty'],
+      ]);
+    });
+
+    test('old site: rejected requests once per session, then old list',
         () async {
-      final api = _Api(hasField: false);
+      final api = _Api(hasField: false, hasLink: false);
       await api.getPosUploadList(fields: base);
       await api.getPosUploadList(fields: base, limitStart: 20);
       await api.getPosUploads();
       expect(api.requested, [
+        [...base, 'total_stock_qty', 'customer_link'],
+        [...base, 'customer_link'],
         [...base, 'total_stock_qty'],
         base,
         base,
@@ -143,14 +170,15 @@ void main() {
     });
 
     test('changing site forgets what the old one answered', () async {
-      final api = _Api(hasField: false, status: 417);
+      final api = _Api(hasField: false, hasLink: false, status: 417);
       await api.getPosUploadList(fields: base);
       api.setBaseUrl('https://other.example');
       api.hasField = true;
+      api.hasLink = true;
       api.requested.clear();
       await api.getPosUploadList(fields: base);
       expect(api.requested, [
-        [...base, 'total_stock_qty'],
+        [...base, 'total_stock_qty', 'customer_link'],
       ]);
     });
   });

@@ -52,7 +52,25 @@ class PosUpload {
   }
 
   final String name;
+
+  /// The customer's name as imported (Tally's party ledger name): free text,
+  /// kept as the evidence. See [customerLink] for the Customer record.
   final String customer;
+
+  /// The Customer record (`customer_link`), filled by the server from the
+  /// imported name or the Delivery Note, or set by hand. Null when no
+  /// Customer matched, or on sites without the field.
+  final String? customerLink;
+
+  /// Whether the site has `customer_link` and it is empty: no Customer record
+  /// matches the imported name yet. False on sites without the field.
+  final bool customerUnmatched;
+
+  /// The Customer a new Delivery Note for this upload is for: the linked
+  /// record, else the imported name (sites without the field, where the name
+  /// often is the Customer's ID).
+  String get deliveryCustomer => customerLink ?? customer;
+
   final String date;
   final String modified;
   final String creation;
@@ -67,6 +85,8 @@ class PosUpload {
   PosUpload({
     required this.name,
     required this.customer,
+    this.customerLink,
+    this.customerUnmatched = false,
     required this.date,
     required this.modified,
     required this.creation,
@@ -89,6 +109,12 @@ class PosUpload {
     return PosUpload(
       name: json['name'] ?? '',
       customer: json['customer'] ?? '',
+      customerLink: _text(json['customer_link']).isEmpty
+          ? null
+          : _text(json['customer_link']),
+      customerUnmatched:
+          json.containsKey('customer_link') &&
+          _text(json['customer_link']).isEmpty,
       date: json['date'] ?? '',
       modified: json['modified'] ?? '',
       creation: json['creation'] ?? '',
@@ -126,7 +152,14 @@ String _text(Object? value) => value is String ? value.trim() : '';
 class PosUploadItem {
   final int idx;
   final String refCode;
+
+  /// The item as imported (Tally's stock item name): free text. Often a
+  /// product line that several Items share, so [itemCode] may stay empty.
   final String itemName;
+
+  /// The Item record (`item_code`), when the Delivery Note line or the
+  /// customer code names exactly one. Null otherwise and on older sites.
+  final String? itemCode;
 
   /// Always in single pieces: `stock_qty` on sites with the ERPNext-style
   /// field names, `quantity` on older ones. Never `qty`, which is in the
@@ -174,6 +207,7 @@ class PosUploadItem {
     required this.idx,
     this.refCode = '',
     required this.itemName,
+    this.itemCode,
     required this.quantity,
     required this.rate,
     this.uom = '',
@@ -193,6 +227,9 @@ class PosUploadItem {
       idx: json['idx'] ?? 0,
       refCode: json['ref_code'] ?? '',
       itemName: json['item_name'] ?? '',
+      itemCode: _text(json['item_code']).isEmpty
+          ? null
+          : _text(json['item_code']),
       quantity:
           PosUpload.preferNew(
             _toDouble(json['stock_qty']),

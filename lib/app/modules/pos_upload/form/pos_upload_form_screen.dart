@@ -13,6 +13,7 @@ import 'package:multimax/app/modules/global_widgets/report_fields/report_field.d
 import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_layout.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_sheet.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
+import 'package:multimax/app/modules/pos_upload/form/pos_upload_customer_note.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_item_fields.dart';
 import 'package:multimax/app/modules/global_widgets/workflow_action_sheet.dart';
 import 'package:multimax/app/modules/pos_upload/widgets/pos_upload_timeline.dart';
@@ -452,6 +453,7 @@ class _DetailsTabState extends State<_DetailsTab> {
       const manualStatuses = PosUploadFormController.manualStatusOptions;
       final canEditStatus = ctrl.canEditStatus;
       final returnReason = upload.returnReason;
+      final customerNote = posUploadCustomerNote(upload);
 
       // ── Linked-doc banner ─────────────────────────────────────────────────
       // Status ramp inks (x700 light / x300 dark) — the x500 bases fall
@@ -554,6 +556,9 @@ class _DetailsTabState extends State<_DetailsTab> {
 
               // Fix #13 — explicit fillColor on Customer field
               TextFormField(
+                // Keyed by the link: a reload that links the customer repaints
+                // the note under the field.
+                key: ValueKey('customer-${upload.customerLink}'),
                 initialValue: upload.customer,
                 readOnly: true,
                 decoration: InputDecoration(
@@ -562,6 +567,11 @@ class _DetailsTabState extends State<_DetailsTab> {
                   filled: true,
                   fillColor: cs.surfaceContainerHighest,
                   prefixIcon: const Icon(Icons.person_outline),
+                  helperText: customerNote?.text,
+                  helperMaxLines: 3,
+                  helperStyle: customerNote?.warning == true
+                      ? TextStyle(color: context.warningInk)
+                      : null,
                 ),
               ),
               const SizedBox(height: 16),
