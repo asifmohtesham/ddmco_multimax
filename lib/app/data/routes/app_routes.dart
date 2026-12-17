@@ -51,6 +51,7 @@ abstract class AppRoutes {
   static const ITEMS_FROM_PHOTOS                = _Paths.ITEMS_FROM_PHOTOS;
   static const BOM_STOCK_CUSTOMER_CODE    = _Paths.BOM_STOCK_CUSTOMER_CODE;
   static const POS_DN_ITEM_RATE       = _Paths.POS_DN_ITEM_RATE;
+  static const POS_UPLOAD_DASHBOARD   = _Paths.POS_UPLOAD_DASHBOARD;
   static const ATTENDANCE             = _Paths.ATTENDANCE;
   static const ATTENDANCE_MONTH       = _Paths.ATTENDANCE_MONTH;
   static const MONTHLY_ATTENDANCE_SHEET = _Paths.MONTHLY_ATTENDANCE_SHEET;
@@ -109,6 +110,7 @@ abstract class _Paths {
   static const ITEMS_FROM_PHOTOS                = '/stock/stock-sheet';
   static const BOM_STOCK_CUSTOMER_CODE    = '/manufacturing/reports/bom-stock-customer-code';
   static const POS_DN_ITEM_RATE       = '/selling/reports/pos-dn-item-rate';
+  static const POS_UPLOAD_DASHBOARD   = '/selling/reports/pos-upload-dashboard';
   static const ATTENDANCE             = '/hr/attendance';
   static const ATTENDANCE_MONTH       = '/hr/attendance/month';
   static const MONTHLY_ATTENDANCE_SHEET = '/hr/reports/monthly-attendance-sheet';

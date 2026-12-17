@@ -49,6 +49,7 @@ const _reportModules = {
   'Job Card Summary': 'Manufacturing',
   'BOM Stock with Customer Code': 'Manufacturing',
   'POS and Delivery Note Item Rate': 'Stock',
+  'POS Upload by Account Manager': 'Selling',
   'Monthly Attendance Sheet': 'HR',
   'Shift Attendance': 'HR',
   'Employee Hours Utilization Based On Timesheet': 'HR',

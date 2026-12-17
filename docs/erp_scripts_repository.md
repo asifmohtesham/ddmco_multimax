@@ -19,3 +19,6 @@ row contract, the screens that use it, v15/v16 notes).
 
 When you change something on the ERP site, put its source and notes there. If the
 change alters what the app receives, update the matching doc here as well.
+
+`reports/pos-upload-by-account-manager/` was written there from the start; the app's
+side of it is in [`pos_upload_dashboard.md`](pos_upload_dashboard.md).

@@ -27,6 +27,8 @@ import 'package:multimax/app/modules/hr/reports/employee_hours_utilization/emplo
 import 'package:multimax/app/modules/hr/reports/employee_hours_utilization/employee_hours_utilization_screen.dart';
 import 'package:multimax/app/modules/selling/reports/pos_dn_item_rate/pos_dn_item_rate_binding.dart';
 import 'package:multimax/app/modules/selling/reports/pos_dn_item_rate/pos_dn_item_rate_screen.dart';
+import 'package:multimax/app/modules/selling/reports/pos_upload_dashboard/pos_upload_dashboard_binding.dart';
+import 'package:multimax/app/modules/selling/reports/pos_upload_dashboard/pos_upload_dashboard_screen.dart';
 import 'package:multimax/app/modules/material_request/form/material_request_form_binding.dart';
 import 'package:multimax/app/modules/material_request/form/material_request_form_screen.dart';
 import 'package:multimax/app/modules/work_order/work_order_binding.dart';
@@ -299,6 +301,12 @@ class AppPages {
       name: AppRoutes.BOM_STOCK_CUSTOMER_CODE,
       page: () => const BomStockCustomerCodeScreen(),
       binding: BomStockCustomerCodeBinding(),
+      transition: Transition.rightToLeftWithFade,
+    ),
+    GetPage(
+      name: AppRoutes.POS_UPLOAD_DASHBOARD,
+      page: () => const PosUploadDashboardScreen(),
+      binding: PosUploadDashboardBinding(),
       transition: Transition.rightToLeftWithFade,
     ),
     GetPage(
