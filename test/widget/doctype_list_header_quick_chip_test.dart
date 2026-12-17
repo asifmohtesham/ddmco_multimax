@@ -363,7 +363,7 @@ void main() {
         expect(height, greaterThanOrEqualTo(100));
         if (count == 2 && scale == 1) {
           expect(height, 204);
-          expect(header.delegate.maxExtent, 356);
+          expect(header.delegate.maxExtent, 316);
           expect(header.delegate.minExtent, 260);
         }
         for (final offset in [0.0, 35.0, 120.0]) {

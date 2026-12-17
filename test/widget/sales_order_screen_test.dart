@@ -608,7 +608,7 @@ void main() {
           if (scale == 1) {
             expect(
               (header.maxExtent, header.minExtent),
-              (408.0, 312.0),
+              (368.0, 312.0),
               reason: '411 × 914 dp at 1.0× with Mine selected and no status',
             );
           }

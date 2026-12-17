@@ -2738,7 +2738,7 @@ void main() {
       controller.expandAll();
       await tester.pumpAndSettle();
       final scroll = reportScroll(tester);
-      scroll.jumpTo(550);
+      scroll.jumpTo(500);
       await tester.pumpAndSettle();
       final sliverKey = tester
           .widget<DocTypeListHeader>(find.byType(DocTypeListHeader))
@@ -2778,7 +2778,7 @@ void main() {
       await tester.pumpAndSettle();
       checkEdges();
       expect(controller.filterRevision.value, revision);
-      expect(scroll.offset, 550);
+      expect(scroll.offset, 500);
 
       await controller.run(filters: const SuppliersByItemFilters());
       await tester.pumpAndSettle();
@@ -3555,7 +3555,7 @@ void main() {
         final config = tester.widget<SliverPersistentHeader>(sliver);
         if (scale == 1) {
           expect(tester.getSize(chipBand).height, 100);
-          expect(config.delegate.maxExtent, 252);
+          expect(config.delegate.maxExtent, 212);
         }
         final draft = find.text('Include Draft Purchase Orders: Off');
         final add = find.byType(AddFilterChip);

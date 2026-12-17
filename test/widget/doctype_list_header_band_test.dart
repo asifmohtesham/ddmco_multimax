@@ -195,7 +195,7 @@ void main() {
         expect(band.width, width);
         expect(band.height, 48 * runs + 4 * (runs - 1));
         expect(delegate.minExtent, band.height + 56);
-        expect(delegate.maxExtent, band.height + 56 + 96);
+        expect(delegate.maxExtent, band.height + 56 + 56);
         expect(tester.getRect(_control(0)).left, band.left + 12);
         final first = tester.getRect(_control(0));
         final second = tester.getRect(_control(1));

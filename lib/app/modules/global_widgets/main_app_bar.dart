@@ -137,12 +137,28 @@ class MainAppBar extends StatelessWidget implements PreferredSizeWidget {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               alignment: Alignment.centerLeft,
-              child: Row(
-                children: [
-                  if (displayStatus != null) StatusPill(status: displayStatus),
-                  const Spacer(),
-                  ...appActions,
-                ],
+              // The second row sits on the primary-coloured bar but outside
+              // AppBar's own action theming, so icons would otherwise fall
+              // back to dark onSurface ink (≈1.5:1 on maroon).
+              child: IconButtonTheme(
+                data: IconButtonThemeData(
+                  style: IconButton.styleFrom(
+                    foregroundColor: colorScheme.onPrimary,
+                    disabledForegroundColor:
+                        colorScheme.onPrimary.withValues(alpha: 0.38),
+                  ),
+                ),
+                child: IconTheme.merge(
+                  data: IconThemeData(color: colorScheme.onPrimary),
+                  child: Row(
+                    children: [
+                      if (displayStatus != null)
+                        StatusPill(status: displayStatus),
+                      const Spacer(),
+                      ...appActions,
+                    ],
+                  ),
+                ),
               ),
             ),
             if (bottom != null) bottom!,

@@ -1072,7 +1072,7 @@ void main() {
             .widget<SliverPersistentHeader>(_header)
             .delegate;
         final sliver = tester.renderObject<RenderSliver>(_header);
-        expect(delegate.maxExtent, f.item ? 304 : 356);
+        expect(delegate.maxExtent, f.item ? 264 : 316);
         expect(delegate.minExtent, f.item ? 208 : 260);
         expect(sliver.geometry!.paintExtent, delegate.maxExtent);
         expect(

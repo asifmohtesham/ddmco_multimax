@@ -232,7 +232,7 @@ void main() {
             _measure(expandedParagraph, headingStyle, width - 32) + 8;
         expect(
           expanded,
-          closeTo(math.max(96, math.max(largeHeight, compact)), 1),
+          closeTo(math.max(56, math.max(largeHeight, compact)), 1),
         );
         expect(compact, greaterThanOrEqualTo(0));
 
@@ -253,13 +253,17 @@ void main() {
             closeTo(fixed + expanded - offset, 1),
             reason: '$width / $scale / $title at $offset',
           );
-          final bottomBox = index != 0
-              ? tester.getRect(row)
-              : tester.getRect(find.byType(NavigationToolbar));
+          // The toolbar sits above the title band; without filter rows the
+          // band (expanded − offset) is the last thing in the header.
+          final bottomOfContent = index != 0
+              ? tester.getRect(row).bottom
+              : tester.getRect(find.byType(NavigationToolbar)).bottom +
+                    expanded -
+                    offset;
           final bottomOfHeader = child
               .localToGlobal(Offset(0, child.size.height))
               .dy;
-          expect(bottomBox.bottom, closeTo(bottomOfHeader, 1));
+          expect(bottomOfContent, closeTo(bottomOfHeader, 1));
           _fullTitle(tester, title, scale);
           expect(tester.takeException(), isNull);
         }

@@ -83,13 +83,17 @@ class SessionDefaultsScreen extends GetView<SessionDefaultsController> {
       bottomNavigationBar: Obx(() => SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(AppSpace.s4),
-              child: SizedBox(
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: controller.isSaving.value ? null : controller.save,
-                  icon: const Icon(Icons.check, size: 18),
-                  label: const Text('Save settings'),
+              // A minimum, not a fixed, height: the label grows with the
+              // app's text size and a fixed 48 dp clipped its descenders.
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 16, vertical: 12),
                 ),
+                onPressed: controller.isSaving.value ? null : controller.save,
+                icon: const Icon(Icons.check, size: 18),
+                label: const Text('Save settings'),
               ),
             ),
           )),

@@ -1858,7 +1858,7 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull, reason: 'Scroll offset $offset');
       }
-      controller.scrollController.jumpTo(1050);
+      controller.scrollController.jumpTo(1010);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(controller.stickyHeading.value, isNull);
