@@ -232,6 +232,7 @@ class PosUploadDashboardScreen extends GetView<PosUploadDashboardController> {
                                 managers: all,
                                 comparison: controller.comparison.value,
                                 topCustomers: controller.topCustomers.value,
+                                target: controller.target.value,
                                 note: controller.serverNote.value,
                               ),
                       ),
@@ -345,12 +346,14 @@ class _Summary extends StatelessWidget {
     required this.managers,
     required this.comparison,
     required this.topCustomers,
+    required this.target,
     required this.note,
   });
 
   final List<SalesNode> managers;
   final SalesComparison? comparison;
   final TopCustomersShare? topCustomers;
+  final SalesTarget? target;
   final String? note;
 
   @override
@@ -396,6 +399,15 @@ class _Summary extends StatelessWidget {
               ),
               if (comparison case final c?)
                 _ComparisonLine(comparison: c, currency: total.currency),
+              if (target case final t?)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.s1),
+                  child: Text(
+                    '${targetLabel(total.currency, t.target, t.achievedPercent)}'
+                    ' (${countLabel(t.managerCount, 'account manager')})',
+                    style: TextStyle(fontSize: 13, color: s.textMuted),
+                  ),
+                ),
               if (topCustomers case final top? when top.customerCount > 10)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpace.s1),
@@ -433,7 +445,11 @@ class _ComparisonLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.scheme;
-    final muted = TextStyle(fontSize: 13, color: s.textMuted);
+    final muted = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w400,
+      color: s.textMuted,
+    );
     final (from, to) = (comparison.from, comparison.to);
     if (from == null || to == null) {
       return comparison.note == null

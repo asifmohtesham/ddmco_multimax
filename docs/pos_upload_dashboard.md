@@ -73,6 +73,36 @@ change and the change in percent; the summary has the totals.
   period, and how many customers there were, whatever managers the filter
   shows.
 
+### Targets
+
+Targets are ERPNext's own **Sales Person targets**; the dashboard only reads
+them.
+
+- **Who.** Account Manager (a User) → the Employee whose User ID it is → the
+  enabled Sales Person with that Employee. A manager with no such chain, or a
+  Sales Person without target rows, has no target, and nothing is shown.
+- **What.** The Sales Person's **Targets** rows without an Item Group (POS
+  Upload lines carry no item group to match). Each row is one Fiscal Year's
+  Target Amount, spread over its months by the row's Target Distribution
+  (mandatory on v16). A month only partly in the period counts by its days,
+  and the period ends today at the latest, so month to date has the target
+  of the days so far.
+- **Shown.** Manager rows get `target_amount` and `target_achieved` (percent
+  of the target reached by the POS Upload amount); the summary totals the
+  managers shown that have a target. A manager with a target and no sales in
+  the period still gets a row, at 0%. Without From Date (All time) there is
+  no target.
+- **Setting up.** Per Account Manager: make sure their Employee has their
+  User ID, create a Sales Person under the root with that Employee, and add a
+  Targets row per fiscal year with Target Amount and a Target Distribution
+  (Monthly Distribution; equal months need percentages that add up to 100).
+  No target figures existed on 17 December 2026: one of the ten Account
+  Managers on live had no active Employee then.
+- **Checked** on staging with temporary Sales Persons and distributions,
+  against a hand calculation for 5 periods (whole month, part month, a To Date
+  after today, the year so far, across a fiscal-year boundary), then deleted.
+  On live the rows only gained the two null fields.
+
 ### Stopped buying
 
 The filter `view` = `Stopped Buying` turns the report into one row per customer
@@ -112,6 +142,7 @@ customers (`row_type` `customer`, `parent_id` = the manager's `node_id`).
 | `previous_amount`, `change_amount`, `change_percent` | null without a comparison; `change_percent` null when the amount before is 0 |
 | `is_new` | 1: something now, nothing before |
 | `top10_share` | managers only |
+| `target_amount`, `target_achieved` | managers only; null without a Sales Person target |
 
 The summary (`report_summary`) entries the app reads have a `key`:
 
@@ -119,6 +150,7 @@ The summary (`report_summary`) entries the app reads have a `key`:
 |---|---|
 | `previous_period` | `value` = total before, `from_date`, `to_date`, `change_amount`, `change_percent`; without a comparison `from_date` is null and `value` says why |
 | `top10_share` | `value` = percent, `customer_count` |
+| `target` | only when a manager shown has a target: `value` = target, `achieved_amount`, `achieved_percent`, `manager_count` |
 | `stopped_since` | Stopped Buying: `cutoff_date`, `as_of_date`, `months` |
 
 Stopped Buying rows (`row_type` `stopped`, no parent): `node_id`, `label`,
@@ -133,7 +165,9 @@ Stopped Buying rows (`row_type` `stopped`, no parent): `node_id`, `label`,
 - The summary card shows the change against the period before, with the
   dates, or why there is none, and the top 10 customers' share.
 - Manager cards and customer tiles show the change (green up, red down,
-  "New"); Fields can hide it (**Change %**) and the top 10 share.
+  "New"); manager cards show the target and percent reached when there is
+  one. Fields can hide the change (**Change %**), the target and the top 10
+  share.
 - Stopped buying lists each customer with Account Manager, past amount,
   uploads, last upload and days since; the end of the list totals the past
   amounts. Search finds a customer or a manager.
@@ -159,7 +193,5 @@ month, a part quarter, a February month end, a To Date after today, `compare_by`
 Year, and periods before the data starts) and 3 Stopped Buying cases. A copy
 of the live Report from before is kept in `erp-scripts`.
 
-**Targets.** Monthly targets per manager are not shown: no target figures
-exist, and ERPNext's Sales Person targets are unused on staging and live (one
-Sales Person, no target rows). Where targets should come from is for the
-owner to decide.
+**Targets** come from ERPNext's Sales Person targets (owner's choice,
+17 December 2026); see Targets above. None are entered yet.

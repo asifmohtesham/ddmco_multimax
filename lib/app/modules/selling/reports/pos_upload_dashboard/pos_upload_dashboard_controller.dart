@@ -57,6 +57,7 @@ class PosUploadDashboardController extends GetxController {
   /// The period before, or why there is none; null on an older report.
   final comparison = Rxn<SalesComparison>();
   final topCustomers = Rxn<TopCustomersShare>();
+  final target = Rxn<SalesTarget>();
   final stopped = <StoppedCustomer>[].obs;
   final stoppedSince = Rxn<StoppedSince>();
   final expanded = <String>{}.obs;
@@ -263,6 +264,7 @@ class PosUploadDashboardController extends GetxController {
           summary['previous_period'],
         );
         topCustomers.value = topCustomersFromSummary(summary['top10_share']);
+        target.value = targetFromSummary(summary['target']);
         managers.assignAll(parseSalesNodes(result));
       }
       serverNote.value = note is String && note.trim().isNotEmpty ? note : null;
@@ -286,6 +288,7 @@ class PosUploadDashboardController extends GetxController {
     stopped.clear();
     comparison.value = null;
     topCustomers.value = null;
+    target.value = null;
     stoppedSince.value = null;
     expanded.clear();
     serverNote.value = null;

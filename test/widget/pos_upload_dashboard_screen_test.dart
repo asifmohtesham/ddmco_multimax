@@ -387,6 +387,45 @@ void main() {
     expect(find.textContaining('Top 10 customers'), findsNothing);
   });
 
+  testWidgets('targets show per manager and in the summary', (tester) async {
+    api.rows = [
+      {
+        ..._row('m1', 'Bea', 600, rank: 1),
+        'target_amount': 800,
+        'target_achieved': 75,
+      },
+      // A target and no sales yet.
+      {
+        ..._row('m3', 'Dana', 0, rank: 3),
+        'customer_count': 0,
+        'target_amount': 500,
+        'target_achieved': 0,
+      },
+      _row('m2', 'Carl', 300, rank: 2),
+    ];
+    api.summary = [
+      {
+        'key': 'target',
+        'value': 1300,
+        'achieved_amount': 600,
+        'achieved_percent': 46.2,
+        'manager_count': 2,
+      },
+    ];
+    final controller = await pump(tester);
+    expect(find.text('Target AED 800.00 · 75.0% reached'), findsOneWidget);
+    expect(find.text('Target AED 500.00 · 0.0% reached'), findsOneWidget);
+    expect(
+      find.text('Target AED 1,300.00 · 46.2% reached (2 account managers)'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Target AED 300'), findsNothing);
+
+    await controller.fields.setVisible('target', false);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('reached'), findsNWidgets(1));
+  });
+
   testWidgets('no earlier data is said, not shown as growth', (tester) async {
     api.rows = [_row('m1', 'Bea', 600, rank: 1)];
     api.summary = [

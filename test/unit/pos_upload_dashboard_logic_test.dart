@@ -252,4 +252,36 @@ void main() {
       (cutoff: DateTime(2026, 9, 17), months: 3),
     );
   });
+
+  test('targets come from the rows and the summary', () {
+    final node = parseSalesNodes([
+      {
+        'node_id': 'manager:b@x.com',
+        'parent_id': null,
+        'label': 'Bea',
+        'target_amount': 1000,
+        'target_achieved': 71,
+      },
+      {'node_id': 'manager:c@x.com', 'parent_id': null, 'label': 'Carl'},
+    ]);
+    expect(node.first.targetAmount, 1000);
+    expect(node.first.targetAchieved, 71);
+    expect(node.last.targetAmount, isNull);
+    expect(
+      targetFromSummary({
+        'key': 'target',
+        'value': 1500,
+        'achieved_amount': 900,
+        'achieved_percent': 60,
+        'manager_count': 2,
+      }),
+      (
+        target: 1500.0,
+        achievedAmount: 900.0,
+        achievedPercent: 60.0,
+        managerCount: 2,
+      ),
+    );
+    expect(targetFromSummary(null), isNull);
+  });
 }

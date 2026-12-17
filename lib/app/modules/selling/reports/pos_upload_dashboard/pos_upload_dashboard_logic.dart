@@ -21,6 +21,8 @@ class SalesNode {
     this.changePercent,
     this.isNew = false,
     this.top10Share,
+    this.targetAmount,
+    this.targetAchieved,
     this.customers = const [],
   });
 
@@ -60,6 +62,13 @@ class SalesNode {
   /// Managers only: percent of the manager's sales from its 10 biggest
   /// customers.
   final double? top10Share;
+
+  /// Managers only: the Sales Person target for the period, null when none
+  /// is set in ERPNext.
+  final double? targetAmount;
+
+  /// Percent of [targetAmount] reached.
+  final double? targetAchieved;
   final List<SalesNode> customers;
 
   SalesNode withCustomers(List<SalesNode> value) => SalesNode(
@@ -82,6 +91,8 @@ class SalesNode {
     changePercent: changePercent,
     isNew: isNew,
     top10Share: top10Share,
+    targetAmount: targetAmount,
+    targetAchieved: targetAchieved,
     customers: value,
   );
 
@@ -105,6 +116,8 @@ class SalesNode {
     changePercent: _maybeNumber(row['change_percent']),
     isNew: _number(row['is_new']) == 1,
     top10Share: _maybeNumber(row['top10_share']),
+    targetAmount: _maybeNumber(row['target_amount']),
+    targetAchieved: _maybeNumber(row['target_achieved']),
   );
 }
 
@@ -378,3 +391,22 @@ StoppedSince? stoppedSinceFromSummary(Map? entry) => entry == null
         cutoff: _date(entry['cutoff_date']),
         months: _number(entry['months']).toInt(),
       );
+
+/// The targets of the managers shown that have one, and what they reached.
+typedef SalesTarget = ({
+  double target,
+  double achievedAmount,
+  double? achievedPercent,
+  int managerCount,
+});
+
+SalesTarget? targetFromSummary(Map? entry) {
+  final target = _maybeNumber(entry?['value']);
+  if (target == null) return null;
+  return (
+    target: target,
+    achievedAmount: _number(entry?['achieved_amount']),
+    achievedPercent: _maybeNumber(entry?['achieved_percent']),
+    managerCount: _number(entry?['manager_count']).toInt(),
+  );
+}

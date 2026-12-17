@@ -119,6 +119,19 @@ class ManagerSalesCard extends StatelessWidget {
                     ),
                   ],
                   if (fields.shows('change')) SalesChange(node: manager),
+                  if (manager.targetAmount case final target?
+                      when fields.shows('target'))
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpace.s1),
+                      child: Text(
+                        targetLabel(
+                          manager.currency,
+                          target,
+                          manager.targetAchieved,
+                        ),
+                        style: TextStyle(fontSize: 13, color: s.textMuted),
+                      ),
+                    ),
                   if (counts.isNotEmpty) ...[
                     const SizedBox(height: AppSpace.s2),
                     Text(
@@ -430,3 +443,9 @@ class StoppedCustomerCard extends StatelessWidget {
     );
   }
 }
+
+/// "Target AED 100,000.00 · 71.0% reached".
+String targetLabel(String currency, double target, double? achieved) => [
+  'Target ${'$currency ${FormattingHelper.formatAmount(target)}'.trim()}',
+  if (achieved != null) '${achieved.toStringAsFixed(1)}% reached',
+].join(' · ');

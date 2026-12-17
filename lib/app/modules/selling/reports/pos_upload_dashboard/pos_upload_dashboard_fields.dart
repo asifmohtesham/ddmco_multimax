@@ -24,6 +24,13 @@ const posUploadDashboardFields = ReportFieldsDefinition(
       hint: 'Against the period before',
     ),
     ReportField(
+      key: 'target',
+      column: (fieldname: 'target_amount', label: 'Target'),
+      section: 'details',
+      defaultVisible: true,
+      hint: "From ERPNext's Sales Person targets",
+    ),
+    ReportField(
       key: 'upload_count',
       column: (fieldname: 'upload_count', label: 'POS Uploads'),
       section: 'details',
