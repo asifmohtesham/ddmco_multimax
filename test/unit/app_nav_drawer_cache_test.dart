@@ -240,7 +240,8 @@ void main() {
           findsOneWidget,
         );
       }
-      expect(find.text('Reports'), findsNWidgets(2));
+      // Stock, Selling and HR.
+      expect(find.text('Reports'), findsNWidgets(3));
       expect(find.text('Cached reports'), findsNothing);
       expect(find.text('Cached attendance'), findsNothing);
       expect(_group('Shift & Attendance'), findsNothing);

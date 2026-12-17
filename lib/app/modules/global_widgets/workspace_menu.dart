@@ -155,6 +155,7 @@ final List<NavLink> kNavCatalog = [
   NavLink('DocType', 'Pricing Rule', 'Pricing Rule', Icons.discount_outlined, AppRoutes.PRICING_RULE, _r('Pricing Rule'), 'Accounts',
       'Pricing', AppRoutes.PRICING_RULE_FORM, Colors.deepOrange, null, _nameEdit),
   NavLink('Report', 'POS and Delivery Note Item Rate', 'POS & DN Item Rate', Icons.price_change_outlined, AppRoutes.POS_DN_ITEM_RATE, _rep('POS Upload'), 'Stock', 'Reports'),
+  NavLink('Report', 'POS Upload by Account Manager', 'POS Upload Dashboard', Icons.leaderboard_outlined, AppRoutes.POS_UPLOAD_DASHBOARD, _rep('POS Upload'), 'Selling', 'Reports'),
 
   // ── HR ──
   NavLink('DocType', 'Attendance', 'Attendance', Icons.how_to_reg_rounded, AppRoutes.ATTENDANCE, _r('Attendance'), 'HR'),
