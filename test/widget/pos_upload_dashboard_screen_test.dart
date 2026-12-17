@@ -21,6 +21,8 @@ Map<String, dynamic> _row(
   String type = 'manager',
   int? rank,
   String? note,
+  double? previous,
+  double? top10,
 }) => {
   'node_id': id,
   'parent_id': parent,
@@ -37,7 +39,60 @@ Map<String, dynamic> _row(
   'top_item_by_qty': 'WALLET $label',
   'top_item_stock_qty': 1440,
   'note': note,
+  'previous_amount': previous,
+  'change_amount': previous == null ? null : amount - previous,
+  'change_percent': previous == null || previous == 0
+      ? null
+      : (amount - previous) * 100 / previous,
+  'is_new': previous == 0 ? 1 : 0,
+  'top10_share': top10,
 };
+
+Map<String, dynamic> _stoppedRow(
+  String id,
+  String label,
+  double amount, {
+  String manager = 'Bea',
+  String? note,
+}) => {
+  'node_id': 'stopped:$id',
+  'parent_id': null,
+  'indent': 0,
+  'row_type': 'stopped',
+  'label': label,
+  'customer': id,
+  'account_manager': manager == 'Not assigned' ? null : 'b@x.com',
+  'account_manager_name': manager,
+  'last_upload_date': '2026-08-31',
+  'days_since': 108,
+  'total_amount': amount,
+  'upload_count': 2,
+  'currency': 'AED',
+  'note': note,
+};
+
+final _stoppedRows = [
+  _stoppedRow('S1', 'Old Shop', 900),
+  _stoppedRow(
+    'S2',
+    'Gone Store',
+    250,
+    manager: 'Not assigned',
+    note: 'No matching Customer',
+  ),
+];
+
+const _stoppedSummary = [
+  {'key': 'stopped_count', 'label': 'Stopped Buying', 'value': 2},
+  {
+    'key': 'stopped_since',
+    'label': 'No POS Upload After',
+    'value': '17 Sept 2026',
+    'cutoff_date': '2026-09-17',
+    'as_of_date': '2026-12-17',
+    'months': 3,
+  },
+];
 
 final _rows = [
   _row('m1', 'Bea', 600, rank: 1),
@@ -57,6 +112,12 @@ final _rows = [
 
 class _Api extends ApiProvider {
   List<dynamic> rows = _rows;
+  List<dynamic> stoppedRows = _stoppedRows;
+
+  /// What the report sends back as `report_summary`; [stoppedSummary] in the
+  /// "Stopped Buying" view.
+  List<dynamic>? summary;
+  List<dynamic>? stoppedSummary = _stoppedSummary;
   Object? failure;
   final requests = <Map<String, dynamic>?>[];
   final gates = <Completer<void>>[];
@@ -69,7 +130,9 @@ class _Api extends ApiProvider {
   }) async {
     expect(reportName, 'POS Upload by Account Manager');
     requests.add(filters);
-    final result = rows;
+    final stopped = filters?['view'] == 'Stopped Buying';
+    final result = stopped ? stoppedRows : rows;
+    final reportSummary = stopped ? stoppedSummary : summary;
     if (gated) {
       final gate = Completer<void>();
       gates.add(gate);
@@ -80,7 +143,11 @@ class _Api extends ApiProvider {
       requestOptions: dio.RequestOptions(path: '/'),
       statusCode: 200,
       data: {
-        'message': {'result': result, 'columns': null},
+        'message': {
+          'result': result,
+          'columns': null,
+          'report_summary': reportSummary,
+        },
       },
     );
   }
@@ -131,17 +198,18 @@ void main() {
     await pump(tester);
 
     expect(api.requests, [
-      {'from_date': '2026-01-01', 'to_date': '2026-12-17'},
+      {
+        'from_date': '2026-01-01',
+        'to_date': '2026-12-17',
+        'compare_by': 'Year',
+      },
     ]);
     expect(find.text('AED 1,000.00'), findsOneWidget);
     expect(find.textContaining('Highest: Bea'), findsOneWidget);
     expect(find.text('AED 600.00'), findsOneWidget);
     expect(find.textContaining('BELT Bea'), findsOneWidget);
     expect(find.textContaining('WALLET Bea  1,440 pcs'), findsOneWidget);
-    expect(
-      find.text('10.0% of sales has no account manager.'),
-      findsOneWidget,
-    );
+    expect(find.text('10.0% of sales has no account manager.'), findsOneWidget);
     expect(
       find.text('End of list\n12 POS Uploads · AED 1,000.00'),
       findsOneWidget,
@@ -187,6 +255,7 @@ void main() {
     expect(api.requests.last, {
       'from_date': '2026-11-01',
       'to_date': '2026-11-30',
+      'compare_by': 'Month',
     });
     api.gates[1].complete();
     await tester.pump();
@@ -257,17 +326,178 @@ void main() {
     expect(find.textContaining('BELT Bea'), findsOneWidget);
   });
 
+  testWidgets('compares with the period before, like with like', (
+    tester,
+  ) async {
+    api.rows = [
+      _row('m1', 'Bea', 600, rank: 1, previous: 500, top10: 76),
+      _row('c1', 'Shop One', 600, parent: 'm1', type: 'customer', previous: 0),
+      _row('m2', 'Carl', 300, rank: 2, previous: 400),
+    ];
+    api.summary = [
+      {
+        'key': 'previous_period',
+        'label': 'Previous',
+        'value': 900,
+        'from_date': '2025-01-01',
+        'to_date': '2025-12-17',
+        'change_amount': 0,
+        'change_percent': 0,
+      },
+      {
+        'key': 'top10_share',
+        'label': 'Top 10 of 343 Customers',
+        'value': 45.24,
+        'customer_count': 343,
+      },
+    ];
+    await pump(tester);
+
+    expect(
+      find.textContaining('0.0% from AED 900.00 (1 Jan 2025 – 17 Dec 2025)'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Top 10 of 343 customers: 45.2% of sales'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('+20.0%  from AED 500.00'), findsOneWidget);
+    expect(find.textContaining('\u221225.0%  from AED 400.00'), findsOneWidget);
+    // One customer only: its top 10 share would be 100%, so it is not shown.
+    expect(find.textContaining('Top 10 customers'), findsNothing);
+
+    await tester.tap(find.text('Bea'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('New  nothing in the period before'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a manager with more than 10 customers shows their share', (
+    tester,
+  ) async {
+    api.rows = [
+      {..._row('m1', 'Bea', 600, rank: 1, top10: 76.4), 'customer_count': 11},
+    ];
+    final controller = await pump(tester);
+    expect(find.textContaining('Top 10 customers: 76%'), findsOneWidget);
+    await controller.fields.setVisible('top10_share', false);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Top 10 customers'), findsNothing);
+  });
+
+  testWidgets('no earlier data is said, not shown as growth', (tester) async {
+    api.rows = [_row('m1', 'Bea', 600, rank: 1)];
+    api.summary = [
+      {
+        'key': 'previous_period',
+        'label': 'Comparison',
+        'value': 'No comparison: POS Upload data starts on 19 Jun 2025.',
+        'from_date': null,
+        'to_date': null,
+      },
+    ];
+    await pump(tester);
+    expect(
+      find.text('No comparison: POS Upload data starts on 19 Jun 2025.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('New'), findsNothing);
+    expect(find.textContaining('from AED'), findsNothing);
+  });
+
+  testWidgets('stopped buying: largest first, searchable, with totals', (
+    tester,
+  ) async {
+    final controller = await pump(tester);
+    await tester.tap(find.text('Stopped buying'));
+    await tester.pumpAndSettle();
+
+    expect(api.requests.last, {'view': 'Stopped Buying'});
+    expect(find.text('This month'), findsNothing);
+    expect(find.text('2 customers'), findsOneWidget);
+    expect(
+      find.text(
+        'AED 1,150.00 bought before · no POS Upload after 17 Sep 2026 '
+        '(3 months)',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Old Shop'), findsOneWidget);
+    expect(
+      find.text('Last POS Upload 31 Aug 2026 · 108 days ago'),
+      findsNWidgets(2),
+    );
+    expect(find.text('No matching Customer'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Old Shop')).dy,
+      lessThan(tester.getTopLeft(find.text('Gone Store')).dy),
+    );
+    expect(
+      find.text('End of list\n2 customers · AED 1,150.00'),
+      findsOneWidget,
+    );
+
+    controller.searchQuery.value = 'not assigned';
+    await tester.pumpAndSettle();
+    expect(find.text('Old Shop'), findsNothing);
+    expect(find.text('End of list\n1 customer · AED 250.00'), findsOneWidget);
+
+    controller.searchQuery.value = '';
+    await tester.tap(find.text('Account managers'));
+    await tester.pumpAndSettle();
+    expect(api.requests.last, {
+      'from_date': '2026-01-01',
+      'to_date': '2026-12-17',
+      'compare_by': 'Year',
+    });
+    expect(find.text('Bea'), findsOneWidget);
+  });
+
+  testWidgets('stopped buying from an older report asks for an update', (
+    tester,
+  ) async {
+    final controller = await pump(tester);
+    api.stoppedSummary = null;
+    api.stoppedRows = _rows;
+    await controller.selectView(DashboardView.stopped);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('older than this app'), findsOneWidget);
+    expect(find.text('Bea'), findsNothing);
+  });
+
+  testWidgets('nobody stopped buying says so', (tester) async {
+    api.stoppedRows = [];
+    final controller = await pump(tester, size: const Size(390, 900));
+    await controller.selectView(DashboardView.stopped);
+    await tester.pumpAndSettle();
+    expect(find.text('No one stopped buying'), findsOneWidget);
+  });
+
   testWidgets('fits a narrow dark screen with large text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await pump(
+    await pump(tester, theme: ThemeData.dark(), size: const Size(320, 3600));
+    await tester.tap(find.text('Bea'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shop One'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('stopped buying fits a narrow dark screen with large text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final controller = await pump(
       tester,
       theme: ThemeData.dark(),
       size: const Size(320, 3600),
     );
-    await tester.tap(find.text('Bea'));
+    await controller.selectView(DashboardView.stopped);
     await tester.pumpAndSettle();
-    expect(find.text('Shop One'), findsOneWidget);
+    expect(find.text('Old Shop'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

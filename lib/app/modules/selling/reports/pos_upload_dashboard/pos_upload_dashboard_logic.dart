@@ -16,6 +16,11 @@ class SalesNode {
     this.topItemByQty,
     this.topItemQty = 0,
     this.note,
+    this.previousAmount,
+    this.changeAmount,
+    this.changePercent,
+    this.isNew = false,
+    this.top10Share,
     this.customers = const [],
   });
 
@@ -41,6 +46,20 @@ class SalesNode {
 
   /// Why a customer has no Account Manager.
   final String? note;
+
+  /// The amount in the period before; null when there is no comparison.
+  final double? previousAmount;
+  final double? changeAmount;
+
+  /// Null when there was nothing before: see [isNew].
+  final double? changePercent;
+
+  /// Sold now, nothing in the period before.
+  final bool isNew;
+
+  /// Managers only: percent of the manager's sales from its 10 biggest
+  /// customers.
+  final double? top10Share;
   final List<SalesNode> customers;
 
   SalesNode withCustomers(List<SalesNode> value) => SalesNode(
@@ -58,6 +77,11 @@ class SalesNode {
     topItemByQty: topItemByQty,
     topItemQty: topItemQty,
     note: note,
+    previousAmount: previousAmount,
+    changeAmount: changeAmount,
+    changePercent: changePercent,
+    isNew: isNew,
+    top10Share: top10Share,
     customers: value,
   );
 
@@ -76,8 +100,22 @@ class SalesNode {
     topItemByQty: _text(row['top_item_by_qty']),
     topItemQty: _number(row['top_item_stock_qty']),
     note: _text(row['note']),
+    previousAmount: _maybeNumber(row['previous_amount']),
+    changeAmount: _maybeNumber(row['change_amount']),
+    changePercent: _maybeNumber(row['change_percent']),
+    isNew: _number(row['is_new']) == 1,
+    top10Share: _maybeNumber(row['top10_share']),
   );
 }
+
+double? _maybeNumber(Object? value) => switch (value) {
+  num v => v.toDouble(),
+  String v => double.tryParse(v.trim()),
+  _ => null,
+};
+
+DateTime? _date(Object? value) =>
+    value is String ? DateTime.tryParse(value.trim()) : null;
 
 double _number(Object? value) => switch (value) {
   num v => v.toDouble(),
@@ -122,7 +160,9 @@ List<SalesNode> searchSalesNodes(List<SalesNode> managers, String query) {
       if (has(manager.label))
         manager
       else if (manager.customers
-              .where((c) => has(c.label) || has(c.topItem) || has(c.topItemByQty))
+              .where(
+                (c) => has(c.label) || has(c.topItem) || has(c.topItemByQty),
+              )
               .toList()
           case final found when found.isNotEmpty)
         manager.withCustomers(found),
@@ -143,14 +183,19 @@ bool unassignedCouldChangeFirst(List<SalesNode> managers) {
 
 /// The dashboard's one-tap periods.
 enum SalesPeriod {
-  thisMonth('This month'),
-  lastMonth('Last month'),
-  thisQuarter('This quarter'),
-  thisYear('This year'),
-  allTime('All time');
+  thisMonth('This month', 'Month'),
+  lastMonth('Last month', 'Month'),
+  thisQuarter('This quarter', 'Quarter'),
+  thisYear('This year', 'Year'),
+  allTime('All time', null);
 
-  const SalesPeriod(this.label);
+  const SalesPeriod(this.label, this.compareBy);
   final String label;
+
+  /// The report's `compare_by`: on 1 to 17 January "This month" and "This
+  /// year" are the same days, but one compares with December and the other
+  /// with last January.
+  final String? compareBy;
 
   /// First and last day; both null for [allTime].
   ({DateTime? from, DateTime? to}) range(DateTime now) {
@@ -170,3 +215,166 @@ enum SalesPeriod {
     };
   }
 }
+
+/// The dashboard's two lists.
+enum DashboardView {
+  managers('Account managers', null),
+  stopped('Stopped buying', 'Stopped Buying');
+
+  const DashboardView(this.label, this.reportView);
+  final String label;
+
+  /// The report's `view` filter; none for the first, which older app
+  /// releases read too.
+  final String? reportView;
+}
+
+/// The report summary's entries that carry a `key`.
+Map<String, Map> summaryByKey(Object? summary) => {
+  if (summary is List)
+    for (final entry in summary)
+      if (entry is Map && entry['key'] is String) entry['key'] as String: entry,
+};
+
+/// The period before, or why there is none.
+class SalesComparison {
+  const SalesComparison({
+    this.from,
+    this.to,
+    this.previousTotal = 0,
+    this.changeAmount,
+    this.changePercent,
+    this.note,
+  });
+
+  final DateTime? from;
+  final DateTime? to;
+  final double previousTotal;
+  final double? changeAmount;
+  final double? changePercent;
+
+  /// Why there is no comparison, such as data starting later.
+  final String? note;
+
+  bool get available => from != null && to != null;
+
+  static SalesComparison? fromSummary(Map? entry) {
+    if (entry == null) return null;
+    final from = _date(entry['from_date']);
+    final to = _date(entry['to_date']);
+    if (from == null || to == null) {
+      return SalesComparison(note: _text(entry['value']));
+    }
+    return SalesComparison(
+      from: from,
+      to: to,
+      previousTotal: _number(entry['value']),
+      changeAmount: _maybeNumber(entry['change_amount']),
+      changePercent: _maybeNumber(entry['change_percent']),
+    );
+  }
+}
+
+/// How much of all sales the 10 biggest customers bring.
+typedef TopCustomersShare = ({double share, int customerCount});
+
+TopCustomersShare? topCustomersFromSummary(Map? entry) {
+  final share = _maybeNumber(entry?['value']);
+  if (share == null) return null;
+  return (
+    share: share,
+    customerCount: _number(entry?['customer_count']).toInt(),
+  );
+}
+
+/// "+8.2%", "−3.0%", "New"; null when there is nothing to compare.
+String? changeLabel(SalesNode node) {
+  if (node.isNew) return 'New';
+  final percent = node.changePercent;
+  if (percent == null) return null;
+  return percentChange(percent);
+}
+
+String percentChange(double percent) {
+  final text = percent.abs().toStringAsFixed(1);
+  if (text == '0.0') return '0.0%';
+  return '${percent > 0 ? '+' : '\u2212'}$text%';
+}
+
+/// A customer who bought before and has had no POS Upload for some months.
+class StoppedCustomer {
+  const StoppedCustomer({
+    required this.id,
+    required this.label,
+    this.customer,
+    this.accountManager,
+    this.accountManagerName = 'Not assigned',
+    this.lastUpload,
+    this.daysSince = 0,
+    this.currency = '',
+    this.totalAmount = 0,
+    this.uploadCount = 0,
+    this.note,
+  });
+
+  final String id;
+  final String label;
+  final String? customer;
+  final String? accountManager;
+  final String accountManagerName;
+  final DateTime? lastUpload;
+  final int daysSince;
+  final String currency;
+
+  /// Everything the customer bought, up to the day the report looks from.
+  final double totalAmount;
+  final int uploadCount;
+  final String? note;
+}
+
+/// The report's "Stopped Buying" rows, largest past amount first.
+List<StoppedCustomer> parseStoppedCustomers(List<dynamic> result) => [
+  for (final row in result)
+    if (row is Map && row['row_type'] == 'stopped' && row['node_id'] != null)
+      StoppedCustomer(
+        id: row['node_id'].toString(),
+        label: _text(row['label']) ?? 'No name',
+        customer: _text(row['customer']),
+        accountManager: _text(row['account_manager']),
+        accountManagerName:
+            _text(row['account_manager_name']) ?? 'Not assigned',
+        lastUpload: _date(row['last_upload_date']),
+        daysSince: _number(row['days_since']).toInt(),
+        currency: _text(row['currency']) ?? '',
+        totalAmount: _number(row['total_amount']),
+        uploadCount: _number(row['upload_count']).toInt(),
+        note: _text(row['note']),
+      ),
+];
+
+/// Customers matching [query] by name or Account Manager.
+List<StoppedCustomer> searchStoppedCustomers(
+  List<StoppedCustomer> customers,
+  String query,
+) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return customers;
+  return [
+    for (final c in customers)
+      if ('${c.label}\n${c.accountManagerName}\n${c.accountManager ?? ''}'
+          .toLowerCase()
+          .contains(q))
+        c,
+  ];
+}
+
+/// The day after which a stopped customer has no upload, and over how many
+/// months.
+typedef StoppedSince = ({DateTime? cutoff, int months});
+
+StoppedSince? stoppedSinceFromSummary(Map? entry) => entry == null
+    ? null
+    : (
+        cutoff: _date(entry['cutoff_date']),
+        months: _number(entry['months']).toInt(),
+      );

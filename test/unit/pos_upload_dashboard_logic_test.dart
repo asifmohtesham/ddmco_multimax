@@ -118,4 +118,138 @@ void main() {
     ));
     expect(SalesPeriod.allTime.range(now), (from: null, to: null));
   });
+
+  test('periods say what they compare with', () {
+    expect(SalesPeriod.thisMonth.compareBy, 'Month');
+    expect(SalesPeriod.lastMonth.compareBy, 'Month');
+    expect(SalesPeriod.thisQuarter.compareBy, 'Quarter');
+    expect(SalesPeriod.thisYear.compareBy, 'Year');
+    expect(SalesPeriod.allTime.compareBy, isNull);
+  });
+
+  test('rows carry the comparison and the top 10 share', () {
+    final node = parseSalesNodes([
+      {
+        'node_id': 'manager:b@x.com',
+        'parent_id': null,
+        'label': 'Bea',
+        'total_amount': 120,
+        'previous_amount': 100,
+        'change_amount': 20,
+        'change_percent': 20,
+        'is_new': 0,
+        'top10_share': 76.37,
+      },
+      {
+        'node_id': 'manager:b@x.com|customer:C1',
+        'parent_id': 'manager:b@x.com',
+        'label': 'Shop One',
+        'total_amount': 120,
+        'previous_amount': 0,
+        'change_amount': 120,
+        'change_percent': null,
+        'is_new': 1,
+      },
+    ]).single;
+    expect(node.previousAmount, 100);
+    expect(node.top10Share, 76.37);
+    expect(changeLabel(node), '+20.0%');
+    final customer = node.customers.single;
+    expect(customer.isNew, isTrue);
+    expect(changeLabel(customer), 'New');
+
+    // A first-version report: nothing to compare.
+    final old = parseSalesNodes([
+      {'node_id': 'manager:', 'parent_id': null, 'label': 'Not assigned'},
+    ]).single;
+    expect(old.previousAmount, isNull);
+    expect(old.isNew, isFalse);
+    expect(changeLabel(old), isNull);
+  });
+
+  test('percent changes', () {
+    expect(percentChange(8.24), '+8.2%');
+    expect(percentChange(-3), '−3.0%');
+    expect(percentChange(0.01), '0.0%');
+    expect(percentChange(-0.04), '0.0%');
+  });
+
+  test('the summary gives the period before or why there is none', () {
+    final summary = summaryByKey([
+      {'label': 'Total Amount', 'value': 5},
+      {
+        'key': 'previous_period',
+        'value': 900,
+        'from_date': '2025-12-01',
+        'to_date': '2025-12-17',
+        'change_amount': -90,
+        'change_percent': -10,
+      },
+      {'key': 'top10_share', 'value': 45.24, 'customer_count': 343},
+      'not a map',
+    ]);
+    expect(summary.keys, ['previous_period', 'top10_share']);
+    final comparison = SalesComparison.fromSummary(summary['previous_period'])!;
+    expect(comparison.available, isTrue);
+    expect(comparison.from, DateTime(2025, 12));
+    expect(comparison.previousTotal, 900);
+    expect(comparison.changePercent, -10);
+    expect(topCustomersFromSummary(summary['top10_share']), (
+      share: 45.24,
+      customerCount: 343,
+    ));
+
+    final none = SalesComparison.fromSummary({
+      'key': 'previous_period',
+      'value': 'No comparison: POS Upload data starts on 19 Jun 2025.',
+      'from_date': null,
+      'to_date': null,
+    })!;
+    expect(none.available, isFalse);
+    expect(none.note, startsWith('No comparison'));
+    expect(SalesComparison.fromSummary(null), isNull);
+    expect(topCustomersFromSummary(null), isNull);
+    expect(summaryByKey(null), isEmpty);
+  });
+
+  test('stopped customers: only their rows, searchable by manager', () {
+    final customers = parseStoppedCustomers([
+      {
+        'node_id': 'stopped:customer:C1',
+        'row_type': 'stopped',
+        'label': 'Old Shop',
+        'customer': 'C1',
+        'account_manager': 'b@x.com',
+        'account_manager_name': 'Bea',
+        'last_upload_date': '2026-08-31',
+        'days_since': 108,
+        'total_amount': 900,
+        'upload_count': 2,
+        'currency': 'AED',
+      },
+      {
+        'node_id': 'stopped:text:gone',
+        'row_type': 'stopped',
+        'label': 'Gone Store',
+        'account_manager_name': null,
+        'note': 'No matching Customer',
+      },
+      {'node_id': 'manager:', 'row_type': 'unassigned', 'label': 'x'},
+    ]);
+    expect(customers.map((c) => c.label), ['Old Shop', 'Gone Store']);
+    expect(customers.first.lastUpload, DateTime(2026, 8, 31));
+    expect(customers.first.daysSince, 108);
+    expect(customers.last.accountManagerName, 'Not assigned');
+    expect(searchStoppedCustomers(customers, 'bea').single.label, 'Old Shop');
+    expect(searchStoppedCustomers(customers, 'B@X').single.label, 'Old Shop');
+    expect(
+      searchStoppedCustomers(customers, 'gone').single.label,
+      'Gone Store',
+    );
+    expect(searchStoppedCustomers(customers, ''), customers);
+    expect(
+      stoppedSinceFromSummary({'cutoff_date': '2026-09-17', 'months': 3}),
+      (cutoff: DateTime(2026, 9, 17), months: 3),
+    );
+  });
 }

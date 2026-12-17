@@ -31,12 +31,18 @@ class PosUploadDashboardController extends GetxController {
   final scrollController = ScrollController();
 
   final filterControllers = {
-    for (final key in const ['from_date', 'to_date', 'account_manager', 'status'])
+    for (final key in const [
+      'from_date',
+      'to_date',
+      'account_manager',
+      'status',
+    ])
       key: TextEditingController(),
   };
 
   /// The period the dates stand for; null when they were picked by hand.
   final period = Rxn<SalesPeriod>(SalesPeriod.thisYear);
+  final view = DashboardView.managers.obs;
   final activeFilters = <String, String>{}.obs;
   final searchQuery = ''.obs;
 
@@ -47,6 +53,12 @@ class PosUploadDashboardController extends GetxController {
   /// The server's own remark, e.g. uploads left out for their currency.
   final serverNote = RxnString();
   final managers = <SalesNode>[].obs;
+
+  /// The period before, or why there is none; null on an older report.
+  final comparison = Rxn<SalesComparison>();
+  final topCustomers = Rxn<TopCustomersShare>();
+  final stopped = <StoppedCustomer>[].obs;
+  final stoppedSince = Rxn<StoppedSince>();
   final expanded = <String>{}.obs;
   final resultRevision = 0.obs;
   var _request = 0;
@@ -54,6 +66,11 @@ class PosUploadDashboardController extends GetxController {
 
   List<SalesNode> get visibleManagers =>
       searchSalesNodes(managers, searchQuery.value);
+
+  List<StoppedCustomer> get visibleStopped =>
+      searchStoppedCustomers(stopped, searchQuery.value);
+
+  bool get isStoppedView => view.value == DashboardView.stopped;
 
   bool get isSearching => searchQuery.value.trim().isNotEmpty;
 
@@ -110,6 +127,13 @@ class PosUploadDashboardController extends GetxController {
     return _run();
   }
 
+  /// Like a period, the newest choice wins over a run in progress.
+  Future<void> selectView(DashboardView value) async {
+    if (view.value == value) return;
+    view.value = value;
+    await _run();
+  }
+
   void _applyPeriod(SalesPeriod value) {
     final range = value.range(_now());
     filterControllers['from_date']!.text = _day(range.from);
@@ -160,8 +184,9 @@ class PosUploadDashboardController extends GetxController {
   void _rebuildActiveFilters() {
     final names = splitMultiValue(_filter('account_manager'));
     activeFilters.assignAll({
-      // The period chips already show a one-tap period.
-      if (period.value == null) ...{
+      // The period chips already show a one-tap period. "Stopped buying"
+      // always looks back from today, so dates do not apply to it.
+      if (period.value == null && !isStoppedView) ...{
         if (_filter('from_date').isNotEmpty)
           'from_date': 'From ${_filter('from_date')}',
         if (_filter('to_date').isNotEmpty)
@@ -176,8 +201,13 @@ class PosUploadDashboardController extends GetxController {
   }
 
   Map<String, dynamic> get reportFilters => {
-    for (final key in const ['from_date', 'to_date'])
-      if (_filter(key).isNotEmpty) key: _filter(key),
+    if (view.value.reportView case final reportView?)
+      'view': reportView
+    else ...{
+      for (final key in const ['from_date', 'to_date'])
+        if (_filter(key).isNotEmpty) key: _filter(key),
+      if (period.value?.compareBy case final unit?) 'compare_by': unit,
+    },
     if (splitMultiValue(_filter('account_manager')) case final names
         when names.isNotEmpty)
       'account_manager': names,
@@ -199,6 +229,7 @@ class PosUploadDashboardController extends GetxController {
   /// The newest request wins, so a period tapped during a run is not lost.
   Future<void> _run() async {
     final request = ++_request;
+    final asked = view.value;
     _rebuildActiveFilters();
     _clearResult();
     isRunning.value = true;
@@ -218,9 +249,30 @@ class PosUploadDashboardController extends GetxController {
         ),
       );
       final note = message['message'];
+      final summary = summaryByKey(message['report_summary']);
+      if (asked == DashboardView.stopped) {
+        // A report from before this view answers with managers instead.
+        final since = stoppedSinceFromSummary(summary['stopped_since']);
+        if (since == null) {
+          throw const FormatException('Report without Stopped Buying');
+        }
+        stoppedSince.value = since;
+        stopped.assignAll(parseStoppedCustomers(result));
+      } else {
+        comparison.value = SalesComparison.fromSummary(
+          summary['previous_period'],
+        );
+        topCustomers.value = topCustomersFromSummary(summary['top10_share']);
+        managers.assignAll(parseSalesNodes(result));
+      }
       serverNote.value = note is String && note.trim().isNotEmpty ? note : null;
-      managers.assignAll(parseSalesNodes(result));
       hasResult.value = true;
+    } on FormatException catch (e) {
+      if (stale()) return;
+      errorMessage.value = e.message == 'Report without Stopped Buying'
+          ? 'The server\'s $reportName report is older than this app. '
+                'Ask for it to be updated to see who stopped buying.'
+          : readableReportError(e, reportName: title);
     } catch (e) {
       if (stale()) return;
       errorMessage.value = readableReportError(e, reportName: title);
@@ -231,6 +283,10 @@ class PosUploadDashboardController extends GetxController {
 
   void _clearResult() {
     managers.clear();
+    stopped.clear();
+    comparison.value = null;
+    topCustomers.value = null;
+    stoppedSince.value = null;
     expanded.clear();
     serverNote.value = null;
     errorMessage.value = null;
