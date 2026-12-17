@@ -1,1 +1,1 @@
-Dashboard: the greeting now shows your whole First Name. A First Name of two words, such as "Muhammad Asif", is no longer cut to its first word.
+Lists and reports: the screen title now sits just under the top bar, so more of the list fits on screen. System Information: a new Server card shows the site and the Frappe, ERPNext and HRMS versions, and Refresh shows a spinner while it checks. Session Defaults: the Save button no longer cuts off its label with large text. Header icons stay visible on the maroon bar.
