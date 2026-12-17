@@ -595,6 +595,7 @@ class HomeController extends GetxController {
           final reports = data.map((e) => User(
             id: e['user_id'] ?? '',
             name: e['employee_name'] ?? 'Unknown',
+            firstName: e['first_name'] is String ? e['first_name'] : null,
             email: e['user_id'] ?? '',
             roles: [],
             employeeId: e['name'],
