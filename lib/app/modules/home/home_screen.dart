@@ -145,7 +145,8 @@ class HomeScreen extends GetView<HomeController> {
     return Obx(() {
       final user = controller.selectedFilterUser.value;
       final fullName = user?.name ?? 'Select User';
-      final firstName = fullName.split(' ').first;
+      // The whole First Name ("Muhammad Asif"), not the full name's first word.
+      final firstName = user?.greetingName ?? fullName;
       final initial = fullName.isNotEmpty ? fullName[0].toUpperCase() : 'U';
 
       return Row(
