@@ -1,1 +1,1 @@
-POS Upload: new Pick up action next to Out for Delivery, for when the customer collects the goods. It needs no driver; you can add who collected it. Stock Managers can now also correct a delivery without sending an alert: Undo Dispatch, Undo Delivered, and Revert to Pending from Out for Delivery or Delivered.
+Dashboard: the greeting now shows your whole First Name. A First Name of two words, such as "Muhammad Asif", is no longer cut to its first word.
