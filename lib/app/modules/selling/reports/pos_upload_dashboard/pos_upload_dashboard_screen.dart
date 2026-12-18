@@ -84,32 +84,45 @@ class PosUploadDashboardScreen extends GetView<PosUploadDashboardController> {
       body: Obx(() {
         final running = controller.isRunning.value;
         final error = controller.errorMessage.value;
+        final stoppedView = controller.isStoppedView;
         final all = controller.managers.toList();
         final shown = controller.visibleManagers;
+        final stopped = controller.visibleStopped;
         final fields = controller.fields.state.value;
         final rows = <({Object id, Object? parent, Widget child})>[
-          for (final manager in shown) ...[
-            (
-              id: manager.id,
-              parent: null,
-              child: ManagerSalesCard(
-                manager: manager,
-                fields: fields,
-                isExpanded: controller.isExpanded(manager),
-                // A search keeps its matches open.
-                onToggle: controller.isSearching
-                    ? null
-                    : () => controller.toggle(manager),
+          if (stoppedView)
+            for (final customer in stopped)
+              (
+                id: customer.id,
+                parent: null,
+                child: StoppedCustomerCard(customer: customer, fields: fields),
               ),
-            ),
-            if (controller.isExpanded(manager))
-              for (final customer in manager.customers)
-                (
-                  id: customer.id,
-                  parent: manager.id,
-                  child: CustomerSalesTile(customer: customer, fields: fields),
+          if (!stoppedView)
+            for (final manager in shown) ...[
+              (
+                id: manager.id,
+                parent: null,
+                child: ManagerSalesCard(
+                  manager: manager,
+                  fields: fields,
+                  isExpanded: controller.isExpanded(manager),
+                  // A search keeps its matches open.
+                  onToggle: controller.isSearching
+                      ? null
+                      : () => controller.toggle(manager),
                 ),
-          ],
+              ),
+              if (controller.isExpanded(manager))
+                for (final customer in manager.customers)
+                  (
+                    id: customer.id,
+                    parent: manager.id,
+                    child: CustomerSalesTile(
+                      customer: customer,
+                      fields: fields,
+                    ),
+                  ),
+            ],
         ];
         final parents = {for (final row in rows) row.id: row.parent};
         return RefreshIndicator(
@@ -122,6 +135,7 @@ class PosUploadDashboardScreen extends GetView<PosUploadDashboardController> {
             result: (
               controller.resultRevision.value,
               controller.searchQuery.value,
+              controller.view.value,
             ),
             fallbacks: (id) => [?parents[id]],
             builder: (context, anchors) => Scrollbar(
@@ -154,11 +168,18 @@ class PosUploadDashboardScreen extends GetView<PosUploadDashboardController> {
                     ),
                   ),
                   SliverToBoxAdapter(
-                    child: _PeriodChips(
-                      value: controller.period.value,
-                      onSelected: controller.selectPeriod,
+                    child: _ViewSwitch(
+                      value: controller.view.value,
+                      onSelected: controller.selectView,
                     ),
                   ),
+                  if (!stoppedView)
+                    SliverToBoxAdapter(
+                      child: _PeriodChips(
+                        value: controller.period.value,
+                        onSelected: controller.selectPeriod,
+                      ),
+                    ),
                   if (running)
                     const SliverToBoxAdapter(child: DocCardSkeletonList())
                   else if (error != null)
@@ -169,19 +190,26 @@ class PosUploadDashboardScreen extends GetView<PosUploadDashboardController> {
                         onRetry: controller.runReport,
                       ),
                     )
-                  else if (controller.hasResult.value && shown.isEmpty)
+                  else if (controller.hasResult.value && rows.isEmpty)
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: ListEmptyState(
                         hasActiveFilters:
                             controller.isSearching ||
                             controller.activeFilters.isNotEmpty,
-                        emptyIcon: Icons.leaderboard_outlined,
-                        emptyTitle: 'No POS Uploads',
-                        emptyMessage: 'There are none in this period.',
+                        emptyIcon: stoppedView
+                            ? Icons.person_off_outlined
+                            : Icons.leaderboard_outlined,
+                        emptyTitle: stoppedView
+                            ? 'No one stopped buying'
+                            : 'No POS Uploads',
+                        emptyMessage: stoppedView
+                            ? 'Every customer has a recent POS Upload.'
+                            : 'There are none in this period.',
                         filteredTitle: 'No matches',
-                        filteredMessage:
-                            'No account manager or customer matches.',
+                        filteredMessage: stoppedView
+                            ? 'No customer or account manager matches.'
+                            : 'No account manager or customer matches.',
                         onClearFilters: () {
                           controller.searchQuery.value = '';
                           if (controller.activeFilters.isNotEmpty) {
@@ -191,13 +219,22 @@ class PosUploadDashboardScreen extends GetView<PosUploadDashboardController> {
                         onReload: controller.runReport,
                       ),
                     )
-                  else if (shown.isNotEmpty) ...[
+                  else if (rows.isNotEmpty) ...[
                     if (!controller.isSearching)
                       SliverToBoxAdapter(
-                        child: _Summary(
-                          managers: all,
-                          note: controller.serverNote.value,
-                        ),
+                        child: stoppedView
+                            ? _StoppedSummary(
+                                customers: controller.stopped.toList(),
+                                since: controller.stoppedSince.value,
+                                note: controller.serverNote.value,
+                              )
+                            : _Summary(
+                                managers: all,
+                                comparison: controller.comparison.value,
+                                topCustomers: controller.topCustomers.value,
+                                target: controller.target.value,
+                                note: controller.serverNote.value,
+                              ),
                       ),
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -214,7 +251,9 @@ class PosUploadDashboardScreen extends GetView<PosUploadDashboardController> {
                       child: ListEndFooter(
                         hasMore: false,
                         bottomPadding: MediaQuery.paddingOf(context).bottom,
-                        label: _endLabel(shown),
+                        label: stoppedView
+                            ? _stoppedEndLabel(stopped)
+                            : _endLabel(shown),
                       ),
                     ),
                   ],
@@ -225,6 +264,13 @@ class PosUploadDashboardScreen extends GetView<PosUploadDashboardController> {
         );
       }),
     );
+  }
+
+  /// Totals of the customers shown, also when searching: each is whole.
+  String _stoppedEndLabel(List<StoppedCustomer> shown) {
+    final amount = shown.fold<double>(0, (sum, c) => sum + c.totalAmount);
+    return 'End of list\n${countLabel(shown.length, 'customer')} · '
+        '${shown.first.currency} ${FormattingHelper.formatAmount(amount)}';
   }
 
   /// A search shows only some customers of a manager, so it gets no totals.
@@ -243,6 +289,30 @@ class PosUploadDashboardScreen extends GetView<PosUploadDashboardController> {
   uploads: managers.fold(0, (sum, m) => sum + m.uploadCount),
   currency: managers.first.currency,
 );
+
+class _ViewSwitch extends StatelessWidget {
+  const _ViewSwitch({required this.value, required this.onSelected});
+
+  final DashboardView value;
+  final ValueChanged<DashboardView> onSelected;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+    child: SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<DashboardView>(
+        segments: [
+          for (final view in DashboardView.values)
+            ButtonSegment(value: view, label: Text(view.label)),
+        ],
+        selected: {value},
+        showSelectedIcon: false,
+        onSelectionChanged: (choice) => onSelected(choice.single),
+      ),
+    ),
+  );
+}
 
 class _PeriodChips extends StatelessWidget {
   const _PeriodChips({required this.value, required this.onSelected});
@@ -269,11 +339,21 @@ class _PeriodChips extends StatelessWidget {
   );
 }
 
-/// Total, first place, and how much has no Account Manager.
+/// Total against the period before, first place, the top 10 customers'
+/// share, and how much has no Account Manager.
 class _Summary extends StatelessWidget {
-  const _Summary({required this.managers, required this.note});
+  const _Summary({
+    required this.managers,
+    required this.comparison,
+    required this.topCustomers,
+    required this.target,
+    required this.note,
+  });
 
   final List<SalesNode> managers;
+  final SalesComparison? comparison;
+  final TopCustomersShare? topCustomers;
+  final SalesTarget? target;
   final String? note;
 
   @override
@@ -317,6 +397,26 @@ class _Summary extends StatelessWidget {
                 ].join(' · '),
                 style: TextStyle(fontSize: 13, color: s.textMuted),
               ),
+              if (comparison case final c?)
+                _ComparisonLine(comparison: c, currency: total.currency),
+              if (target case final t?)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.s1),
+                  child: Text(
+                    '${targetLabel(total.currency, t.target, t.achievedPercent)}'
+                    ' (${countLabel(t.managerCount, 'account manager')})',
+                    style: TextStyle(fontSize: 13, color: s.textMuted),
+                  ),
+                ),
+              if (topCustomers case final top? when top.customerCount > 10)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.s1),
+                  child: Text(
+                    'Top 10 of ${countLabel(top.customerCount, 'customer')}: '
+                    '${top.share.toStringAsFixed(1)}% of sales',
+                    style: TextStyle(fontSize: 13, color: s.textMuted),
+                  ),
+                ),
             ],
           ),
         ),
@@ -329,6 +429,125 @@ class _Summary extends StatelessWidget {
                 'account manager'
                 '${unassignedCouldChangeFirst(managers) ? ', enough to change first place.' : '.'}',
           ),
+        if (note != null) InlineBanner(visible: true, message: note!),
+      ],
+    );
+  }
+}
+
+/// "+8.2% from AED 1,000 (1 Nov – 17 Nov 2026)", or why there is none.
+class _ComparisonLine extends StatelessWidget {
+  const _ComparisonLine({required this.comparison, required this.currency});
+
+  final SalesComparison comparison;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.scheme;
+    final muted = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w400,
+      color: s.textMuted,
+    );
+    final (from, to) = (comparison.from, comparison.to);
+    if (from == null || to == null) {
+      return comparison.note == null
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.only(top: AppSpace.s1),
+              child: Text(comparison.note!, style: muted),
+            );
+    }
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final change = comparison.changeAmount ?? 0;
+    final percent = comparison.changePercent;
+    final ink = change > 0
+        ? context.successInk
+        : change < 0
+        ? (dark ? AppColors.red300 : AppColors.red700)
+        : s.textMuted;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.s1),
+      child: Text.rich(
+        TextSpan(
+          text: percent != null
+              ? percentChange(percent)
+              : (change > 0 ? 'New' : '0.0%'),
+          style: TextStyle(fontWeight: FontWeight.w600, color: ink),
+          children: [
+            TextSpan(
+              text:
+                  ' from $currency '
+                  '${FormattingHelper.formatAmount(comparison.previousTotal)} '
+                  '(${dayLabel(from)} – ${dayLabel(to)})',
+              style: muted,
+            ),
+          ],
+        ),
+        style: const TextStyle(fontSize: 13),
+      ),
+    );
+  }
+}
+
+/// How many stopped buying, what they bought before, and since when.
+class _StoppedSummary extends StatelessWidget {
+  const _StoppedSummary({
+    required this.customers,
+    required this.since,
+    required this.note,
+  });
+
+  final List<StoppedCustomer> customers;
+  final StoppedSince? since;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.scheme;
+    final amount = customers.fold<double>(0, (sum, c) => sum + c.totalAmount);
+    final cutoff = since?.cutoff;
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          padding: const EdgeInsets.all(AppSpace.s4),
+          decoration: BoxDecoration(
+            color: s.fg,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: s.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Stopped buying',
+                style: TextStyle(fontSize: 13, color: s.textMuted),
+              ),
+              Text(
+                countLabel(customers.length, 'customer'),
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: s.text,
+                ),
+              ),
+              const SizedBox(height: AppSpace.s1),
+              Text(
+                [
+                  '${customers.first.currency} '
+                      '${FormattingHelper.formatAmount(amount)} bought before',
+                  if (cutoff != null)
+                    'no POS Upload after ${dayLabel(cutoff)}'
+                        '${since!.months > 0 ? ' (${since!.months} months)' : ''}',
+                ].join(' · '),
+                style: TextStyle(fontSize: 13, color: s.textMuted),
+              ),
+            ],
+          ),
+        ),
         if (note != null) InlineBanner(visible: true, message: note!),
       ],
     );

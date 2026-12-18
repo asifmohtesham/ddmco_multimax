@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/utils/formatting_helper.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_field.dart';
@@ -35,6 +36,10 @@ class ManagerSalesCard extends StatelessWidget {
         countLabel(manager.uploadCount, 'POS Upload'),
       if (fields.shows('customer_count'))
         countLabel(manager.customerCount, 'customer'),
+      // With ten customers or fewer it is always 100%.
+      if (manager.top10Share case final share?
+          when fields.shows('top10_share') && manager.customerCount > 10)
+        'Top 10 customers: ${share.toStringAsFixed(0)}%',
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -113,6 +118,20 @@ class ManagerSalesCard extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (fields.shows('change')) SalesChange(node: manager),
+                  if (manager.targetAmount case final target?
+                      when fields.shows('target'))
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpace.s1),
+                      child: Text(
+                        targetLabel(
+                          manager.currency,
+                          target,
+                          manager.targetAchieved,
+                        ),
+                        style: TextStyle(fontSize: 13, color: s.textMuted),
+                      ),
+                    ),
                   if (counts.isNotEmpty) ...[
                     const SizedBox(height: AppSpace.s2),
                     Text(
@@ -168,12 +187,11 @@ class CustomerSalesTile extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.s1),
           Text(
-            [
-              _money(customer, customer.totalAmount),
-              ...details,
-            ].join(' · '),
+            [_money(customer, customer.totalAmount), ...details].join(' · '),
             style: TextStyle(fontSize: 13, color: s.textMuted),
           ),
+          if (fields.shows('change'))
+            SalesChange(node: customer, compact: true),
           if (customer.note case final note?)
             Padding(
               padding: const EdgeInsets.only(top: AppSpace.s1),
@@ -276,3 +294,158 @@ class _TopItems extends StatelessWidget {
     );
   }
 }
+
+/// Up or down against the period before, or "New" when there was nothing.
+/// Empty without a comparison.
+class SalesChange extends StatelessWidget {
+  const SalesChange({super.key, required this.node, this.compact = false});
+
+  final SalesNode node;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = changeLabel(node);
+    final before = node.previousAmount;
+    if (label == null || before == null) return const SizedBox.shrink();
+    final s = context.scheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final change = node.changeAmount ?? 0;
+    final (icon, ink) = node.isNew || change > 0
+        ? (Icons.trending_up, context.successInk)
+        : change < 0
+        ? (Icons.trending_down, dark ? AppColors.red300 : AppColors.red700)
+        : (Icons.trending_flat, s.textMuted);
+    final size = compact ? 13.0 : 14.0;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.s1),
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: Icon(icon, size: size + 3, color: ink),
+          ),
+          const SizedBox(width: AppSpace.s1),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                text: label,
+                style: TextStyle(fontWeight: FontWeight.w600, color: ink),
+                children: [
+                  TextSpan(
+                    text: node.isNew
+                        ? '  nothing in the period before'
+                        : '  from ${_money(node, before)}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w400,
+                      color: s.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              style: TextStyle(fontSize: size),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "17 Sep 2026".
+String dayLabel(DateTime date) => DateFormat('d MMM yyyy').format(date);
+
+/// A customer who bought before and has not bought for some months.
+class StoppedCustomerCard extends StatelessWidget {
+  const StoppedCustomerCard({
+    super.key,
+    required this.customer,
+    required this.fields,
+  });
+
+  final StoppedCustomer customer;
+  final FieldsState fields;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.scheme;
+    final last = customer.lastUpload;
+    final details = [
+      if (last != null) 'Last POS Upload ${dayLabel(last)}',
+      if (fields.shows('days_since'))
+        '${countLabel(customer.daysSince, 'day')} ago',
+    ];
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpace.s2),
+      padding: const EdgeInsets.all(AppSpace.s3),
+      decoration: BoxDecoration(
+        color: s.fg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: s.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            customer.label,
+            style: TextStyle(fontWeight: FontWeight.w600, color: s.text),
+          ),
+          if (fields.shows('account_manager_name'))
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                customer.accountManagerName,
+                style: TextStyle(fontSize: 13, color: s.textMuted),
+              ),
+            ),
+          const SizedBox(height: AppSpace.s1),
+          Text.rich(
+            TextSpan(
+              text:
+                  '${customer.currency} '
+                          '${FormattingHelper.formatAmount(customer.totalAmount)}'
+                      .trim(),
+              style: TextStyle(fontWeight: FontWeight.w700, color: s.text),
+              children: [
+                if (fields.shows('upload_count'))
+                  TextSpan(
+                    text:
+                        '  in ${countLabel(customer.uploadCount, 'POS Upload')}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w400,
+                      color: s.textMuted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (details.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                details.join(' · '),
+                style: TextStyle(fontSize: 13, color: s.textMuted),
+              ),
+            ),
+          if (customer.note case final note?)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.s1),
+              child: Text(
+                note,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: context.warningInk,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Target AED 100,000.00 · 71.0% reached".
+String targetLabel(String currency, double target, double? achieved) => [
+  'Target ${'$currency ${FormattingHelper.formatAmount(target)}'.trim()}',
+  if (achieved != null) '${achieved.toStringAsFixed(1)}% reached',
+].join(' · ');
