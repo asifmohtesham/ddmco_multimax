@@ -26,6 +26,11 @@ the line (`custom_invoice_serial_number` = the line's `idx`, components left out
 carry one Item, or the line's `ref_code` is an Item Customer Detail code of the
 upload's Customer naming one Item. Never by similar names.
 
+`ref_code` (Ref Code, the customer's own code) is not the Item Code. Since
+2026-12-18 it cannot be edited: it is read-only in Desk, and the ERP refuses a
+save that changes it on an existing line. A re-import that replaces the lines
+brings its new codes. The app only reads it.
+
 A Delivery Note counts for the delivery workflow when its customer is the Linked
 Customer, or, while there is none, the imported name (as before). So an ML-/KA-
 upload whose name matches no Customer needs Linked Customer set before its
