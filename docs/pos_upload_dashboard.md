@@ -17,13 +17,17 @@ repository, `reports/pos-upload-by-account-manager/`.
 
 - **Amount** is the sum of `POS Upload.total_amount`. Cancelled uploads are left
   out unless the Status filter asks for them.
-- **Customer.** `POS Upload.customer` is free text. The report looks for the
-  Customer's ID, then for its ID or Customer Name ignoring case and spacing,
-  then for the customer of the Delivery Note whose `po_no` is the upload.
-- **Not assigned** holds what is left: `No matching Customer`, or a Customer
-  with `Account Manager not set`. It has no rank and comes last. The app warns
-  when it is large enough to change first place. Fix the Customer record or the
-  upload's customer name and the next run moves the sales.
+- **Customer.** An upload's **Linked Customer** (`POS Upload.customer_link`,
+  since 18 December 2026) wins. Without one, or on a site without the field,
+  the report reads `POS Upload.customer`, which is free text: the Customer's
+  ID, then its ID or Customer Name ignoring case and spacing, then the customer
+  of the Delivery Note whose `po_no` is the upload.
+- **Not assigned** holds what is left: `Linked Customer is not set` (older
+  report versions said `No matching Customer`), or a Customer with
+  `Account Manager not set`. It has no rank and comes last. The app shows the
+  note as the server sends it and warns when the group is large enough to
+  change first place. Set the upload's Linked Customer, or the Customer's
+  Account Manager, and the next run moves the sales.
 - **Account Manager** is the one on the Customer **today**. Reassigning a
   customer moves its past sales too.
 - **Top item** comes from the upload lines' `item_name`, by `amount` and by
