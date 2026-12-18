@@ -154,12 +154,9 @@ class PosUploadItem {
   final String refCode;
 
   /// The item as imported (Tally's stock item name): free text. Often a
-  /// product line that several Items share, so [itemCode] may stay empty.
+  /// product line delivered as several Items; those are read from the
+  /// Delivery Note rows whose Invoice Serial Number is this line's [idx].
   final String itemName;
-
-  /// The Item record (`item_code`), when the Delivery Note line or the
-  /// customer code names exactly one. Null otherwise and on older sites.
-  final String? itemCode;
 
   /// Always in single pieces: `stock_qty` on sites with the ERPNext-style
   /// field names, `quantity` on older ones. Never `qty`, which is in the
@@ -207,7 +204,6 @@ class PosUploadItem {
     required this.idx,
     this.refCode = '',
     required this.itemName,
-    this.itemCode,
     required this.quantity,
     required this.rate,
     this.uom = '',
@@ -227,9 +223,6 @@ class PosUploadItem {
       idx: json['idx'] ?? 0,
       refCode: json['ref_code'] ?? '',
       itemName: json['item_name'] ?? '',
-      itemCode: _text(json['item_code']).isEmpty
-          ? null
-          : _text(json['item_code']),
       quantity:
           PosUpload.preferNew(
             _toDouble(json['stock_qty']),

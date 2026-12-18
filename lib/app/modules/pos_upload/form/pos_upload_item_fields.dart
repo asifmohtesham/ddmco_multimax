@@ -7,7 +7,6 @@ import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_
 /// under its own labels. `item_name` is the card's title and cannot be hidden.
 const posUploadItemLabels = <String, String>{
   'item_name': 'Item Name',
-  'item_code': 'Item Code',
   'ref_code': 'Ref Code',
   'qty': 'Quantity',
   'uom': 'UOM',
@@ -48,7 +47,6 @@ final ReportFieldsDefinition posUploadItemFields = ReportFieldsDefinition(
 const FieldsLayout posUploadItemLayout = (
   order: [
     'ref_code',
-    'item_code',
     'qty',
     'uom',
     'stock_qty',
@@ -98,7 +96,6 @@ String _text(String? value) =>
 /// has no value for it.
 String posUploadItemFieldValue(String key, PosUploadItem item) => switch (key) {
   'item_name' => _text(item.itemName),
-  'item_code' => _text(item.itemCode),
   'ref_code' => _text(item.refCode),
   'qty' => item.qty == null ? '—' : _qty(item.qty!),
   'uom' => _text(item.qtyUom),

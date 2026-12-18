@@ -250,7 +250,7 @@ void main() {
     });
   });
 
-  group('Customer and Item links', () {
+  group('Customer link', () {
     test('a linked upload: the new Delivery Note is for the record', () {
       final upload = PosUpload.fromJson({
         'customer': 'acme  trading',
@@ -279,20 +279,6 @@ void main() {
       expect(upload.customerLink, isNull);
       expect(upload.customerUnmatched, isFalse);
       expect(upload.deliveryCustomer, 'ACME Trading LLC');
-    });
-
-    test('item_code is read when set, null otherwise', () {
-      expect(
-        PosUploadItem.fromJson({'item_name': 'BELTS X', 'item_code': '1000001'})
-            .itemCode,
-        '1000001',
-      );
-      expect(PosUploadItem.fromJson({'item_name': 'BELTS X'}).itemCode, isNull);
-      expect(
-        PosUploadItem.fromJson({'item_name': 'BELTS X', 'item_code': ''})
-            .itemCode,
-        isNull,
-      );
     });
   });
 }

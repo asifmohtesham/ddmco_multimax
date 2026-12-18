@@ -17,7 +17,6 @@ class _UnusedApiProvider extends Fake implements ApiProvider {}
 const _row = <String, dynamic>{
   'idx': 1,
   'item_name': 'BELTS CASUAL PSTG',
-  'item_code': '1000001',
   'ref_code': 'RC-77',
   'qty': 4,
   'uom': 'Doz',
@@ -69,7 +68,6 @@ void main() {
   test('the picker lists the child table fields in the DocType order', () {
     expect(posUploadItemFields.fields.map((field) => field.key), [
       'item_name',
-      'item_code',
       'ref_code',
       'qty',
       'uom',
@@ -99,7 +97,6 @@ void main() {
           key: posUploadItemFieldValue(key, item),
       },
       {
-        'item_code': '1000001',
         'ref_code': 'RC-77',
         'qty': '4',
         'uom': 'Doz',
@@ -121,14 +118,7 @@ void main() {
       'amount': 400,
     });
     expect(posUploadItemFieldValue('stock_qty', older), '48');
-    for (final key in [
-      'qty',
-      'uom',
-      'rate_uom',
-      'stock_uom',
-      'ref_code',
-      'item_code',
-    ]) {
+    for (final key in ['qty', 'uom', 'rate_uom', 'stock_uom', 'ref_code']) {
       expect(posUploadItemFieldValue(key, older), '—', reason: key);
     }
   });
