@@ -232,7 +232,7 @@ void main() {
         'row_type': 'stopped',
         'label': 'Gone Store',
         'account_manager_name': null,
-        'note': 'No matching Customer',
+        'note': 'Linked Customer is not set',
       },
       {'node_id': 'manager:', 'row_type': 'unassigned', 'label': 'x'},
     ]);

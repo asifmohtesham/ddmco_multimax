@@ -78,7 +78,7 @@ final _stoppedRows = [
     'Gone Store',
     250,
     manager: 'Not assigned',
-    note: 'No matching Customer',
+    note: 'Linked Customer is not set',
   ),
 ];
 
@@ -106,7 +106,7 @@ final _rows = [
     100,
     parent: 'm0',
     type: 'customer',
-    note: 'No matching Customer',
+    note: 'Linked Customer is not set',
   ),
 ];
 
@@ -222,7 +222,7 @@ void main() {
     await tester.tap(find.text('Not assigned'));
     await tester.pumpAndSettle();
     expect(find.text('Shop Zero'), findsOneWidget);
-    expect(find.text('No matching Customer'), findsOneWidget);
+    expect(find.text('Linked Customer is not set'), findsOneWidget);
     expect(find.text('Shop One'), findsNothing);
     await tester.tap(find.text('Not assigned'));
     await tester.pumpAndSettle();
@@ -468,7 +468,7 @@ void main() {
       find.text('Last POS Upload 31 Aug 2026 · 108 days ago'),
       findsNWidgets(2),
     );
-    expect(find.text('No matching Customer'), findsOneWidget);
+    expect(find.text('Linked Customer is not set'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Old Shop')).dy,
       lessThan(tester.getTopLeft(find.text('Gone Store')).dy),
