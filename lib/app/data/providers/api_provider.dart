@@ -248,6 +248,7 @@ class ApiProvider {
     _stockBalanceUsesListFilters = null;
     _erpNextVersion = null;
     _posUploadHasTotalStockQty = null;
+    _posUploadHasCustomerLink = null;
     clearDeskHtml();
     if (_dioInitialised) {
       _dio.options.baseUrl = _baseUrl;
@@ -2903,9 +2904,15 @@ class ApiProvider {
   // request has told. Older sites keep the pieces total only in `total_qty`.
   bool? _posUploadHasTotalStockQty;
 
+  // Whether this site's POS Upload has `customer_link` (the Customer record
+  // beside the imported name); null until a list request has told.
+  bool? _posUploadHasCustomerLink;
+
   /// A POS Upload list naming [fields] plus `total_stock_qty`, which only
-  /// sites with the ERPNext-style field names have. A server without it
-  /// rejects the request; see [withOptionalListField] for the retry.
+  /// sites with the ERPNext-style field names have, and, when [fields] names
+  /// `customer`, `customer_link`, which only sites with the Customer link
+  /// have. A server without one rejects the request; see
+  /// [withOptionalListField] for the retry.
   Future<Response> getPosUploadList({
     required List<String> fields,
     int limit = 20,
@@ -2914,7 +2921,7 @@ class ApiProvider {
     List<List<dynamic>>? orFilterTuples,
     String orderBy = 'modified desc',
   }) {
-    return withOptionalListField(
+    Future<Response> list(bool withCustomerLink) => withOptionalListField(
       known: _posUploadHasTotalStockQty,
       remember: (hasField) => _posUploadHasTotalStockQty = hasField,
       request: (withField) => getDocumentList(
@@ -2924,8 +2931,18 @@ class ApiProvider {
         filters: filters,
         orFilterTuples: orFilterTuples,
         orderBy: orderBy,
-        fields: [...fields, if (withField) 'total_stock_qty'],
+        fields: [
+          ...fields,
+          if (withField) 'total_stock_qty',
+          if (withCustomerLink) 'customer_link',
+        ],
       ),
+    );
+    if (!fields.contains('customer')) return list(false);
+    return withOptionalListField(
+      known: _posUploadHasCustomerLink,
+      remember: (hasField) => _posUploadHasCustomerLink = hasField,
+      request: list,
     );
   }
 

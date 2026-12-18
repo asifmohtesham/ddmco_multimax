@@ -155,6 +155,7 @@ The `docs/` folder contains important design and architecture notes:
 - `docs/stock_entry_flow.md` — Dual-rack (source/target) logic for Stock Entry
 - `docs/STATEFUL_WIDGET_AUDIT.md` — Known widget lifecycle issues (orphaned Workers, setState conflicts)
 - `docs/pos_delivery_note_item_rate_report.md` — POS and Delivery Note Item Rate Desk Script Report + Client Script (customer-code ↔ item-code mapping): join model, statuses, filters and gotchas; the code is in `erp-scripts`
+- `docs/pos_upload_customer_item_links.md` — POS Upload `customer_link` beside the imported customer, and a line's Items from Delivery Note rows (Invoice Serial Number): how the ERP fills the link, what the app reads, how to fix an unmatched upload; source in `erp-scripts` `pos-upload-links/`
 - `docs/pos_upload_dashboard.md` — POS Upload Dashboard (sales by Account Manager, top items): customer matching, "Not assigned", report contract, roles and rollout
 - `docs/suppliers_by_item_report.md` — Suppliers by Item Desk Script Report: filters, tree and rate contract, app entry points; the Python and JavaScript are in `erp-scripts`
 - `docs/server_driven_workflow_actions.md` — workflow actions come from the server: Workflow Transition custom fields describe each action's inputs, help and icon; what still needs an app release; rollout order

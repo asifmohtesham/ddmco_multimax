@@ -326,7 +326,7 @@ class DeliveryNoteController extends GetxController {
           Get.toNamed(AppRoutes.DELIVERY_NOTE_FORM, arguments: {
             'name': existingDraft.name,
             'mode': 'edit',
-            'posUploadCustomer': selectedPosUpload.customer,
+            'posUploadCustomer': selectedPosUpload.deliveryCustomer,
             'posUploadName': selectedPosUpload.name,
           });
           return;
@@ -341,7 +341,7 @@ class DeliveryNoteController extends GetxController {
           Get.toNamed(AppRoutes.DELIVERY_NOTE_FORM, arguments: {
             'name': noteData['name'],
             'mode': 'edit',
-            'posUploadCustomer': selectedPosUpload.customer,
+            'posUploadCustomer': selectedPosUpload.deliveryCustomer,
             'posUploadName': selectedPosUpload.name,
           });
           return;
@@ -352,7 +352,7 @@ class DeliveryNoteController extends GetxController {
       Get.toNamed(AppRoutes.DELIVERY_NOTE_FORM, arguments: {
         'name': '',
         'mode': 'new',
-        'posUploadCustomer': selectedPosUpload.customer,
+        'posUploadCustomer': selectedPosUpload.deliveryCustomer,
         'posUploadName': selectedPosUpload.name,
       });
     } else {

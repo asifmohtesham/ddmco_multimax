@@ -1532,7 +1532,7 @@ class HomeController extends GetxController {
       Get.toNamed(AppRoutes.DELIVERY_NOTE_FORM, arguments: {
         'name': '',
         'mode': 'new',
-        'posUploadCustomer': posUpload.customer,
+        'posUploadCustomer': posUpload.deliveryCustomer,
         'posUploadName': posUpload.name
       });
     } catch (e) {

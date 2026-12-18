@@ -249,4 +249,36 @@ void main() {
       }
     });
   });
+
+  group('Customer link', () {
+    test('a linked upload: the new Delivery Note is for the record', () {
+      final upload = PosUpload.fromJson({
+        'customer': 'acme  trading',
+        'customer_link': 'ACME Trading LLC',
+      });
+      expect(upload.customer, 'acme  trading');
+      expect(upload.customerLink, 'ACME Trading LLC');
+      expect(upload.customerUnmatched, isFalse);
+      expect(upload.deliveryCustomer, 'ACME Trading LLC');
+    });
+
+    test('an unmatched upload keeps its imported name for the note', () {
+      for (final link in [null, '', '  ']) {
+        final upload = PosUpload.fromJson({
+          'customer': 'Walk-in 42',
+          'customer_link': link,
+        });
+        expect(upload.customerLink, isNull);
+        expect(upload.customerUnmatched, isTrue);
+        expect(upload.deliveryCustomer, 'Walk-in 42');
+      }
+    });
+
+    test('a site without the field: nothing is unmatched', () {
+      final upload = PosUpload.fromJson({'customer': 'ACME Trading LLC'});
+      expect(upload.customerLink, isNull);
+      expect(upload.customerUnmatched, isFalse);
+      expect(upload.deliveryCustomer, 'ACME Trading LLC');
+    });
+  });
 }
