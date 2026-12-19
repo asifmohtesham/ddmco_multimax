@@ -8,6 +8,7 @@ import 'package:multimax/app/data/providers/customer_provider.dart';
 import 'package:multimax/app/data/providers/pos_upload_provider.dart';
 import 'package:multimax/app/core/utils/app_notification.dart';
 import 'package:multimax/app/modules/global_widgets/document_print_sheet.dart';
+import 'package:multimax/app/modules/pos_upload/pos_upload_open_age.dart';
 
 class PosUploadController extends GetxController {
   final PosUploadProvider _provider = Get.find<PosUploadProvider>();
@@ -31,6 +32,18 @@ class PosUploadController extends GetxController {
 
   // Search
   var searchQuery = ''.obs;
+
+  /// Count and total of every upload the "open too long" quick filter
+  /// matches; null while it is off, loading or failed.
+  final openAgeTotals = Rxn<PosUploadOpenAgeTotals>();
+  final isLoadingOpenAgeTotals = false.obs;
+  final openAgeTotalsFailed = false.obs;
+
+  /// The sort in use before the quick filter switched to oldest first.
+  (String, String)? _sortBeforeOpenAge;
+
+  /// Today for ages and the cutoff; tests replace it.
+  DateTime Function() today = DateTime.now;
 
   // Customer list for filter picker
   var customers = <CustomerEntry>[].obs;
@@ -93,11 +106,17 @@ class PosUploadController extends GetxController {
   // ── Filters ───────────────────────────────────────────────────────────────
 
   void applyFilters(Map<String, dynamic> filters) {
-    activeFilters.value = filters;
+    // The filter sheet does not know the quick filter: keep it.
+    final days = openAgeDays;
+    activeFilters.value = {
+      ...filters,
+      if (days != null) PosUploadOpenAge.filterKey: days,
+    };
     fetchPosUploads(isLoadMore: false, clear: true);
   }
 
   void clearFilters() {
+    _restoreSortBeforeOpenAge();
     activeFilters.clear();
     if (searchQuery.value.isEmpty) {
       fetchPosUploads(isLoadMore: false, clear: true);
@@ -107,6 +126,7 @@ class PosUploadController extends GetxController {
   }
 
   void removeFilter(String key) {
+    if (key == PosUploadOpenAge.filterKey) _restoreSortBeforeOpenAge();
     activeFilters.remove(key);
     fetchPosUploads(isLoadMore: false, clear: true);
   }
@@ -121,6 +141,91 @@ class PosUploadController extends GetxController {
       activeFilters['status'] = status;
     }
     fetchPosUploads(isLoadMore: false, clear: true);
+  }
+
+  // ── Open too long (quick filter) ──────────────────────────────────────────
+
+  /// Days of the "open too long" quick filter, or null when it is off.
+  int? get openAgeDays => activeFilters[PosUploadOpenAge.filterKey] as int?;
+
+  /// Turns the quick filter on with [days] (oldest first), or off with null
+  /// (back to the sort in use before). Other filters stay.
+  void setOpenAge(int? days) {
+    if (days == null) {
+      if (openAgeDays == null) return;
+      removeFilter(PosUploadOpenAge.filterKey);
+      return;
+    }
+    if (openAgeDays == null) {
+      _sortBeforeOpenAge = (sortField.value, sortOrder.value);
+    }
+    activeFilters[PosUploadOpenAge.filterKey] = days;
+    sortField.value = 'date';
+    sortOrder.value = 'asc';
+    fetchPosUploads(isLoadMore: false, clear: true);
+  }
+
+  void toggleOpenAge() =>
+      setOpenAge(openAgeDays == null ? PosUploadOpenAge.defaultDays : null);
+
+  void _restoreSortBeforeOpenAge() {
+    final before = _sortBeforeOpenAge;
+    _sortBeforeOpenAge = null;
+    if (before == null || openAgeDays == null) return;
+    sortField.value = before.$1;
+    sortOrder.value = before.$2;
+  }
+
+  /// Age in days of an upload dated [date], for the list card.
+  int? ageInDays(String date) => PosUploadOpenAge.ageInDays(date, today());
+
+  /// The server filters for the list: [activeFilters] with the quick filter
+  /// turned into status and date tuples, Pending widened to blank, and the
+  /// search.
+  Map<String, dynamic> queryFilters() {
+    final filters = Map<String, dynamic>.from(activeFilters);
+    final days = filters.remove(PosUploadOpenAge.filterKey);
+    if (filters['status'] == 'Pending') {
+      filters['status'] = [
+        'in',
+        ['Pending', ''],
+      ];
+    }
+    if (searchQuery.value.isNotEmpty) {
+      filters['name'] = ['like', '%${searchQuery.value}%'];
+    }
+    if (days is int) {
+      filters.addAll(PosUploadOpenAge.serverFilters(days, today()));
+    }
+    return filters;
+  }
+
+  int _totalsGeneration = 0;
+
+  /// Loads [openAgeTotals] for [filters] when the quick filter is on, else
+  /// clears it. Only the latest call writes.
+  Future<void> _fetchOpenAgeTotals(Map<String, dynamic> filters) async {
+    final generation = ++_totalsGeneration;
+    bool isCurrent() => !isClosed && generation == _totalsGeneration;
+    openAgeTotals.value = null;
+    openAgeTotalsFailed.value = false;
+    isLoadingOpenAgeTotals.value = openAgeDays != null;
+    if (openAgeDays == null) return;
+    try {
+      final response = await _provider.getAmountRows(filters);
+      if (!isCurrent()) return;
+      final data = response.data;
+      final rows = data is Map ? data['data'] : null;
+      if (response.statusCode != 200 || rows is! List) {
+        throw const FormatException('Invalid POS Upload totals');
+      }
+      openAgeTotals.value = PosUploadOpenAgeTotals.fromRows(rows);
+    } catch (_) {
+      // No total rather than a wrong one.
+      if (isCurrent()) openAgeTotalsFailed.value = true;
+    } finally {
+      if (isCurrent()) isLoadingOpenAgeTotals.value = false;
+    }
   }
 
   void setSort(String field, String order) {
@@ -166,22 +271,15 @@ class PosUploadController extends GetxController {
       }
     }
 
-    try {
-      final Map<String, dynamic> queryFilters = Map.from(activeFilters);
-      if (queryFilters['status'] == 'Pending') {
-        queryFilters['status'] = [
-          'in',
-          ['Pending', ''],
-        ];
-      }
-      if (searchQuery.value.isNotEmpty) {
-        queryFilters['name'] = ['like', '%${searchQuery.value}%'];
-      }
+    final filters = queryFilters();
+    // A page load keeps the totals: they already cover every upload.
+    if (!isLoadMore) unawaited(_fetchOpenAgeTotals(Map.of(filters)));
 
+    try {
       final response = await _provider.getPosUploads(
         limit: limit,
         limitStart: startPage * _limit,
-        filters: queryFilters,
+        filters: filters,
         orderBy: '${sortField.value} ${sortOrder.value}',
       );
       if (!isCurrent()) return;

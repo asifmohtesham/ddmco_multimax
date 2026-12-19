@@ -14,7 +14,9 @@ import 'package:multimax/app/modules/global_widgets/result_count_pill.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/pos_upload/pos_upload_controller.dart';
 import 'package:multimax/app/data/routes/app_routes.dart';
+import 'package:multimax/app/modules/pos_upload/pos_upload_open_age.dart';
 import 'package:multimax/app/modules/pos_upload/widgets/pos_upload_filter_bottom_sheet.dart';
+import 'package:multimax/app/modules/pos_upload/widgets/pos_upload_open_age_bar.dart';
 import 'package:multimax/app/modules/pos_upload/widgets/pos_upload_status_filter_bar.dart';
 import 'package:multimax/app/modules/global_widgets/doc_card_skeleton.dart';
 
@@ -93,6 +95,14 @@ class _PosUploadScreenState extends State<PosUploadScreen> {
             },
           )));
     }
+    final openAgeDays = controller.openAgeDays;
+    if (openAgeDays != null) {
+      chips.add(_chip(context,
+          icon: Icons.hourglass_bottom,
+          label: PosUploadOpenAge.label(openAgeDays),
+          onDeleted: () => controller.setOpenAge(null),
+          onTap: () => showOpenAgeDaysPicker(context, controller)));
+    }
     if (f.containsKey('status')) {
       chips.add(_chip(context,
           icon: Icons.flag_outlined,
@@ -144,6 +154,18 @@ class _PosUploadScreenState extends State<PosUploadScreen> {
     );
   }
 
+  /// Last change, or with the open-too-long filter on, age and amount.
+  String _trailingCaption(String date, String modified, double? amount) {
+    if (controller.openAgeDays == null) {
+      return FormattingHelper.getRelativeTime(modified);
+    }
+    final age = controller.ageInDays(date);
+    final ageText = age == null ? '' : (age == 1 ? '1 day' : '$age days');
+    final amountText =
+        amount == null ? '' : FormattingHelper.formatAmount(amount);
+    return [ageText, amountText].where((t) => t.isNotEmpty).join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -184,8 +206,13 @@ class _PosUploadScreenState extends State<PosUploadScreen> {
             const SliverToBoxAdapter(child: PosUploadStatusFilterBar()),
 
             // ── Result count pill ──────────────────────────────────────────
+            // The open-too-long filter shows the count and total of every
+            // matching upload instead of the loaded rows.
             SliverToBoxAdapter(
               child: Obx(() {
+                if (controller.openAgeDays != null) {
+                  return const PosUploadOpenAgeBar();
+                }
                 if (controller.isLoading.value &&
                     controller.posUploads.isEmpty) {
                   return const SizedBox.shrink();
@@ -299,8 +326,8 @@ class _PosUploadScreenState extends State<PosUploadScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  FormattingHelper.getRelativeTime(
-                                      upload.modified),
+                                  _trailingCaption(upload.date,
+                                      upload.modified, upload.totalAmount),
                                   style: theme.textTheme.labelSmall?.copyWith(
                                       color: colorScheme.onSurfaceVariant),
                                 ),

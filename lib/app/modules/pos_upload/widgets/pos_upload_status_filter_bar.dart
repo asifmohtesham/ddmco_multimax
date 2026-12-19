@@ -5,6 +5,7 @@ import 'package:multimax/app/modules/global_widgets/list_header_accessibility.da
 import 'package:multimax/app/modules/global_widgets/selectable_filter_chip.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/pos_upload/pos_upload_controller.dart';
+import 'package:multimax/app/modules/pos_upload/pos_upload_open_age.dart';
 
 /// One-tap status facet rendered above the POS Upload list: an 'All' chip
 /// plus one chip per [PosUpload.statuses] entry (built-in statuses plus any the server workflow adds), each carrying its
@@ -13,6 +14,9 @@ import 'package:multimax/app/modules/pos_upload/pos_upload_controller.dart';
 /// other active filters are preserved. Stays in sync with the filter
 /// bottom sheet and card-pill taps because all three write through the
 /// controller's `activeFilters['status']`.
+///
+/// It starts with the "Open > N days" quick filter (open uploads older than
+/// N days, oldest first), which combines with the status chips.
 class PosUploadStatusFilterBar extends StatelessWidget {
   const PosUploadStatusFilterBar({super.key});
 
@@ -28,10 +32,16 @@ class PosUploadStatusFilterBar extends StatelessWidget {
         border: Border(bottom: BorderSide(color: cs.outlineVariant)),
       ),
       child: SizedBox(
-        height: choiceTargetHeight(context, ['All', ...PosUpload.statuses]),
+        height: choiceTargetHeight(context, [
+          PosUploadOpenAge.label(PosUploadOpenAge.defaultDays),
+          'All',
+          ...PosUpload.statuses,
+        ]),
         child: Obx(() {
           final active = controller.activeFilters['status'] as String?;
-          final items = <String?>[null, ...PosUpload.statuses];
+          final openAgeDays = controller.openAgeDays;
+          // '' is the open-too-long chip, null 'All'.
+          final items = <String?>['', null, ...PosUpload.statuses];
           return ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
@@ -39,6 +49,19 @@ class PosUploadStatusFilterBar extends StatelessWidget {
             separatorBuilder: (_, __) => const SizedBox(width: 6),
             itemBuilder: (context, i) {
               final status = items[i];
+              if (status == '') {
+                final days = openAgeDays ?? PosUploadOpenAge.defaultDays;
+                return Align(
+                  alignment: Alignment.center,
+                  child: SelectableFilterChip(
+                    key: const ValueKey('open-age-chip'),
+                    label: PosUploadOpenAge.label(days),
+                    semanticLabel: 'Open longer than $days days',
+                    selected: openAgeDays != null,
+                    onSelected: (_) => controller.toggleOpenAge(),
+                  ),
+                );
+              }
               return Align(
                 alignment: Alignment.center,
                 child: status == null
