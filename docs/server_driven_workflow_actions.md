@@ -98,6 +98,16 @@ Code: `lib/app/data/models/workflow_action.dart`,
    driver actions and Pick up; a new input-taking action needs one there too
    until Desk reads the same description.
 
+### Example: Cancel and Reopen
+
+Added this way, with no app release. **Cancel** (Stock Manager; from Pending,
+In Progress and To Deliver; icon `close`) asks for a required Small Text
+`pos_delivery_cancel_reason` (140 characters) and moves the POS Upload to
+Cancelled. **Reopen** (Stock Manager; from Cancelled; icon `undo`) is a plain
+confirmation back to Pending. The server refuses both while a submitted Delivery
+Note or Material Issue stands for the upload, and the app shows that message.
+The timeline shows the reason from the Version audit. Neither sends an alert.
+
 ## Still needs an app release
 
 - A new input type (photo, signature, scan, location, table).
