@@ -224,6 +224,45 @@ void main() {
 
   tearDown(() => Get.deleteAll(force: true));
 
+  group('backup status', () {
+    final checked = DateTime.now().toString();
+    Map<String, dynamic> row(String source, String status) =>
+        {'source': source, 'status': status, 'checked_on': checked};
+
+    test('is not requested without Backup Log access', () async {
+      perm.access['Backup Log'] = false;
+      await controller.fetchBackupStatus();
+      expect(api.listQueries, isEmpty);
+      expect(controller.backupStatuses, isEmpty);
+    });
+
+    test('loads the newest row per backup and flags a problem', () async {
+      perm.access['Backup Log'] = true;
+      api.listRows['Backup Log'] = [
+        row('Server', 'OK'),
+        row('ERP Google Drive', 'Failed'),
+        row('Server', 'Failed'),
+      ];
+      await controller.fetchBackupStatus();
+      expect(controller.backupStatuses.map((b) => b.status), ['Failed', 'OK']);
+      expect(controller.backupsNeedAttention, isTrue);
+    });
+
+    test('keeps the last rows when a refresh fails, drops them on lost access',
+        () async {
+      perm.access['Backup Log'] = true;
+      api.listRows['Backup Log'] = [row('Server', 'OK')];
+      await controller.fetchBackupStatus();
+      api.throwingDoctypes.add('Backup Log');
+      await controller.fetchBackupStatus();
+      expect(controller.backupStatuses, hasLength(1));
+      expect(controller.backupsNeedAttention, isFalse);
+      perm.access['Backup Log'] = false;
+      await controller.fetchBackupStatus();
+      expect(controller.backupStatuses, isEmpty);
+    });
+  });
+
   test('Dashboard keeps other data when the Job Card count is denied',
       () async {
     auth.currentUser.value = _user('me@x.com').copyWith(employeeId: 'EMP-1');

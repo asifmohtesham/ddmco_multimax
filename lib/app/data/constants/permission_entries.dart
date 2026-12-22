@@ -75,6 +75,7 @@ const List<PermEntry> kHrPermissions = [
 ];
 
 const List<PermEntry> kAppPermissions = [
+  (doctype: 'Backup Log', permType: 'read'), // Dashboard backup card
   ...kTopLevelPermissions,
   ...kStockPermissions,
   ...kBuyingPermissions,

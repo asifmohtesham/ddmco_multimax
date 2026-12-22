@@ -19,6 +19,7 @@ import 'package:multimax/app/modules/home/widgets/dashboard_todo_card.dart';
 import 'package:multimax/app/modules/home/widgets/dashboard_actionable_strip.dart';
 import 'package:multimax/app/modules/home/widgets/dashboard_actionable_preview.dart';
 import 'package:multimax/app/modules/home/widgets/dashboard_attendance_card.dart';
+import 'package:multimax/app/modules/home/widgets/dashboard_backup_card.dart';
 import 'package:multimax/app/modules/home/widgets/my_attendance_card.dart';
 import 'package:multimax/app/modules/hr/attendance/attendance_logic.dart';
 import 'package:multimax/app/modules/hr/attendance/widgets/employee_detail_sheet.dart';
@@ -77,6 +78,9 @@ class HomeScreen extends GetView<HomeController> {
                   // 1b ── My attendance: own day + month, above the fold ──────
                   _buildMyAttendance(),
 
+                  // 1c ── Backups, when one needs attention (else above pulse)
+                  _buildBackups(needsAttention: true),
+
                   // 2 ── Hero scan ────────────────────────────────────────────
                   ScanHeroCard(onTap: () => _openScanner(context)),
                   const SizedBox(height: 18),
@@ -108,6 +112,8 @@ class HomeScreen extends GetView<HomeController> {
                           ],
                         ),
                       )),
+
+                  _buildBackups(needsAttention: false),
 
                   // 6 ── Today's pulse ────────────────────────────────────────
                   _buildSectionHeader(context, "Today's pulse"),
@@ -293,6 +299,20 @@ class HomeScreen extends GetView<HomeController> {
           ...stacked,
           const SizedBox(height: 18),
         ],
+      );
+    });
+  }
+
+  Widget _buildBackups({required bool needsAttention}) {
+    return Obx(() {
+      final backups = controller.backupStatuses.toList();
+      if (backups.isEmpty ||
+          controller.backupsNeedAttention != needsAttention) {
+        return const SizedBox.shrink();
+      }
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: DashboardBackupCard(backups: backups, now: DateTime.now()),
       );
     });
   }

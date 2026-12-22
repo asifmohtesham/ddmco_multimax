@@ -41,6 +41,7 @@ import 'package:multimax/app/data/services/scan_constants.dart';
 import 'package:multimax/app/data/models/scan_result_model.dart';
 import 'package:multimax/app/modules/common/services/awesome_bar_recent_store.dart';
 import 'package:multimax/app/data/services/data_wedge_service.dart';
+import 'package:multimax/app/data/models/backup_status.dart';
 import 'package:multimax/app/data/models/todo_model.dart';
 import 'package:multimax/app/data/providers/todo_provider.dart';
 import 'package:multimax/app/data/services/storage_service.dart';
@@ -626,6 +627,36 @@ class HomeController extends GetxController {
     fetchPerformanceData();
   }
 
+  /// Latest state of each ERP backup; empty for users who can't read Backup
+  /// Log and on sites without it, which hides the card.
+  final backupStatuses = <BackupStatus>[].obs;
+
+  bool get backupsNeedAttention =>
+      overallBackupHealth(backupStatuses, DateTime.now()) != BackupHealth.ok;
+
+  Future<void> fetchBackupStatus() async {
+    if (Get.find<PermissionService>().hasAccess('Backup Log') != true) {
+      backupStatuses.clear();
+      return;
+    }
+    try {
+      final res = await _apiProvider.getDocumentList(
+        'Backup Log',
+        fields: kBackupLogFields,
+        orderBy: 'log_date desc',
+        limit: 10,
+      );
+      final rows = res.data['data'];
+      if (res.statusCode != 200 || rows is! List) return;
+      backupStatuses.assignAll(latestPerBackup(
+        rows.map((e) => BackupStatus.fromJson(Map<String, dynamic>.from(e))),
+      ));
+    } catch (e) {
+      // Keep the last rows: their age marks them "Not checked since" in time.
+      debugPrint('Error fetching backup status: $e');
+    }
+  }
+
   Future<void> fetchDashboardData() async {
     isLoadingStats.value = true;
     // Attendance has its own permission gate. A denied manufacturing count
@@ -662,6 +693,7 @@ class HomeController extends GetxController {
         if (activeJobCardsCount.value != null) _fetchActiveWipJc(),
         fetchUpcomingTodos(),
         fetchActionableCounts(force: true),
+        fetchBackupStatus(),
       ]);
       _applyDefaultSelection();
     } catch (e) {

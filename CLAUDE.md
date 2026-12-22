@@ -164,4 +164,5 @@ The `docs/` folder contains important design and architecture notes:
 - `docs/sales_order_delivery_flow.md` — Dashboard Sales Order → scan-to-pick Delivery Note (SO line binding, caps, resume, v16 CSRF)
 - `docs/items_from_photos.md` — Items from Photos (share/drag/choose label photos → reviewed Excel/PDF with stock): every screen, message, rule, platform route (Android, iOS share extension, Mac), code map, release history and open items in one file
 - `docs/document_printing.md` — printing a document (POS Upload first): formats from `getdoctype` `__print_formats` with fallbacks, `has_permission` print check, `download_pdf` parameters and errors, Android/iOS print and share, how to add another DocType
+- `docs/backup_monitor.md` — Dashboard backup card and backup pushes: Backup Log contract, when a result is not trusted, who sees it; the n8n check and ERP records are in `erp-scripts` `backup-monitor/`
 - `docs/batch_age_validation.md` — Oldest stock first: a batch is refused while an older batch of the item has stock (age = earliest Purchase Receipt, `WH-` warehouses under the pick warehouse's parent, drafts netted, no in-app override)
