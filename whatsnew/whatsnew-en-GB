@@ -1,1 +1,1 @@
-POS Upload list: a new "Open > 30 days" filter shows uploads that are still open, oldest first, with each one's age, plus the count and total amount of all matches. Choose 7, 14, 30, 60 or 90 days. POS Upload Dashboard: change against the previous period, top 10 customers' share, customers who stopped buying, and targets.
+Dashboard: administrators now see a Backups card at the top, with the latest state of each ERP backup and of the weekly test restore. POS & Delivery Note Item Rate report: item images, the Variant Of item, and a Variant Of filter.
