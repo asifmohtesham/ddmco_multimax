@@ -35,6 +35,9 @@ class PosDnItemRateController extends GetxController {
   final customers = <String>[].obs;
   final customerGroups = <String>[].obs;
   final itemGroups = <String>[].obs;
+
+  /// Template item codes; see [offersVariantOfFilter].
+  final variantOfs = <String>[].obs;
   final fromDate = RxnString();
   final toDate = RxnString();
   final showMapped = false.obs;
@@ -50,6 +53,49 @@ class PosDnItemRateController extends GetxController {
   final primaryGroup = Rxn<PosDnGroupField>();
   final secondaryGroup = Rxn<PosDnGroupField>();
   final collapsedGroups = <String>{}.obs;
+
+  /// The fields offered by the group-by bar. Variant Of needs its server
+  /// column; an older script would put every row in one blank group.
+  List<PosDnGroupField> get groupFields => groupFieldsFor(columns);
+
+  static List<PosDnGroupField> groupFieldsFor(List<DeskColumn>? columns) => [
+    for (final field in PosDnGroupField.values)
+      if (field != PosDnGroupField.variantOf ||
+          posHasColumn(columns, field.key))
+        field,
+  ];
+
+  /// Drops a grouping whose column is absent from the latest result.
+  void _dropUnavailableGroups() {
+    final offered = groupFields;
+    final primary = primaryGroup.value;
+    final secondary = secondaryGroup.value;
+    if (primary != null && !offered.contains(primary)) {
+      setPrimaryGroup(null);
+    }
+    if (secondary != null && !offered.contains(secondary)) {
+      setSecondaryGroup(null);
+    }
+  }
+
+  /// Whether the filter sheet offers Variant Of. An older script ignores the
+  /// filter, and only its columns tell the two apart, so the filter is offered
+  /// until a result shows that the column is missing.
+  bool get offersVariantOfFilter {
+    captions.value; // [columns] is not reactive; captions change with it.
+    return !hasRun.value || posHasColumn(columns, 'variant_of');
+  }
+
+  /// Drops a Variant Of filter that the server ignored, and says so: the rows
+  /// on screen are not narrowed by it.
+  void _dropIgnoredVariantOf() {
+    if (variantOfs.isEmpty || posHasColumn(columns, 'variant_of')) return;
+    clearFilter('variant_of');
+    GlobalSnackbar.warning(
+      title: 'Variant Of filter removed',
+      message: 'The report on this server does not support it yet.',
+    );
+  }
 
   bool get isGrouped => primaryGroup.value != null;
 
@@ -156,6 +202,7 @@ class PosDnItemRateController extends GetxController {
         customers: customers.toList(),
         customerGroups: customerGroups.toList(),
         itemGroups: itemGroups.toList(),
+        variantOfs: variantOfs.toList(),
         showMapped: showMapped.value,
         onlyCoded: onlyCoded.value,
       );
@@ -168,26 +215,33 @@ class PosDnItemRateController extends GetxController {
             ? decodePosColumns(rawColumns)
             : null;
         var rows = _parseRows(result, nextColumns ?? const []);
-        final codes = <String>{
-          for (final r in rows)
-            if ((r['item_code'] ?? '').toString().isNotEmpty)
-              r['item_code'].toString(),
-        }.toList();
-        if (codes.isNotEmpty) {
-          try {
-            final imgMap = await _api.getItemImages(codes);
-            rows = attachImages(rows, imgMap, _api.baseUrl);
-          } catch (_) {
-            // Image enrichment is best-effort; rows still render without it.
+        if (posHasColumn(nextColumns, 'item_image')) {
+          rows = absoluteImages(rows, _api.baseUrl);
+        } else {
+          // Older server script: fetch the images separately.
+          final codes = <String>{
+            for (final r in rows)
+              if ((r['item_code'] ?? '').toString().isNotEmpty)
+                r['item_code'].toString(),
+          }.toList();
+          if (codes.isNotEmpty) {
+            try {
+              final imgMap = await _api.getItemImages(codes);
+              rows = attachImages(rows, imgMap, _api.baseUrl);
+            } catch (_) {
+              // Image enrichment is best-effort; rows still render without it.
+            }
           }
         }
         if (isClosed || owner != fields.ownerGeneration) return;
         columns = nextColumns;
-        fields.replaceDefinition(posFields.withColumns(nextColumns));
+        fields.replaceDefinition(posFieldsFor(nextColumns));
         captions.value = Map.unmodifiable({
           for (final column in nextColumns ?? const <DeskColumn>[])
             if (column.label.trim().isNotEmpty) column.fieldname: column.label,
         });
+        _dropUnavailableGroups();
+        _dropIgnoredVariantOf();
         reportRows.assignAll(rows);
         hasRun.value = true;
         errorMessage.value = null;
@@ -221,6 +275,7 @@ class PosDnItemRateController extends GetxController {
     customers.clear();
     customerGroups.clear();
     itemGroups.clear();
+    variantOfs.clear();
     fromDate.value = defaultFromDate(DateTime.now());
     toDate.value = null;
     showMapped.value = false;
@@ -247,6 +302,8 @@ class PosDnItemRateController extends GetxController {
         customerGroups.clear();
       case 'item_group':
         itemGroups.clear();
+      case 'variant_of':
+        variantOfs.clear();
       case 'show_mapped':
         showMapped.value = false;
       case 'only_coded':
@@ -268,6 +325,9 @@ class PosDnItemRateController extends GetxController {
     }
     if (itemGroups.isNotEmpty) {
       m['item_group'] = 'Item Groups: ${itemGroups.length}';
+    }
+    if (variantOfs.isNotEmpty) {
+      m['variant_of'] = 'Variant Of: ${variantOfs.length}';
     }
     if (showMapped.value) m['show_mapped'] = 'Incl. mapped';
     if (onlyCoded.value) m['only_coded'] = 'Only coded';
@@ -330,6 +390,7 @@ class PosDnItemRateController extends GetxController {
       const searched = [
         'ref_code',
         'item_code',
+        'variant_of',
         'dn_item',
         'upload_item',
         'customer',
@@ -368,16 +429,35 @@ class PosDnItemRateController extends GetxController {
     String baseUrl,
   ) {
     if (imgMap.isEmpty) return rows;
-    final base = baseUrl.endsWith('/')
-        ? baseUrl.substring(0, baseUrl.length - 1)
-        : baseUrl;
     return rows.map((r) {
       final code = (r['item_code'] ?? '').toString();
       final img = imgMap[code];
       if (img == null || img.isEmpty) return r;
-      final url = img.startsWith('http') ? img : '$base$img';
-      return {...r, 'item_image': url};
+      return {...r, 'item_image': _absoluteUrl(img, baseUrl)};
     }).toList();
+  }
+
+  /// Returns [rows] with the server's own `item_image` values made absolute.
+  /// The report already sends absolute URLs; a relative path is prefixed with
+  /// [baseUrl] as in [attachImages]. Rows without an image are left untouched.
+  static List<Map<String, dynamic>> absoluteImages(
+    List<Map<String, dynamic>> rows,
+    String baseUrl,
+  ) => [
+    for (final r in rows)
+      if ((r['item_image'] ?? '').toString().trim() case final img
+          when img.isNotEmpty)
+        {...r, 'item_image': _absoluteUrl(img, baseUrl)}
+      else
+        r,
+  ];
+
+  static String _absoluteUrl(String image, String baseUrl) {
+    if (image.startsWith('http')) return image;
+    final base = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
+    return '$base$image';
   }
 
   /// Row count + summed quantity columns over [rows]. Rate is intentionally

@@ -432,6 +432,7 @@ class _PosApi extends ApiProvider {
     List<String> customers = const [],
     List<String> customerGroups = const [],
     List<String> itemGroups = const [],
+    List<String> variantOfs = const [],
     bool showMapped = false,
     bool onlyCoded = false,
   }) async {
@@ -928,7 +929,10 @@ void main() {
 
       await driver.openFields();
       expect(find.text('Account Manager'), findsNothing);
+      // No server column for either: the app still supplies the thumbnails.
+      expect(find.byKey(const ValueKey('variant_of')), findsNothing);
       for (final (key, label) in const [
+        ('item_image', 'Item Image'),
         ('item_group', 'Product Family'),
         ('customer_group', 'Customer Group'),
         ('upload_qty', 'Uploaded Quantity'),

@@ -26,11 +26,17 @@ class LinkSearchSheet extends StatefulWidget {
   final String title;
   final Future<List<String>> Function(String query) onSearch;
   final ValueChanged<String> onSelected;
+  final String hintText;
+
+  /// A second line for a listed value, such as its title. Null shows none.
+  final String? Function(String value)? subtitleOf;
   const LinkSearchSheet({
     super.key,
     required this.title,
     required this.onSearch,
     required this.onSelected,
+    this.hintText = 'Search...',
+    this.subtitleOf,
   });
 
   @override
@@ -90,10 +96,10 @@ class _LinkSearchSheetState extends State<LinkSearchSheet> {
           TextField(
             controller: _searchCtrl,
             autofocus: true,
-            decoration: const InputDecoration(
-              hintText: 'Search...',
-              prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              hintText: widget.hintText,
+              prefixIcon: const Icon(Icons.search),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
@@ -108,13 +114,19 @@ class _LinkSearchSheetState extends State<LinkSearchSheet> {
                           itemCount: _options.length,
                           separatorBuilder: (_, __) =>
                               const Divider(height: 1),
-                          itemBuilder: (ctx, i) => ListTile(
-                            title: Text(_options[i]),
-                            onTap: () {
-                              Navigator.of(ctx).pop();
-                              widget.onSelected(_options[i]);
-                            },
-                          ),
+                          itemBuilder: (ctx, i) {
+                            final value = _options[i];
+                            final subtitle = widget.subtitleOf?.call(value);
+                            return ListTile(
+                              title: Text(value),
+                              subtitle:
+                                  subtitle == null ? null : Text(subtitle),
+                              onTap: () {
+                                Navigator.of(ctx).pop();
+                                widget.onSelected(value);
+                              },
+                            );
+                          },
                         ),
                       ),
           ),

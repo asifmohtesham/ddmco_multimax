@@ -5,6 +5,7 @@ enum PosDnGroupField {
   itemGroup('item_group', 'Item Group', false),
   customer('customer', 'Customer', false),
   customerGroup('customer_group', 'Customer Group', false),
+  variantOf('variant_of', 'Variant Of', false),
   posItemName('upload_item', 'POS Item Name', false),
   rate('upload_rate', 'POS Rate', true);
 

@@ -2361,6 +2361,7 @@ class ApiProvider {
     List<String> customers = const [],
     List<String> customerGroups = const [],
     List<String> itemGroups = const [],
+    List<String> variantOfs = const [],
     bool showMapped = false,
     bool onlyCoded = false,
   }) {
@@ -2375,6 +2376,7 @@ class ApiProvider {
     if (customers.isNotEmpty) f['customer'] = customers;
     if (customerGroups.isNotEmpty) f['customer_group'] = customerGroups;
     if (itemGroups.isNotEmpty) f['item_group'] = itemGroups;
+    if (variantOfs.isNotEmpty) f['variant_of'] = variantOfs;
     if (showMapped) f['show_mapped'] = 1;
     if (onlyCoded) f['only_coded'] = 1;
     return f;
@@ -2392,6 +2394,7 @@ class ApiProvider {
     List<String> customers = const [],
     List<String> customerGroups = const [],
     List<String> itemGroups = const [],
+    List<String> variantOfs = const [],
     bool showMapped = false,
     bool onlyCoded = false,
   }) async {
@@ -2404,6 +2407,7 @@ class ApiProvider {
       customers: customers,
       customerGroups: customerGroups,
       itemGroups: itemGroups,
+      variantOfs: variantOfs,
       showMapped: showMapped,
       onlyCoded: onlyCoded,
     );

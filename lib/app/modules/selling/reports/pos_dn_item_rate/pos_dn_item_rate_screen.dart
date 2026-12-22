@@ -202,6 +202,7 @@ class _PosDnItemRateScreenState extends State<PosDnItemRateScreen> {
                         onExpandAll: controller.expandAllGroups,
                         onCollapseAll: controller.collapseAllGroups,
                         captions: captions,
+                        fields: controller.groupFields,
                       ),
                     ),
                   ),

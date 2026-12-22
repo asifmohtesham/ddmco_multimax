@@ -20,6 +20,18 @@ void main() {
       expect(f['item_group'], ['Straps']);
     });
 
+    test('variant_of is a list, and omitted when empty', () {
+      expect(
+        ApiProvider.buildPosDnItemRateFilters(variantOfs: ['TPL-A', 'TPL-B']),
+        {'variant_of': ['TPL-A', 'TPL-B']},
+      );
+      expect(
+        ApiProvider.buildPosDnItemRateFilters(itemGroups: ['Straps'])
+            .containsKey('variant_of'),
+        isFalse,
+      );
+    });
+
     test('dates pass through trimmed; blank dates are omitted', () {
       final f = ApiProvider.buildPosDnItemRateFilters(
         fromDate: '2026-06-03',
