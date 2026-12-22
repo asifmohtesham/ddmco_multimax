@@ -31,6 +31,9 @@ const String _kPushChannelName = 'POS delivery';
 const String _kPushChannelDescription =
     'POS Upload delivery updates: ready to dispatch, delivered, returned, overdue';
 
+/// Channel for the server's backup alerts, so muting one kind keeps the other.
+const String kBackupChannelId = 'backups';
+
 /// What a push carries for routing: the alert text and the document it is about.
 class PushOpen {
   final String? title;
@@ -70,15 +73,21 @@ class FirebasePushMessaging implements PushMessaging {
     await Firebase.initializeApp();
     // Background alerts are drawn by the OS on this channel, so it must exist
     // before the first one arrives.
-    await FlutterLocalNotificationsPlugin()
+    final android = FlutterLocalNotificationsPlugin()
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(const AndroidNotificationChannel(
-          kPushChannelId,
-          _kPushChannelName,
-          description: _kPushChannelDescription,
-          importance: Importance.high,
-        ));
+            AndroidFlutterLocalNotificationsPlugin>();
+    await android?.createNotificationChannel(const AndroidNotificationChannel(
+      kPushChannelId,
+      _kPushChannelName,
+      description: _kPushChannelDescription,
+      importance: Importance.high,
+    ));
+    await android?.createNotificationChannel(const AndroidNotificationChannel(
+      kBackupChannelId,
+      'Backups',
+      description: 'ERP backup problems and the weekly backup summary',
+      importance: Importance.high,
+    ));
   }
 
   @override
