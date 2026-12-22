@@ -5,6 +5,9 @@ Manager and the role Backup Monitor). The n8n workflow "Backup Monitor" writes o
 each morning after looking at the files in Google Drive. The workflow, rules, ERP records and
 go-live steps are in the private `erp-scripts` repository, `backup-monitor/`.
 
+There are three rows a day: the two backups, and **Test Restore**, the result of the weekly test
+restore. Its row is rewritten daily, so the 26-hour rule below also holds for it.
+
 - `lib/app/data/models/backup_status.dart` — row model, health and wording.
 - `lib/app/modules/home/widgets/dashboard_backup_card.dart` — the card.
 - `HomeController.fetchBackupStatus` — standard list read, only with Backup Log access. A site
