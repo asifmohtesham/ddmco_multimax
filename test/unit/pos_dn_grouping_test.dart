@@ -45,6 +45,18 @@ void main() {
     });
   });
 
+  test('variant_of groups variants under their template; blanks last', () {
+    final g = groupRows(const [
+      {'item_code': 'X', 'variant_of': null, 'upload_qty': 1},
+      {'item_code': 'B-1', 'variant_of': 'TPL-B', 'upload_qty': 2},
+      {'item_code': 'A-1', 'variant_of': 'TPL-A', 'upload_qty': 3},
+      {'item_code': 'A-2', 'variant_of': 'TPL-A', 'upload_qty': 4},
+    ], PosDnGroupField.variantOf);
+    expect(g.map((n) => n.key), ['TPL-A', 'TPL-B', '—']);
+    expect(g.first.count, 2);
+    expect(g.first.posQty, 7);
+  });
+
   group('groupRows two levels', () {
     test('nests, aggregates parent recursively', () {
       final g = groupRows(_rows, PosDnGroupField.itemGroup,

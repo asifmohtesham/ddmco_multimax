@@ -30,6 +30,7 @@ class _LegacyReportApi extends ApiProvider {
     List<String> customers = const [],
     List<String> customerGroups = const [],
     List<String> itemGroups = const [],
+    List<String> variantOfs = const [],
     bool showMapped = false,
     bool onlyCoded = false,
   }) async => await responseGate?.future ?? dio.Response(

@@ -3,7 +3,7 @@ import 'package:multimax/app/modules/selling/reports/pos_dn_item_rate/pos_dn_gro
 
 /// "Group by" control row: a primary field chip, an optional secondary field
 /// chip (shown once a primary is chosen), and expand/collapse-all buttons.
-/// Selection uses a bottom-sheet menu (None + the five groupable fields).
+/// Selection uses a bottom-sheet menu (None + [fields]).
 class PosDnGroupByBar extends StatelessWidget {
   final PosDnGroupField? primary;
   final PosDnGroupField? secondary;
@@ -12,6 +12,9 @@ class PosDnGroupByBar extends StatelessWidget {
   final VoidCallback onExpandAll;
   final VoidCallback onCollapseAll;
   final Map<String, String> captions;
+
+  /// The fields offered in the menu, in order.
+  final List<PosDnGroupField> fields;
 
   const PosDnGroupByBar({
     super.key,
@@ -22,6 +25,7 @@ class PosDnGroupByBar extends StatelessWidget {
     required this.onExpandAll,
     required this.onCollapseAll,
     this.captions = const {},
+    this.fields = PosDnGroupField.values,
   });
 
   String? _label(PosDnGroupField? field) =>
@@ -35,7 +39,7 @@ class PosDnGroupByBar extends StatelessWidget {
   }) async {
     final options = <PosDnGroupField?>[
       null,
-      ...PosDnGroupField.values.where((f) => f != exclude),
+      ...fields.where((f) => f != exclude),
     ];
     final chosen = await showModalBottomSheet<Object?>(
       context: context,

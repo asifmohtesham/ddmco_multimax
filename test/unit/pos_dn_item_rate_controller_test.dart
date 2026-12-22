@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:multimax/app/modules/selling/reports/pos_dn_item_rate/pos_dn_grouping.dart';
 import 'package:multimax/app/modules/selling/reports/pos_dn_item_rate/pos_dn_item_rate_controller.dart';
+import 'package:multimax/app/modules/selling/reports/pos_dn_item_rate/pos_dn_item_rate_fields.dart';
 
 void main() {
   // Canned query_report.run message with all four statuses (keyed rows).
@@ -143,6 +145,79 @@ void main() {
       final out = PosDnItemRateController.attachImages(rows, {}, 'https://x');
       expect(out, same(rows));
     });
+  });
+
+  group('absoluteImages', () {
+    test('prefixes relative paths, keeps http URLs and rows without image', () {
+      const rows = <Map<String, dynamic>>[
+        {'item_code': 'A', 'item_image': '/private/files/a.jpg'},
+        {'item_code': 'B', 'item_image': 'https://cdn/x.png'},
+        {'item_code': 'C', 'item_image': null},
+        {'item_code': 'D', 'item_image': ''},
+      ];
+      final out = PosDnItemRateController.absoluteImages(
+        rows, 'https://erp.example.com/');
+      expect(out[0]['item_image'],
+          'https://erp.example.com/private/files/a.jpg');
+      expect(out[1]['item_image'], 'https://cdn/x.png');
+      expect(out[2], same(rows[2]));
+      expect(out[3], same(rows[3]));
+    });
+  });
+
+  group('server columns', () {
+    final oldColumns = decodePosColumns(const [
+      {'fieldname': 'status', 'label': 'Status'},
+      {'fieldname': 'item_group', 'label': 'Item Group'},
+    ]);
+    final newColumns = decodePosColumns(const [
+      {'fieldname': 'status', 'label': 'Status'},
+      {'fieldname': 'item_image', 'label': 'Picture'},
+      {'fieldname': 'variant_of', 'label': 'Template'},
+      {'fieldname': 'item_group', 'label': 'Item Group'},
+    ]);
+
+    test('posHasColumn reads the column list', () {
+      expect(posHasColumn(null, 'item_image'), isFalse);
+      expect(posHasColumn(oldColumns, 'item_image'), isFalse);
+      expect(posHasColumn(newColumns, 'item_image'), isTrue);
+    });
+
+    test('Fields lists both, visible, under the server captions', () {
+      final definition = posFieldsFor(newColumns);
+      expect(definition.fields.map((f) => f.key),
+          ['item_image', 'variant_of', 'item_group']);
+      expect(definition.fields.every((f) => f.defaultVisible), isTrue);
+      expect(definition.label('item_image'), 'Picture');
+      expect(definition.label('variant_of'), 'Template');
+    });
+
+    test('an older script keeps Item Image but not Variant Of', () {
+      expect(posFieldsFor(oldColumns).fields.map((f) => f.key),
+          ['item_image', 'item_group']);
+      expect(posFieldsFor(oldColumns).label('item_image'), 'Item Image');
+    });
+
+    test('Variant Of is a group-by option only with its column', () {
+      for (final columns in [null, oldColumns]) {
+        expect(PosDnItemRateController.groupFieldsFor(columns),
+            isNot(contains(PosDnGroupField.variantOf)));
+      }
+      expect(PosDnItemRateController.groupFieldsFor(newColumns),
+          PosDnGroupField.values);
+    });
+  });
+
+  test('text query matches variant_of', () {
+    const rows = <Map<String, dynamic>>[
+      {'status': 'New', 'item_code': 'A-1', 'variant_of': 'TPL-A'},
+      {'status': 'New', 'item_code': 'B', 'variant_of': null},
+    ];
+    expect(
+      PosDnItemRateController.applyFilters(rows, 'ALL', 'tpl-a')
+          .single['item_code'],
+      'A-1',
+    );
   });
 
   group('sumTotals', () {

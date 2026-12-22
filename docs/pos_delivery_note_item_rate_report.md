@@ -74,6 +74,28 @@ One row per `(upload line, mapped item_code)`. Status is computed in Python:
 
 ---
 
+## 3a. Item Image and Variant Of columns
+
+Column order: Status, Customer Code, **Item Image**, Item Code, **Variant Of**,
+Item Group, then the rest as before.
+
+| Row key | Column | Value |
+|---|---|---|
+| `item_image` | Item Image, Data, width 90 | The item's **current** `Item.image` as an absolute URL. A relative `/files/…` or `/private/files/…` path gets the site URL; an `http(s)` value is unchanged. |
+| `variant_of` | Variant Of, Data, width 130 | `Item.variant_of`: the template of the row's item. Desk shows it as a link to the template. |
+
+Both are empty when the row has no item ("No code" / "No delivery line").
+`item_image` is also empty when the item has no image, and `variant_of` when the item is not a variant. Statuses, row order and all other keys are unchanged.
+
+Exported files carry the image URL in the Item Image column; `=IMAGE()` in Google Sheets
+or Excel shows the picture. This works for public images only: a spreadsheet cannot sign
+in to load `/private/files/`. The Desk summary banner says so.
+
+Variant Of is a Data column, not a Link, on purpose. Frappe checks a user's Item User
+Permissions against one Item Link column, the last one, and that must stay Item Code.
+
+---
+
 ## 4. Filters
 
 | Filter | Type | Effect |
@@ -83,10 +105,11 @@ One row per `(upload line, mapped item_code)`. Status is computed in Python:
 | Customer | MultiSelectList → Customer | `dn.customer IN (...)` |
 | Customer Group | MultiSelectList → Customer Group | `cust.customer_group IN (...)` |
 | Item Group | MultiSelectList → Item Group | `it.item_group IN (...)` |
+| Variant Of (`variant_of`) | MultiSelectList → Item with `has_variants = 1` | `it.variant_of IN (...)`: only variants of the chosen templates |
 | Show already-mapped | Check (default off) | when off, hides "Already mapped" rows |
 | Only lines with a customer code | Check (default off) | when on, restricts to non-empty `ref_code` (drops "No code") |
 
-> The Customer / Customer Group / Item Group filters match **LEFT-JOINed** columns, so
+> The Customer / Customer Group / Item Group / Variant Of filters match **LEFT-JOINed** columns, so
 > selecting any of them implicitly drops rows that have no delivery/item to match against
 > ("No code" / "No delivery line" disappear). This is intended when narrowing to a group.
 >
@@ -182,11 +205,43 @@ loop), rAF-debounced, bound once via a `dataset` guard. It repaints on every cel
 
 ---
 
+## Mobile: Item Image and Variant Of
+
+Item Image and Variant Of are entries in the report's **Fields** sheet, shown by default.
+
+- **Item Image** shows or hides the thumbnail on each row.
+- **Variant Of** adds a `Variant Of: <template>` line under the item
+  code, only on rows whose item is a variant. The text search matches the template code.
+- **Tapping that line opens the template item.** Tapping elsewhere on the row still
+  opens the row's own item.
+- The **Variant Of filter** in the filter sheet searches template items only
+  (`has_variants = 1`, disabled items left out) by item code or name, and is sent as `variant_of`, a list of
+  item codes.
+
+The app works with the older report script too. It looks for the fieldname in the
+`columns` list of the response, never at the row values:
+
+| | Column sent | Column not sent (older script) |
+|---|---|---|
+| `item_image` | Uses the row value; no extra request | Fetches the images with `getItemImages`, as before. The Fields entry stays, because the app still shows thumbnails |
+| `variant_of` | Shown, searchable, can be grouped by | Not in the Fields sheet after a run, not on the rows, not offered in Group by or in the filter sheet |
+
+An older script ignores the `variant_of` filter without an error, and only its columns
+show that. So the filter is offered before the first run, when the app cannot know yet.
+If that run returns no `variant_of` column, the app removes the filter and its chip and
+shows "Variant Of filter removed": the rows on screen are not narrowed by it. The filter
+then stays hidden until a run returns the column. A failed run changes nothing.
+
+Code: `posHasColumn` and `posFieldsFor` in `pos_dn_item_rate_fields.dart`;
+`absoluteImages`, `attachImages`, `offersVariantOfFilter` and `_dropIgnoredVariantOf`
+in `pos_dn_item_rate_controller.dart`.
+
 ## Mobile: Group-by
 
 The Flutter report screen supports client-side two-level grouping (primary +
 optional secondary) over the fetched rows — by Item Group, Customer, Customer
-Group, POS Item Name, or Rate. Headers show value + row count + summed POS/DN
+Group, Variant Of, POS Item Name, or Rate. Rows without a value go in the last
+group ("—"). Headers show value + row count + summed POS/DN
 qty (qty only, never rate). Logic lives in
 `lib/app/modules/selling/reports/pos_dn_item_rate/pos_dn_grouping.dart` (pure,
 unit-tested); the server report and status are unchanged.
