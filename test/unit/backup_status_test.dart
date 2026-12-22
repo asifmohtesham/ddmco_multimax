@@ -51,4 +51,17 @@ void main() {
     expect(overallBackupHealth(latest, now), BackupHealth.failed);
     expect(overallBackupHealth(const [], now), BackupHealth.ok);
   });
+
+  test('a test restore shows its result, not 0 MB', () {
+    final restore = BackupStatus.fromJson({
+      'source': 'Test Restore',
+      'status': 'OK',
+      'details': 'Restored and matched live in 2 min.',
+      'backup_on': '2026-12-23 01:05:25',
+      'checked_on': '2026-12-23 01:11:00',
+      'total_size': 0,
+    });
+    expect(restore.summary(DateTime(2026, 12, 23, 9)),
+        '23 Dec, 01:05 · Restored and matched live in 2 min.');
+  });
 }

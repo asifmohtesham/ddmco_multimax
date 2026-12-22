@@ -64,6 +64,10 @@ class BackupStatus {
     }
     if (status != 'OK' && details.isNotEmpty) return details;
     if (backupOn == null) return 'No backup found';
+    // A test restore has a result, not a size.
+    if (totalSizeMb == 0 && details.isNotEmpty) {
+      return '${time.format(backupOn!)} · $details';
+    }
     final size = totalSizeMb >= 1024
         ? '${(totalSizeMb / 1024).toStringAsFixed(1)} GB'
         : '${totalSizeMb.toStringAsFixed(0)} MB';
