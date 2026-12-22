@@ -77,6 +77,9 @@ class PosDnItemRateTile extends StatelessWidget {
     final status = (row['status'] ?? '').toString();
     final refCode = (row['ref_code'] ?? '').toString();
     final itemCode = (row['item_code'] ?? '').toString();
+    final variantOf = _shows('variant_of')
+        ? (row['variant_of'] ?? '').toString()
+        : '';
     final itemGroup = _shows('item_group')
         ? (row['item_group'] ?? '').toString()
         : '';
@@ -128,13 +131,15 @@ class PosDnItemRateTile extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ItemThumbnail(
-                    imageUrl: itemImage.isEmpty ? null : itemImage,
-                    itemCode: itemCode,
-                    itemName: dnItem.isNotEmpty ? dnItem : uploadItem,
-                    size: 40,
-                  ),
-                  const SizedBox(width: 10),
+                  if (_shows('item_image')) ...[
+                    ItemThumbnail(
+                      imageUrl: itemImage.isEmpty ? null : itemImage,
+                      itemCode: itemCode,
+                      itemName: dnItem.isNotEmpty ? dnItem : uploadItem,
+                      size: 40,
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -222,6 +227,11 @@ class PosDnItemRateTile extends StatelessWidget {
                             ],
                           ),
                         ],
+                        if (variantOf.isNotEmpty)
+                          _VariantOfLink(
+                            caption: _caption('variant_of'),
+                            code: variantOf,
+                          ),
                       ],
                     ),
                   ),
@@ -322,6 +332,57 @@ class PosDnItemRateTile extends StatelessWidget {
                 ),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Variant Of: code": opens the template item, not the row's item.
+class _VariantOfLink extends StatelessWidget {
+  final String caption;
+  final String code;
+  const _VariantOfLink({required this.caption, required this.code});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final linkInk = context.accentText;
+    return Semantics(
+      container: true,
+      button: true,
+      child: InkWell(
+        onTap: () =>
+            Get.toNamed(AppRoutes.ITEM_FORM, arguments: {'itemCode': code}),
+        borderRadius: BorderRadius.circular(6),
+        // A miss opens the row's own item, so the target is taller than the
+        // text.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text.rich(
+              TextSpan(
+                text: '$caption: ',
+                children: [
+                  TextSpan(
+                    text: code,
+                    style: TextStyle(
+                      color: linkInk,
+                      decoration: TextDecoration.underline,
+                      decorationColor: linkInk,
+                    ),
+                  ),
+                ],
+              ),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
           ),
         ),
       ),

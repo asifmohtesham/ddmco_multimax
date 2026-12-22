@@ -157,6 +157,79 @@ void main() {
     expect(find.byType(ItemThumbnail), findsOneWidget);
   });
 
+  testWidgets('Variant Of shows only when non-empty', (tester) async {
+    await tester.pumpWidget(_wrap({..._newRow, 'variant_of': 'TPL-1'}));
+    expect(find.text('Variant Of: TPL-1'), findsOneWidget);
+    for (final value in [null, '']) {
+      await tester.pumpWidget(_wrap({..._newRow, 'variant_of': value}));
+      expect(find.textContaining('Variant Of'), findsNothing);
+    }
+  });
+
+  testWidgets('Variant Of link uses the accent ink for small text',
+      (tester) async {
+    // An accent too light for small text: the ink falls back to body text.
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(
+        colorScheme: const ColorScheme.light(primary: Color(0xFFFFB74D)),
+      ),
+      home: Scaffold(
+        body: PosDnItemRateTile(row: {..._newRow, 'variant_of': 'TPL-1'}),
+      ),
+    ));
+    final link = find.text('Variant Of: TPL-1');
+    final ink = tester.element(link).accentText;
+    expect(ink, isNot(const Color(0xFFFFB74D)));
+    final code = (tester.widget<Text>(link).textSpan! as TextSpan)
+        .children!
+        .first as TextSpan;
+    expect(code.style!.color, ink);
+    expect(code.style!.decorationColor, ink);
+    expect(code.style!.decoration, TextDecoration.underline);
+  });
+
+  testWidgets('tapping Variant Of opens the template, not the row item',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(GetMaterialApp(
+      initialRoute: '/home',
+      getPages: [
+        GetPage(name: '/home', page: () => Scaffold(
+          body: Center(child: SizedBox(width: 380,
+              child: PosDnItemRateTile(
+                row: {..._newRow, 'variant_of': 'TPL-1'},
+                captions: const {'variant_of': 'Template Item'},
+              ))))),
+        GetPage(name: AppRoutes.ITEM_FORM,
+            page: () => const Scaffold(body: Text('ITEM FORM STUB'))),
+      ],
+    ));
+    final link = find.text('Template Item: TPL-1');
+    expect(
+      tester.getSemantics(link),
+      matchesSemantics(
+        label: 'Template Item: TPL-1',
+        isButton: true,
+        isFocusable: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    final target = find.ancestor(of: link, matching: find.byType(InkWell)).first;
+    expect(tester.getSize(target).height, greaterThanOrEqualTo(40));
+
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(find.text('ITEM FORM STUB'), findsOneWidget);
+    expect(Get.arguments, {'itemCode': 'TPL-1'});
+    // One route was pushed: going back once returns to the row.
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    expect(find.text('ITEM FORM STUB'), findsNothing);
+    expect(link, findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('tapping the card navigates to ITEM_FORM when item_code present',
       (tester) async {
     await tester.pumpWidget(GetMaterialApp(

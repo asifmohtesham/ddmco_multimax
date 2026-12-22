@@ -10,6 +10,7 @@ import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/data/services/permission_service.dart';
 import 'package:multimax/app/data/services/storage_service.dart';
 import 'package:multimax/app/modules/auth/authentication_controller.dart';
+import 'package:multimax/app/modules/global_widgets/item_image.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_store.dart';
 import 'package:multimax/app/modules/manufacturing/reports/bom_stock_customer_code/widgets/bom_stock_bits.dart';
 import 'package:multimax/app/modules/selling/reports/pos_dn_item_rate/pos_dn_grouping.dart';
@@ -26,8 +27,12 @@ const _user = 'reader@example.com';
 const _otherUser = 'other@example.com';
 
 class _PosReportApi extends ApiProvider {
+  /// Whether the report script has the Item Image and Variant Of columns.
+  bool newColumns = false;
   int requests = 0;
   int imageRequests = 0;
+  bool fail = false;
+  List<String>? sentVariantOfs;
 
   @override
   Future<dio.Response> runPosDnItemRateReport({
@@ -37,10 +42,13 @@ class _PosReportApi extends ApiProvider {
     List<String> customers = const [],
     List<String> customerGroups = const [],
     List<String> itemGroups = const [],
+    List<String> variantOfs = const [],
     bool showMapped = false,
     bool onlyCoded = false,
   }) async {
     requests++;
+    sentVariantOfs = variantOfs;
+    if (fail) throw StateError('offline');
     return dio.Response(
       requestOptions: dio.RequestOptions(path: '/api/method/report'),
       statusCode: 200,
@@ -65,9 +73,17 @@ class _PosReportApi extends ApiProvider {
               ('idx', 'Invoice Serial Number'),
             ])
               {'fieldname': key, 'label': label},
+            if (newColumns) ...const [
+              {'fieldname': 'item_image', 'label': 'Item Image'},
+              {'fieldname': 'variant_of', 'label': 'Template Item'},
+            ],
           ],
-          'result': const [
+          'result': [
             {
+              if (newColumns) ...const {
+                'item_image': '/files/screw.png',
+                'variant_of': 'SCREW',
+              },
               'status': 'Already mapped',
               'ref_code': 'CUSTOM-1',
               'item_code': 'ITEM-7',
@@ -101,7 +117,7 @@ class _PosReportApi extends ApiProvider {
   @override
   Future<Map<String, String>> getItemImages(List<String> itemCodes) async {
     imageRequests++;
-    return const {};
+    return const {'ITEM-7': '/files/fetched.png'};
   }
 }
 
@@ -316,6 +332,145 @@ void main() {
       },
     );
   }
+
+  testWidgets('server images and Variant Of: Fields, group-by, no image call', (
+    tester,
+  ) async {
+    phone(tester);
+    api.newColumns = true;
+    await mount(tester, grouped: false);
+    final controller = Get.find<PosDnItemRateController>();
+    final driver = WidgetReportFieldsDriver(tester, owner);
+    final mapped = _leaf('Uploaded screw');
+    final variant = _textIn(mapped, 'Template Item: SCREW');
+    final thumbnail = find.descendant(
+      of: mapped,
+      matching: find.byType(ItemThumbnail),
+    );
+    expect(api.imageRequests, 0);
+    expect(
+      controller.reportRows.first['item_image'],
+      '${api.baseUrl}/files/screw.png',
+    );
+    expect(variant, findsOneWidget);
+    expect(find.textContaining('Template Item:'), findsOneWidget);
+    expect(thumbnail, findsOneWidget);
+    final codeLeft = tester.getTopLeft(_textIn(mapped, 'CUSTOM-1')).dx;
+
+    await driver.openFields();
+    await driver.setVisible('item_image', false);
+    await driver.setVisible('variant_of', false);
+    await driver.dismiss();
+    expect(variant, findsNothing);
+    expect(find.byType(ItemThumbnail), findsNothing);
+    // The code moves into the freed space (40 thumbnail + 10 gap).
+    expect(
+      tester.getTopLeft(_textIn(mapped, 'CUSTOM-1')).dx,
+      codeLeft - 50,
+    );
+
+    await tester.tap(find.text('Group by'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Template Item'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(PosDnGroupHeader, 'SCREW'), findsOneWidget);
+
+    // A later run without the column drops that grouping.
+    api.newColumns = false;
+    await controller.runReport();
+    await tester.pumpAndSettle();
+    expect(controller.isGrouped, isFalse);
+    expect(api.imageRequests, 1);
+  });
+
+  testWidgets('an older script: fetched images, no Variant Of', (tester) async {
+    phone(tester);
+    await mount(tester, grouped: false);
+    final controller = Get.find<PosDnItemRateController>();
+    final driver = WidgetReportFieldsDriver(tester, owner);
+    expect(api.imageRequests, 1);
+    expect(
+      controller.reportRows.first['item_image'],
+      '${api.baseUrl}/files/fetched.png',
+    );
+    expect(find.textContaining('Variant Of'), findsNothing);
+    await driver.openFields();
+    expect(find.byKey(const ValueKey('item_image')), findsOneWidget);
+    expect(find.byKey(const ValueKey('variant_of')), findsNothing);
+    await driver.setVisible('item_image', false);
+    await driver.dismiss();
+    expect(find.byType(ItemThumbnail), findsNothing);
+    await tester.tap(find.text('Group by'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Item Group'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Variant Of'), findsNothing);
+  });
+
+  testWidgets('Variant Of filter: sent, shown as a chip, and cleared', (
+    tester,
+  ) async {
+    phone(tester);
+    api.newColumns = true;
+    await mount(tester, grouped: false);
+    final controller = Get.find<PosDnItemRateController>();
+    expect(api.sentVariantOfs, isEmpty);
+    expect(controller.offersVariantOfFilter, isTrue);
+
+    controller.addTo(controller.variantOfs, 'SCREW');
+    controller.addTo(controller.variantOfs, 'BOLT');
+    await controller.runReport();
+    await tester.pumpAndSettle();
+    expect(api.sentVariantOfs, ['SCREW', 'BOLT']);
+    expect(controller.activeFilters['variant_of'], 'Variant Of: 2');
+    expect(find.text('Variant Of: 2'), findsOneWidget);
+
+    controller.clearFilter('variant_of');
+    await tester.pumpAndSettle();
+    expect(controller.variantOfs, isEmpty);
+    expect(find.text('Variant Of: 2'), findsNothing);
+
+    controller.addTo(controller.variantOfs, 'SCREW');
+    controller.clearFilters();
+    expect(controller.variantOfs, isEmpty);
+  });
+
+  testWidgets('an older script: an ignored Variant Of filter is dropped', (
+    tester,
+  ) async {
+    phone(tester);
+    await mount(tester, grouped: false);
+    final controller = Get.find<PosDnItemRateController>();
+    expect(controller.offersVariantOfFilter, isFalse);
+
+    // As when it was chosen before the first run.
+    controller.addTo(controller.variantOfs, 'SCREW');
+    await controller.runReport();
+    await tester.pump();
+    expect(api.sentVariantOfs, ['SCREW']);
+    expect(controller.variantOfs, isEmpty);
+    expect(controller.activeFilters.containsKey('variant_of'), isFalse);
+    expect(find.text('Variant Of: 1'), findsNothing);
+    expect(
+      find.textContaining('Variant Of filter removed'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a failed run keeps the Variant Of filter', (tester) async {
+    phone(tester);
+    api.newColumns = true;
+    await mount(tester, grouped: false);
+    final controller = Get.find<PosDnItemRateController>();
+    controller.addTo(controller.variantOfs, 'SCREW');
+    api.fail = true;
+    await controller.runReport();
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(controller.variantOfs, ['SCREW']);
+    expect(controller.offersVariantOfFilter, isTrue);
+  });
 
   testWidgets('POS grouped Fields persist and cold-reset for one owner', (
     tester,

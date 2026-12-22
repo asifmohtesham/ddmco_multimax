@@ -48,6 +48,26 @@ void main() {
     expect(find.byIcon(Icons.unfold_more), findsOneWidget);
   });
 
+  testWidgets('the menu offers only the given fields', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: PosDnGroupByBar(
+          primary: null,
+          secondary: null,
+          onPrimaryChanged: (_) {},
+          onSecondaryChanged: (_) {},
+          onExpandAll: () {},
+          onCollapseAll: () {},
+          fields: const [PosDnGroupField.itemGroup],
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Group by'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Item Group'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Variant Of'), findsNothing);
+  });
+
   testWidgets('dismissing the sheet does NOT fire onPrimaryChanged',
       (tester) async {
     int callCount = 0;

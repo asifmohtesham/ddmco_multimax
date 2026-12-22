@@ -86,6 +86,39 @@ class _PosDnFilterSheetState extends State<_PosDnFilterSheet> {
         onSelected: (v) => c.addTo(c.itemGroups, v),
       );
 
+  /// Template items, found by code or by name: the rows show both.
+  Future<void> _addVariantOf() async {
+    final names = <String, String>{};
+    await Get.bottomSheet(
+      LinkSearchSheet(
+        title: 'Select Template Item',
+        hintText: 'Search by item code or name',
+        onSearch: (q) async {
+          try {
+            final options =
+                await Get.find<ApiProvider>().searchLinkOptionsWithTitle(
+              'Item',
+              titleField: 'item_name',
+              query: q,
+              filters: const {'has_variants': 1},
+            );
+            for (final option in options) {
+              if (option.hasDistinctTitle) names[option.name] = option.title;
+            }
+            return [for (final option in options) option.name];
+          } catch (e) {
+            // An empty list, as in the other pickers; the user can retype.
+            debugPrint('Template item search failed: $e');
+            return const [];
+          }
+        },
+        subtitleOf: (code) => names[code],
+        onSelected: (v) => c.addTo(c.variantOfs, v),
+      ),
+      isScrollControlled: true,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -155,6 +188,18 @@ class _PosDnFilterSheetState extends State<_PosDnFilterSheet> {
                   onAdd: _addItemGroup,
                   onRemove: (v) => c.removeFrom(c.itemGroups, v),
                 )),
+                Obx(() => !c.offersVariantOfFilter
+                    ? const SizedBox.shrink()
+                    : FilterFocusTarget(
+                        filterKey: 'variant_of',
+                        onActivate: _addVariantOf,
+                        child: _MultiLinkSection(
+                          label: 'Variant Of',
+                          addLabel: 'Add template item',
+                          values: c.variantOfs,
+                          onAdd: _addVariantOf,
+                          onRemove: (v) => c.removeFrom(c.variantOfs, v),
+                        ))),
                 const SizedBox(height: 8),
 
                 // ── Dates ───────────────────────────────────────────────
@@ -234,11 +279,15 @@ class _PosDnFilterSheetState extends State<_PosDnFilterSheet> {
 /// link filter.
 class _MultiLinkSection extends StatelessWidget {
   final String label;
+
+  /// Defaults to "Add" and the label in lower case.
+  final String? addLabel;
   final RxList<String> values;
   final VoidCallback onAdd;
   final ValueChanged<String> onRemove;
   const _MultiLinkSection({
     required this.label,
+    this.addLabel,
     required this.values,
     required this.onAdd,
     required this.onRemove,
@@ -268,7 +317,7 @@ class _MultiLinkSection extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               icon: const Icon(Icons.add, size: 18),
-              label: Text('Add ${label.toLowerCase()}'),
+              label: Text(addLabel ?? 'Add ${label.toLowerCase()}'),
               onPressed: onAdd,
             ),
           ),
