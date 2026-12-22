@@ -75,11 +75,11 @@ class HomeScreen extends GetView<HomeController> {
                   _buildGreeting(context),
                   const SizedBox(height: 18),
 
+                  // 1a ── Backups: first, for those who can read Backup Log ────
+                  _buildBackups(),
+
                   // 1b ── My attendance: own day + month, above the fold ──────
                   _buildMyAttendance(),
-
-                  // 1c ── Backups, when one needs attention (else above pulse)
-                  _buildBackups(needsAttention: true),
 
                   // 2 ── Hero scan ────────────────────────────────────────────
                   ScanHeroCard(onTap: () => _openScanner(context)),
@@ -112,8 +112,6 @@ class HomeScreen extends GetView<HomeController> {
                           ],
                         ),
                       )),
-
-                  _buildBackups(needsAttention: false),
 
                   // 6 ── Today's pulse ────────────────────────────────────────
                   _buildSectionHeader(context, "Today's pulse"),
@@ -303,13 +301,10 @@ class HomeScreen extends GetView<HomeController> {
     });
   }
 
-  Widget _buildBackups({required bool needsAttention}) {
+  Widget _buildBackups() {
     return Obx(() {
       final backups = controller.backupStatuses.toList();
-      if (backups.isEmpty ||
-          controller.backupsNeedAttention != needsAttention) {
-        return const SizedBox.shrink();
-      }
+      if (backups.isEmpty) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.only(bottom: 18),
         child: DashboardBackupCard(backups: backups, now: DateTime.now()),
