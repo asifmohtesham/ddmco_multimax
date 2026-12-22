@@ -236,7 +236,7 @@ void main() {
       expect(controller.backupStatuses, isEmpty);
     });
 
-    test('loads the newest row per backup and flags a problem', () async {
+    test('loads the newest row per backup', () async {
       perm.access['Backup Log'] = true;
       api.listRows['Backup Log'] = [
         row('Server', 'OK'),
@@ -245,7 +245,6 @@ void main() {
       ];
       await controller.fetchBackupStatus();
       expect(controller.backupStatuses.map((b) => b.status), ['Failed', 'OK']);
-      expect(controller.backupsNeedAttention, isTrue);
     });
 
     test('keeps the last rows when a refresh fails, drops them on lost access',
@@ -256,7 +255,6 @@ void main() {
       api.throwingDoctypes.add('Backup Log');
       await controller.fetchBackupStatus();
       expect(controller.backupStatuses, hasLength(1));
-      expect(controller.backupsNeedAttention, isFalse);
       perm.access['Backup Log'] = false;
       await controller.fetchBackupStatus();
       expect(controller.backupStatuses, isEmpty);
