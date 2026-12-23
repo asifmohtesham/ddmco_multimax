@@ -15,7 +15,7 @@ restore. Its row is rewritten daily, so the 26-hour rule below also holds for it
 
 Rules:
 
-- The card sits above the scan card when a backup needs attention, and above Today's pulse when all is well.
+- The card is always first on the Dashboard, right under the greeting.
 - A result older than 26 hours is never shown as OK: "Not checked since …" means the monitor stopped.
 - An unknown status counts as a warning, never as OK.
 - The app holds no role list. ERP permissions decide who sees the card; the n8n workflow decides who gets a push.

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:developer';
+import 'dart:math' show min;
 // Keep the app's shared Material APIs until its Material migration.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -25,6 +26,7 @@ import 'package:multimax/app/data/providers/api_provider.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
 
 // Domain model
+import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/data/models/delivery_note_model.dart';
 
 // Parent controller
@@ -89,6 +91,7 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
   /// so the sheet must re-validate — otherwise a qty typed under a looser
   /// ceiling stays "valid" and over-fills the newly chosen line.
   Worker? _serialWorker;
+  Worker? _allowFullWorker;
 
   @override
   void onInit() {
@@ -97,11 +100,17 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
       submitError.value = '';
       validateSheet();
     });
+    // Allow Full lifts the line's limit, so it changes the ceiling too.
+    _allowFullWorker = ever(allowFullSerials, (_) {
+      submitError.value = '';
+      validateSheet();
+    });
   }
 
   @override
   void onClose() {
     _serialWorker?.dispose();
+    _allowFullWorker?.dispose();
     disposeAutoFillListener();
     endValidationSession();
     Future.delayed(const Duration(milliseconds: 400), targetRackController.dispose);
@@ -269,25 +278,38 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
           ? (current == null ? candidate : candidate.clamp(0, current))
           : current;
 
+  /// What the chosen POS Upload line still allows on this row, or null when
+  /// nothing limits it: no line, or Allow Full. Zero means the line is full.
+  double? get _lineAllowance {
+    final serial = selectedSerial.value ?? '';
+    if (serial.isEmpty || allowFullSerials.value) return null;
+    final posQty = posItemQtyForSerial(serial);
+    if (posQty <= 0 || posQty == double.infinity) return null;
+    // The raw POS quantity less the other rows. Not liveRemaining, which
+    // shifts as the user types.
+    final used = sumQtyUsedForSerial(serial, excludeRowId: editingItemName.value);
+    // Rounded as DN Qty is, so 0.3 less 0.1 allows 0.2.
+    final left =
+        ((posQty - used) * 1000).round().clamp(0, double.infinity) / 1000;
+    // A saved row on an overfull line may stay as it is (to change its rack,
+    // say) or go down, but not up.
+    final saved = _editedRow;
+    return saved != null &&
+            saved.customInvoiceSerialNumber == serial &&
+            saved.qty > left
+        ? saved.qty
+        : left;
+  }
+
   // ── QtyFieldWithPlusMinusDelegate: effectiveMaxQty ────────────────────────
   @override
   double get effectiveMaxQty {
     double? ceil;
     ceil = _applyConstraint(ceil, batchBalance.value);
     ceil = _applyConstraint(ceil, rackBalance.value);
-    final serial = selectedSerial.value ?? '';
-    if (serial.isNotEmpty && !allowFullSerials.value) {
-      // Apply the raw POS Item Qty as a hard cap — independently of how
-      // much the user has already typed (liveRemaining shifts as they type
-      // so it must NOT be used as the cap source here).
-      final posQty = posItemQtyForSerial(serial);
-      if (posQty != double.infinity) {
-        // Remaining already-used slots for this serial (excluding self in edit).
-        final used = sumQtyUsedForSerial(serial, excludeRowId: editingItemName.value);
-        final allowedByPos = (posQty - used).clamp(0.0, posQty);
-        ceil = _applyConstraint(ceil, allowedByPos);
-      }
-    }
+    // Hard cap even at 0 (_applyConstraint ignores non-positive values).
+    final line = _lineAllowance;
+    if (line != null) ceil = ceil == null ? line : min(line, ceil);
     if (soLine != null) {
       // Hard cap even at 0 (_applyConstraint ignores non-positive values).
       final rem = soRemaining;
@@ -340,12 +362,11 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
   /// (savedQtyForRow adds it back with the correct value).
   @override
   double sumQtyUsedForSerial(String serial, {String? excludeRowId}) {
-    return _parent.deliveryNote.value?.items
-        .where((i) =>
-          i.customInvoiceSerialNumber == serial &&
-          i.name != excludeRowId)
-        .fold(0.0, (sum, i) => sum! + i.qty) ??
-        0.0;
+    return _parent.scannedQtyForSerial(
+      serial,
+      excludeItemName: excludeRowId,
+      itemGroup: itemGroup.value,
+    );
   }
 
   // ── SerialFieldMixin: savedQtyForRow override ─────────────────────────────
@@ -443,15 +464,15 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
     if (posItem == null) return null;
 
     // Qty: POS Upload Item (1-based idx) quantity field.
-    final cap = posItem.quantity.toDouble();
+    final cap = posItemQtyForSerial(serial);
 
     // Used: sum of DN item qtys where custom_invoice_serial_number == serial.
     // sumQtyUsedForSerial already excludes the row being edited via
     // excludeItemName, so each dropdown row reflects committed-only used.
     // Used =
-    final used = _parent.scannedQtyForSerial(
+    final used = sumQtyUsedForSerial(
       serial,
-      excludeItemName: editingItemName.value,  // exclude self when in edit mode
+      excludeRowId: editingItemName.value,  // exclude self when in edit mode
     );
 
     // Remaining (for isFull per-row): Qty − Used, independently per serial.
@@ -461,7 +482,6 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
     // its true remaining so isFull is correct for all rows, not just the
     // currently selected one.
     final remaining = cap - used;
-    debugPrint('_parent.scannedQtyForSerial: $serial, $used / $cap, $remaining');
 
     return SerialDropdownItem(
       serial:   serial,
@@ -614,6 +634,7 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
     String?  batchNo,
     String?  scannedEan8,
     String?  variantOf,
+    String?  itemGroup,
     DeliveryNoteItem? editingItem,
   }) {
     _seedContext(parent: parent, scannedEan8: scannedEan8);
@@ -636,6 +657,7 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
         name:      name,
         batchNo:   batchNo,
         variantOf: variantOf,
+        itemGroup: itemGroup,
       );
     }
   }
@@ -675,12 +697,13 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
     required String  name,
     String?  batchNo,
     String?  variantOf,
+    String?  itemGroup,
   }) {
     initForNewItem(
       itemCode:  code,
       itemName:  name,
       uom:       'Nos',
-      itemGroup: '',
+      itemGroup: itemGroup ?? '',
       variantOf: variantOf ?? '',
       batchNo:   batchNo,
     );
@@ -969,6 +992,12 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
       return;
     }
 
+    if (_lineAllowance == 0) {
+      isQtyValid.value = false;
+      qtyError.value   = _lineFullMessage;
+      return;
+    }
+
     final qtyOk  = qty != null && qty > 0;
     final ceilOk = ceil == double.infinity || (qty != null && qty <= ceil);
 
@@ -987,6 +1016,11 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
     isQtyValid.value = true;
     qtyError.value   = '';
   }
+
+  String get _lineFullMessage =>
+      'POS Upload line #${selectedSerial.value} '
+      '${PackingOverview.isComponentGroup(itemGroup.value) ? 'has all its ${itemGroup.value.toLowerCase()}' : 'is full'}. '
+      'Switch on Allow Full to add more.';
 
   /// Responsibility: combine batch validity with the qty flags to decide
   /// whether the sheet as a whole may be submitted.
@@ -1098,6 +1132,7 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
     }
     // Hard ceiling (batch/rack/voucher line/SO line) — never trust a stale
     // isSheetValid alone.
+    if (_lineAllowance == 0) throw Exception(_lineFullMessage);
     final ceil = effectiveMaxQty;
     if (ceil != double.infinity && qty > ceil + 1e-9) {
       throw Exception('Qty cannot exceed ${_formatQty(ceil)}');
@@ -1177,10 +1212,14 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
 
   /// Responsibility: identify a rescanned duplicate line — same item, batch,
   /// and rack, within the same POS invoice-serial context (so distinct POS
-  /// invoice lines are never merged into one another). Pure/static so it is
+  /// invoice lines are never merged into one another) and the same unit, if
+  /// both are known. Pure/static so it is
   /// unit-testable without constructing the full sheet controller.
   static bool isDuplicateLine(
       DeliveryNoteItem existing, DeliveryNoteItem incoming) {
+    final uom = (existing.uom ?? '').trim().toLowerCase();
+    final newUom = (incoming.uom ?? '').trim().toLowerCase();
+    if (uom.isNotEmpty && newUom.isNotEmpty && uom != newUom) return false;
     return existing.itemCode.trim().toLowerCase() ==
             incoming.itemCode.trim().toLowerCase() &&
         (existing.batchNo ?? '') == (incoming.batchNo ?? '') &&

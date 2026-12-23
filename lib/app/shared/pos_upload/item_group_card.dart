@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:percent_indicator/circular_percent_indicator.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
+import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/modules/global_widgets/animated_expand_icon.dart';
+import 'package:multimax/app/shared/pos_upload/packing_widgets.dart';
 
 class ItemGroupCard extends StatelessWidget {
   final bool isExpanded;
@@ -30,8 +32,12 @@ class ItemGroupCard extends StatelessWidget {
   /// Override label for the scannedQty chip (default: 'Scanned').
   final String scannedQtyLabel;
 
-  /// When non-null, a 'Packed Qty' stat chip is rendered after the scanned chip.
-  final double? packedQty;
+  /// When non-null, 'Packed Qty', 'In draft slips' and 'Cases' follow the
+  /// scanned chip (the last two only when there are any).
+  final PackingLine? packing;
+
+  /// Opens the Packing Slips behind the 'Cases' chip.
+  final VoidCallback? onCasesTap;
 
   /// External-system demand qty for this serial (the top of the fulfilment
   /// funnel: POS Upload Qty ≥ DN Qty ≥ Packed). When non-null, a demand chip
@@ -51,6 +57,9 @@ class ItemGroupCard extends StatelessWidget {
   /// when it differs from [unit]; null shows the bare rate.
   final String? rateUnit;
 
+  /// Something the user should put right on this line; shown below the figures.
+  final String? warning;
+
   const ItemGroupCard({
     super.key,
     required this.isExpanded,
@@ -65,11 +74,13 @@ class ItemGroupCard extends StatelessWidget {
     this.remainingQty,
     this.totalQtyLabel = 'Required',
     this.scannedQtyLabel = 'Scanned',
-    this.packedQty,
+    this.packing,
+    this.onCasesTap,
     this.posUploadQty,
     this.posUploadQtyLabel = 'POS Upload Qty',
     this.unit = 'pcs',
     this.rateUnit,
+    this.warning,
   });
 
   /// Returns a short display symbol for common ISO codes;
@@ -233,7 +244,9 @@ class ItemGroupCard extends StatelessWidget {
                   // IG-1: Wrap replaces Row so that a 4th chip (Remaining)
                   // flows to a second run instead of overflowing the card
                   // Column's tight height constraint from IntrinsicHeight.
-                  Padding(
+                  // Full width: a shorter run would centre the whole block.
+                  Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.fromLTRB(12, 10, 16, 12),
                     child: Wrap(
                       spacing: 12,
@@ -258,13 +271,23 @@ class ItemGroupCard extends StatelessWidget {
                           value: '${NumberFormat('#,##0.##').format(scannedQty)} $unit',
                           valueColor: completionColor,
                         ),
-                        if (packedQty != null)
+                        if (packing case final packing?) ...[
                           _buildStatChip(
                             context: context,
                             label: 'Packed Qty',
-                            value: '${NumberFormat('#,##0.##').format(packedQty!)} $unit',
-                            valueColor: cs.tertiary,
+                            value: packing.unclear
+                                ? 'Check UOM'
+                                : '${NumberFormat('#,##0.##').format(packing.packed)} $unit',
+                            valueColor: packingInk(context, packing.status),
                           ),
+                          if (packing.draft != 0 && !packing.unclear)
+                            _buildStatChip(
+                              context: context,
+                              label: 'In draft slips',
+                              value: '${NumberFormat('#,##0.##').format(packing.draft)} $unit',
+                              valueColor: packingInk(context, packing.status),
+                            ),
+                        ],
                         _buildStatChip(
                           context: context,
                           label: 'Rate',
@@ -278,9 +301,37 @@ class ItemGroupCard extends StatelessWidget {
                             value: remainingDisplay,
                             valueColor: remainingColor!,
                           ),
+                        if (packing != null && packing!.cases.isNotEmpty)
+                          _buildCasesChip(context, packing!.cases),
                       ],
                     ),
                   ),
+
+                  if (warning case final warning?)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 16, 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 16,
+                            color: orangeInk,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              warning,
+                              style: TextStyle(
+                                color: orangeInk,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
 
                   // ── Collapsible child items ─────────────────────────────
                   AnimatedSize(
@@ -306,6 +357,42 @@ class ItemGroupCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCasesChip(BuildContext context, List<int> cases) {
+    final chip = _buildStatChip(
+      context: context,
+      label: cases.length == 1 ? 'Case' : 'Cases (${cases.length})',
+      value: PackingOverview.ranges(cases),
+      valueColor: context.accentText,
+    );
+    if (onCasesTap == null) return chip;
+    return Tooltip(
+      message: 'Open the Packing Slips',
+      child: InkWell(
+        onTap: onCasesTap,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          // At the top of the tap area, level with the chips beside it.
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Flexible(child: chip),
+              Padding(
+                padding: const EdgeInsets.only(left: 2, top: 8),
+                child: Icon(
+                  Icons.chevron_right,
+                  size: 16,
+                  color: context.accentText,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

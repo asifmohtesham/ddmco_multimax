@@ -267,8 +267,15 @@ class PackingSlipFormController extends GetxController
   /// Single responsibility: reactive state population for a fetched document.
   void _hydratePackingSlip(Map<String, dynamic> data) {
     final slip = PackingSlip.fromJson(data);
+    final before = packingSlip.value;
     packingSlip.value = slip;
     _updateOriginalState(slip);
+    // A reload that finds the slip saved, submitted or cancelled elsewhere.
+    if (before != null &&
+        before.name == slip.name &&
+        before.modified != slip.modified) {
+      PackingSlipProvider.notifyChanged(slip.deliveryNote);
+    }
   }
 
   // ── Fetch error handlers ───────────────────────────────────────────────────
@@ -1581,6 +1588,7 @@ class PackingSlipFormController extends GetxController
       _updateOriginalState(saved);
       name = saved.name;
       mode = 'edit';
+      PackingSlipProvider.notifyChanged(saved.deliveryNote);
       await startRealtimeSyncAfterCreate();
       GlobalSnackbar.success(message: 'Packing Slip Created: ${saved.name}');
       _setSaveResult(SaveResult.success);
@@ -1602,6 +1610,7 @@ class PackingSlipFormController extends GetxController
       final saved = PackingSlip.fromJson(response.data['data']);
       packingSlip.value = saved;
       _updateOriginalState(saved);
+      PackingSlipProvider.notifyChanged(saved.deliveryNote);
       GlobalSnackbar.success(message: 'Packing Slip Saved');
       _setSaveResult(SaveResult.success);
     } else {

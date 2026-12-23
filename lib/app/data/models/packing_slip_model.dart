@@ -27,6 +27,12 @@ class PackingSlip {
     required this.items,
   });
 
+  /// Quantity in this slip: the sum of its rows, as Delivery Note's `total_qty`.
+  /// Summed here rather than read from the ERP's `custom_total_qty`, so it
+  /// follows unsaved edits and works on a site without that field. Zero on list
+  /// rows, which carry no items.
+  double get totalQty => items.fold(0.0, (sum, item) => sum + item.qty);
+
   factory PackingSlip.fromJson(Map<String, dynamic> json) {
     var itemsList = json['items'] as List? ?? [];
     List<PackingSlipItem> items = itemsList.map((i) => PackingSlipItem.fromJson(i)).toList();

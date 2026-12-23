@@ -631,9 +631,6 @@ class HomeController extends GetxController {
   /// Log and on sites without it, which hides the card.
   final backupStatuses = <BackupStatus>[].obs;
 
-  bool get backupsNeedAttention =>
-      overallBackupHealth(backupStatuses, DateTime.now()) != BackupHealth.ok;
-
   Future<void> fetchBackupStatus() async {
     if (Get.find<PermissionService>().hasAccess('Backup Log') != true) {
       backupStatuses.clear();

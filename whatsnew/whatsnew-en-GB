@@ -1,1 +1,3 @@
-POS Upload list: a new "Open > 30 days" filter shows uploads that are still open, oldest first, with each one's age, plus the count and total amount of all matches. Choose 7, 14, 30, 60 or 90 days. POS Upload Dashboard: change against the previous period, top 10 customers' share, customers who stopped buying, and targets.
+Delivery Note and Stock Entry: belts, buckles, loops and tags are each limited to the quantity of their POS Upload line and no longer use up each other's. Allow Full goes past the limit.
+Delivery Note: a draft warns you when the straps and buckles on a line do not match.
+POS Upload and Delivery Note show the packed quantity, draft packing slips and case numbers. Tap Case on a Delivery Note line to open its packing slips.

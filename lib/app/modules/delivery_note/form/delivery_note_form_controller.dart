@@ -11,6 +11,7 @@ import 'package:multimax/app/core/widgets/sheet_status_bar_gap.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:collection/collection.dart';
 import 'package:multimax/app/data/models/delivery_note_model.dart';
+import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/data/providers/delivery_note_provider.dart';
 import 'package:multimax/app/data/providers/work_order_provider.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
@@ -35,6 +36,7 @@ import 'package:multimax/app/shared/item_sheet/widgets/item_sheet_widgets.dart';
 import 'package:multimax/app/shared/item_sheet/rack_warehouse_resolver.dart';
 import 'package:multimax/app/shared/item_sheet/rack_warehouse_rule.dart';
 import 'package:multimax/app/shared/item_sheet/widgets/rack_warehouse_controls.dart';
+import 'package:multimax/app/shared/pos_upload/packing_slip_loader.dart';
 
 // Child sheet controller
 import 'delivery_note_item_form_controller.dart';
@@ -142,6 +144,79 @@ class DeliveryNoteFormController extends GetxController
   Worker? _scanWorker;
   Worker? _warehouseWorker;
 
+  // ── Packing (Packing Slips of this note) ──────────────────────────────────
+  final packingSlips = PackingSlipLoader();
+
+  /// The POS Upload lines against this note's rows and slips, or null without
+  /// a POS Upload. Follows unsaved rows, so read it inside an `Obx`.
+  PackingOverview? get _lineOverview {
+    final note = deliveryNote.value;
+    final upload = posUpload.value;
+    if (note == null || upload == null) return null;
+    return PackingOverview.compute(
+      posItems: upload.items,
+      noteItems: note.items,
+      slips: packingSlips.rows.value?.rows,
+      noteDocstatus: note.docstatus,
+    );
+  }
+
+  /// Whether packing is shown at all: goods going out on a POS Upload.
+  bool get showsPacking {
+    final note = deliveryNote.value;
+    final upload = posUpload.value;
+    return note != null &&
+        upload != null &&
+        !note.isReturn &&
+        note.poNo == upload.name;
+  }
+
+  /// What is packed, or null when it is not shown or still loading.
+  PackingOverview? get packing =>
+      showsPacking && packingSlips.rows.value != null ? _lineOverview : null;
+
+  /// DN Qty of a POS Upload line, as in Desk: in the line's stock UOM and
+  /// without its Buckles, Loops and Tags. Rows whose UOM cannot be compared
+  /// are added up as they are.
+  Map<int, double> get dnQtyByLine {
+    final rows = deliveryNote.value?.items ?? const <DeliveryNoteItem>[];
+    final sellsComponents = PackingOverview.sellsComponents(rows);
+    return {
+      for (final pos in posUpload.value?.items ?? const <PosUploadItem>[])
+        pos.idx: PackingOverview.lineQty(
+          pos,
+          rows,
+          sellsComponents: sellsComponents,
+        ),
+    };
+  }
+
+  Future<void> _loadPacking() async {
+    final note = deliveryNote.value;
+    if (mode != 'new' && note != null && showsPacking) {
+      await packingSlips.load(note.name);
+    } else {
+      packingSlips.clear();
+    }
+  }
+
+  /// Pull to refresh. Unsaved rows are kept: only packing is read again then.
+  Future<void> refreshFromPull() => mode == 'new' || isDirty.value
+      ? packingSlips.refresh()
+      : reloadDocument();
+
+  /// This note's Packing Slips in the list screen.
+  void openPackingSlips() {
+    final note = deliveryNote.value;
+    if (note == null || mode == 'new') return;
+    Get.toNamed(
+      AppRoutes.PACKING_SLIP,
+      arguments: {
+        'filters': {'delivery_note': note.name},
+      },
+    );
+  }
+
   // ── items convenience getter ──────────────────────────────────────────────
   List<DeliveryNoteItem> get items => deliveryNote.value?.items ?? [];
 
@@ -171,6 +246,7 @@ class DeliveryNoteFormController extends GetxController
     disposeRealtimeSync();
     _scanWorker?.dispose();
     _warehouseWorker?.dispose();
+    packingSlips.dispose();
     _saveResultTimer?.cancel();
     disposeFeedback();
     log('[DN:onClose] _scanWorker disposed', name: 'DN');
@@ -310,6 +386,7 @@ class DeliveryNoteFormController extends GetxController
         } else if (note.poNo != null && note.poNo!.isNotEmpty) {
           await fetchPosUpload(note.poNo!);
         }
+        unawaited(_loadPacking());
         await _validateCustomerOnOpen();
         if (note.docstatus == 0) unawaited(_inspectSavedWarehouses(note));
       } else {
@@ -577,23 +654,25 @@ class DeliveryNoteFormController extends GetxController
         double.infinity;
   }
 
-  double scannedQtyForSerial(String serial, {String? excludeItemName}) {
-    return (deliveryNote.value?.items ?? [])
-        .where((i) {
-          return (i.customInvoiceSerialNumber) == serial &&
-              (excludeItemName == null || i.name != excludeItemName);
-        })
-        .fold(0.0, (sum, i) {
-          debugPrint('i.qty: ${i.qty}');
-          return sum + i.qty;
-        });
-  }
+  Iterable<DeliveryNoteItem> _rowsExcept(String? name) =>
+      (deliveryNote.value?.items ?? const <DeliveryNoteItem>[])
+          .where((row) => name == null || row.name != name);
 
-  double remainingQtyForSerial(String serial) {
-    final cap = posQtyCapForSerial(serial);
-    if (cap == double.infinity) return double.infinity;
-    final used = scannedQtyForSerial(serial);
-    return (cap - used).clamp(0.0, cap);
+  /// What the note's rows already take of line [serial]'s limit for
+  /// [itemGroup], the group of the row being added or edited.
+  double scannedQtyForSerial(
+    String serial, {
+    String? excludeItemName,
+    String? itemGroup,
+  }) {
+    final line = posLineForSerial(serial);
+    if (line == null) return 0;
+    return PackingOverview.lineQty(
+      line,
+      _rowsExcept(excludeItemName)
+          .where((row) => PackingOverview.sharesLimit(row.itemGroup, itemGroup)),
+      sellsComponents: true, // The rows are already only those that count.
+    );
   }
 
   // ── Item sheet orchestration ──────────────────────────────────────────────
@@ -602,6 +681,7 @@ class DeliveryNoteFormController extends GetxController
     required String itemName,
     String?  batchNo,
     String?  variantOf,
+    String?  itemGroup,
     DeliveryNoteItem? editingItem,
   }) async {
     if (isSaving.value || checkStaleAndBlock()) return;
@@ -623,6 +703,7 @@ class DeliveryNoteFormController extends GetxController
       name:        itemName,
       batchNo:     batchNo,
       variantOf:   variantOf ?? editingItem?.customVariantOf,
+      itemGroup:   itemGroup,
       scannedEan8: currentScannedEan,
       editingItem: editingItem,
     );
@@ -854,6 +935,8 @@ class DeliveryNoteFormController extends GetxController
           mode = 'edit';
           Get.parameters['mode'] = 'edit';
         }
+        // First save, or a POS Upload linked since: nothing was read yet.
+        if (packingSlips.rows.value == null) unawaited(_loadPacking());
         _setSaveResult(SaveResult.success);
       } else {
         _setSaveResult(SaveResult.error);
@@ -1172,6 +1255,7 @@ class DeliveryNoteFormController extends GetxController
       itemName:  result.itemData?.itemName ?? result.itemCode!,
       batchNo:   result.batchNo,
       variantOf: result.itemData?.variantOf,
+      itemGroup: result.itemData?.itemGroup,
     );
   }
 
@@ -1198,6 +1282,7 @@ class DeliveryNoteFormController extends GetxController
           itemCode:  item.itemCode,
           itemName:  item.itemName,
           variantOf: item.variantOf,
+          itemGroup: item.itemGroup,
         );
         return;
       }
@@ -1368,23 +1453,19 @@ class DeliveryNoteFormController extends GetxController
       return p.totalLines - p.completeLines;
     }
     if (posUpload.value == null) return 0;
-    return posUpload.value!.items.where((posItem) {
-      final serial = posItem.idx.toString();
-      final used   = groupedItems[serial]
-              ?.fold(0.0, (s, i) => s + i.qty) ?? 0.0;
-      return used < posItem.quantity;
-    }).length;
+    final dnQty = dnQtyByLine;
+    return posUpload.value!.items
+        .where((posItem) => (dnQty[posItem.idx] ?? 0) < posItem.quantity)
+        .length;
   }
 
   int get completedCount {
     if (isSoMode) return soProgress.completeLines;
     if (posUpload.value == null) return 0;
-    return posUpload.value!.items.where((posItem) {
-      final serial = posItem.idx.toString();
-      final used   = groupedItems[serial]
-              ?.fold(0.0, (s, i) => s + i.qty) ?? 0.0;
-      return used >= posItem.quantity;
-    }).length;
+    final dnQty = dnQtyByLine;
+    return posUpload.value!.items
+        .where((posItem) => (dnQty[posItem.idx] ?? 0) >= posItem.quantity)
+        .length;
   }
 
   Map<String, List<DeliveryNoteItem>> get groupedItems {
@@ -1458,6 +1539,7 @@ class _MultipleMatchSheet extends StatelessWidget {
                       itemCode:  item.itemCode,
                       itemName:  item.itemName,
                       variantOf: item.variantOf,
+                      itemGroup: item.itemGroup,
                     );
                   },
                 )),

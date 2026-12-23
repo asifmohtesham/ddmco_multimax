@@ -15,8 +15,7 @@ List<TimelineCheckpoint> _dnTimeline({
   bool isLoadingPackingSlips = false,
   int packingSlipCount = 0,
   String? earliestPackingSlipCreation,
-  int packedItems = 0,
-  int totalSerials = 0,
+  String? packingSummary,
   Map<String, dynamic>? deliveryDocInfo,
 }) =>
     buildPosUploadTimeline(
@@ -32,8 +31,7 @@ List<TimelineCheckpoint> _dnTimeline({
       isLoadingPackingSlips: isLoadingPackingSlips,
       packingSlipCount: packingSlipCount,
       earliestPackingSlipCreation: earliestPackingSlipCreation,
-      packedItems: packedItems,
-      totalSerials: totalSerials,
+      packingSummary: packingSummary,
       deliveryDocInfo: deliveryDocInfo,
     );
 
@@ -257,7 +255,7 @@ void main() {
       expect(t[1].progress, closeTo(0.9, 1e-9));
     });
 
-    test('PS present: node 3 reached with slip count and packed items', () {
+    test('PS present: node 3 reached with the packing summary', () {
       final t = _dnTimeline(
         hasLinkedDoc: true,
         linkedDocName: 'ML-DN-0042',
@@ -266,25 +264,12 @@ void main() {
         deliveredQty: 600,
         packingSlipCount: 3,
         earliestPackingSlipCreation: '2026-06-30 09:30:00',
-        packedItems: 18,
-        totalSerials: 20,
+        packingSummary: 'Packed 480 of 1,560 · 3 cases',
       );
 
       expect(t[2].state, CheckpointState.reached);
       expect(t[2].timestamp, '2026-06-30 09:30:00');
-      expect(t[2].detail, '3 slips · 18 / 20 items packed');
-    });
-
-    test('single packing slip uses singular "slip"', () {
-      final t = _dnTimeline(
-        hasLinkedDoc: true,
-        linkedDocName: 'ML-DN-0042',
-        packingSlipCount: 1,
-        earliestPackingSlipCreation: '2026-06-30 09:30:00',
-        packedItems: 6,
-        totalSerials: 20,
-      );
-      expect(t[2].detail, '1 slip · 6 / 20 items packed');
+      expect(t[2].detail, 'Packed 480 of 1,560 · 3 cases');
     });
 
     test('divide-by-zero: ordered qty 0 → reached, no percent, null progress', () {
@@ -343,8 +328,7 @@ void main() {
           isLoadingPackingSlips: false,
           packingSlipCount: 0,
           earliestPackingSlipCreation: null,
-          packedItems: 0,
-          totalSerials: 0,
+          packingSummary: null,
         );
 
     test('two nodes only, no packing-slip checkpoint', () {

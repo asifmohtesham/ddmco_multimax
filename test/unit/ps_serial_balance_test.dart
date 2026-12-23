@@ -44,6 +44,26 @@ void main() {
     });
   });
 
+  group('strapBuckleWarning', () {
+    List<DeliveryNoteItem> line(double straps, double buckles) => [
+      _dn(name: 'a', itemCode: 'S', itemGroup: 'Straps', qty: straps),
+      _dn(name: 'b', itemCode: 'B', itemGroup: 'Buckles', qty: buckles),
+    ];
+
+    test('names both quantities when they differ', () {
+      expect(
+        strapBuckleWarning(line(1200, 1100.5), '1'),
+        'Straps 1,200, buckles 1,100.5. They must match before packing.',
+      );
+    });
+
+    test('nothing when they match, one is absent or it is another line', () {
+      expect(strapBuckleWarning(line(10, 10), '1'), isNull);
+      expect(strapBuckleWarning(line(10, 0), '1'), isNull);
+      expect(strapBuckleWarning(line(10, 8), '2'), isNull);
+    });
+  });
+
   group('isSerialStrapBuckleUnbalanced', () {
     test('balanced when equal qty', () {
       final items = [

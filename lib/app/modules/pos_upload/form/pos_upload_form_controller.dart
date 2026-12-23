@@ -12,12 +12,12 @@ import 'package:multimax/app/data/mixins/dio_error_mixin.dart';
 import 'package:multimax/app/data/mixins/optimistic_locking_mixin.dart';
 import 'package:multimax/app/data/mixins/realtime_sync_mixin.dart';
 import 'package:multimax/app/data/models/delivery_note_model.dart';
+import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/data/models/packing_slip_model.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/data/models/stock_entry_model.dart';
 import 'package:multimax/app/data/models/workflow_action.dart';
 import 'package:multimax/app/data/providers/delivery_note_provider.dart';
-import 'package:multimax/app/data/providers/packing_slip_provider.dart';
 import 'package:multimax/app/data/providers/pos_upload_provider.dart';
 import 'package:multimax/app/data/providers/stock_entry_provider.dart';
 import 'package:multimax/app/modules/auth/authentication_controller.dart';
@@ -26,16 +26,19 @@ import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_
 import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_layout.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_item_fields.dart';
 import 'package:multimax/app/modules/pos_upload/pos_upload_controller.dart';
+import 'package:multimax/app/shared/pos_upload/packing_slip_loader.dart';
 
 enum LinkedDocType { deliveryNote, stockEntry, none }
 
 enum ExportDocType { deliveryNote, packingSlip }
 
-class PackingSlipInfo {
-  final String psName;
-  final int? fromCaseNo;
-  final int? toCaseNo;
-  const PackingSlipInfo({required this.psName, this.fromCaseNo, this.toCaseNo});
+/// How a slip's cases are written: "Case 2", "Cases 3–6", or the slip's name
+/// when it has no case number.
+String packingSlipCaseLabel(String psName, int? fromCaseNo, int? toCaseNo) {
+  if (fromCaseNo == null) return psName;
+  return toCaseNo == null || toCaseNo <= fromCaseNo
+      ? 'Case $fromCaseNo'
+      : 'Cases $fromCaseNo–$toCaseNo';
 }
 
 /// Represents a selectable case-range option in the case filter.
@@ -52,12 +55,7 @@ class CaseOption {
     this.totalQty = 0,
   });
 
-  String get label {
-    if (fromCaseNo != null && toCaseNo != null)
-      return 'Cases $fromCaseNo – $toCaseNo';
-    if (fromCaseNo != null) return 'Case $fromCaseNo';
-    return psName;
-  }
+  String get label => packingSlipCaseLabel(psName, fromCaseNo, toCaseNo);
 
   @override
   bool operator ==(Object other) =>
@@ -67,20 +65,22 @@ class CaseOption {
   int get hashCode => psName.hashCode;
 }
 
-/// Carries a matched Packing Slip item for a single POS Upload item.
-/// Unlike [PackingSlipInfo] (which holds only case-range metadata),
-/// this class includes the full [PackingSlipItem] row for display in the expanded tile.
+/// One Packing Slip row of a POS Upload line, for the expanded card.
 class PsItemEntry {
   final String psName;
   final int? fromCaseNo;
   final int? toCaseNo;
+  final bool isDraft;
   final PackingSlipItem item;
   const PsItemEntry({
     required this.psName,
     this.fromCaseNo,
     this.toCaseNo,
+    this.isDraft = false,
     required this.item,
   });
+
+  String get caseLabel => packingSlipCaseLabel(psName, fromCaseNo, toCaseNo);
 }
 
 // Stable names for the anonymous row record and column tuple used in
@@ -426,7 +426,6 @@ class PosUploadFormController extends GetxController
   final PosUploadProvider _provider = Get.find<PosUploadProvider>();
   final DeliveryNoteProvider _dnProvider = Get.find<DeliveryNoteProvider>();
   final StockEntryProvider _seProvider = Get.find<StockEntryProvider>();
-  final PackingSlipProvider _psProvider = Get.find<PackingSlipProvider>();
   final String name = Get.arguments['name'];
   final String mode = Get.arguments['mode'];
 
@@ -505,18 +504,23 @@ class PosUploadFormController extends GetxController
   final resolvedSerials = <int, String?>{}.obs;
 
   // ── Packing Slip layer (ML/KA only) ────────────────────────────────────────
-  var isLoadingPackingSlips = false.obs;
+  final _slipLoader = PackingSlipLoader();
+  late final Worker _slipWorker;
 
-  /// idx → PackingSlipInfo (null = not found in any PS)
-  final resolvedPackingSlips = <int, PackingSlipInfo?>{}.obs;
+  /// True until the first answer; a later refresh keeps the figures on screen.
+  RxBool get isLoadingPackingSlips => _slipLoader.isLoading;
 
-  /// All Packing Slips fetched for the linked DN.
+  /// The slips could not be read, for another reason than permissions.
+  bool get packingSlipsFailed => _slipLoader.rows.value?.failed ?? false;
+
+  /// What the linked Delivery Note's slips hold, by line and in total. Null
+  /// without a Delivery Note or while the slips are loading.
+  final packing = Rxn<PackingOverview>();
+
+  /// The slips that count (see [PackingOverview.counted]), with their rows.
   final packingSlips = <PackingSlip>[].obs;
 
-  /// idx → DN item qty (null = item not found in DN)
-  final resolvedDnQty = <int, double?>{}.obs;
-
-  /// idx → PS items matching this POS Upload item (empty list = none matched)
+  /// idx → the slip rows of this POS Upload line, joined by `dn_detail`.
   final resolvedPsItems = <int, List<PsItemEntry>>{}.obs;
 
   // ── Number formatter ───────────────────────────────────────────────────────
@@ -527,28 +531,51 @@ class PosUploadFormController extends GetxController
   static String fmtQty(double? v) =>
       v == null ? '0' : v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2);
 
-  static List<PsItemEntry> matchPsItems({
-    required List<PackingSlip> slips,
-    required String posUploadName,
-    required int itemIdx,
+  /// The slips in [rows] with their items. What a row is about (its POS line,
+  /// variant) comes from the Delivery Note row it packs: the slip's own copies
+  /// of the Invoice Serial Number and PO can be wrong or empty.
+  static List<PackingSlip> buildPackingSlips({
+    required List<PackingSlipRow> rows,
+    required DeliveryNote note,
   }) {
-    final entries = <PsItemEntry>[];
-    for (final ps in slips) {
-      if (ps.customPoNo != posUploadName) continue;
-      for (final psItem in ps.items) {
-        if (psItem.customInvoiceSerialNumber == itemIdx.toString()) {
-          entries.add(
-            PsItemEntry(
-              psName: ps.name,
-              fromCaseNo: ps.fromCaseNo,
-              toCaseNo: ps.toCaseNo,
-              item: psItem,
-            ),
-          );
-        }
-      }
+    final noteRows = {for (final row in note.items) row.name: row};
+    final bySlip = <String, List<PackingSlipRow>>{};
+    for (final row in rows) {
+      (bySlip[row.slip] ??= []).add(row);
     }
-    return entries;
+    return [
+      for (final MapEntry(key: name, value: own) in bySlip.entries)
+        PackingSlip(
+          name: name,
+          deliveryNote: note.name,
+          modified: '',
+          creation: own.first.creation,
+          docstatus: own.first.docstatus,
+          status: own.first.docstatus == 1 ? 'Submitted' : 'Draft',
+          customPoNo: note.poNo,
+          fromCaseNo: own.first.fromCaseNo == 0 ? null : own.first.fromCaseNo,
+          toCaseNo: own.first.toCaseNo == 0 ? null : own.first.toCaseNo,
+          items: [
+            for (final row in own)
+              PackingSlipItem(
+                name: '',
+                dnDetail: row.dnDetail ?? '',
+                itemCode: row.itemCode,
+                itemName: row.itemName,
+                qty: row.qty,
+                uom: noteRows[row.dnDetail]?.uom ?? '',
+                batchNo: noteRows[row.dnDetail]?.batchNo ?? '',
+                netWeight: 0,
+                weightUom: 0,
+                customInvoiceSerialNumber:
+                    noteRows[row.dnDetail]?.customInvoiceSerialNumber,
+                customVariantOf: noteRows[row.dnDetail]?.customVariantOf,
+                itemGroup: noteRows[row.dnDetail]?.itemGroup,
+                customCountryOfOrigin: row.countryOfOrigin,
+              ),
+          ],
+        ),
+    ];
   }
 
   // String key used for row-aggregation grouping (mirrors psCaseCell logic).
@@ -689,6 +716,7 @@ class PosUploadFormController extends GetxController
     super.onInit();
     unawaited(itemFields.bind());
     itemLayout.bind();
+    _slipWorker = ever(_slipLoader.rows, (_) => _applyPacking());
     unawaited(fetchPosUpload());
     // A state the server workflow adds takes its Desk colour on the pill.
     unawaited(_provider.loadWorkflowStates());
@@ -697,6 +725,8 @@ class PosUploadFormController extends GetxController
   @override
   void onClose() {
     disposeRealtimeSync();
+    _slipWorker.dispose();
+    _slipLoader.dispose();
     itemLayout.dispose();
     itemFields.dispose();
     super.onClose();
@@ -737,7 +767,6 @@ class PosUploadFormController extends GetxController
     }
     if (!fetched && savedUpload == null) {
       isLoadingLinked.value = false;
-      isLoadingPackingSlips.value = false;
       GlobalSnackbar.error(message: 'Failed to fetch POS upload');
       return false;
     }
@@ -996,13 +1025,8 @@ class PosUploadFormController extends GetxController
     linkedDeliveryNote.value = null;
     deliveryNote.value = null;
     resolvedSerials.clear();
-    resolvedDnQty.clear();
-    packingSlips.clear();
-    resolvedPackingSlips.clear();
-    resolvedPsItems.clear();
-    caseOptions.clear();
-    isLoadingPackingSlips.value = false;
-    _applyFilters();
+    _slipLoader.clear();
+    _applyPacking();
     try {
       final link = await _dnProvider.resolvePosUploadDeliveryNote(upload);
       if (!isCurrent()) return;
@@ -1033,19 +1057,8 @@ class PosUploadFormController extends GetxController
             )
             ?.customInvoiceSerialNumber,
       );
-      _buildDnQtyMap(
-        posItems: upload.items,
-        matchQty: (idx) {
-          final serial = idx.toString();
-          final matches = dn.items
-              .where((i) => i.customInvoiceSerialNumber == serial)
-              .toList();
-          if (matches.isEmpty) return null;
-          return matches.fold<double>(0, (sum, i) => sum + i.qty);
-        },
-      );
       isLoadingLinked.value = false;
-      await _fetchPackingSlips(upload, dnName, isCurrent);
+      await _slipLoader.load(dnName);
     } catch (_) {
       if (!isCurrent()) return;
       linkedDeliveryNote.value = const PosUploadDeliveryNoteLink.unavailable();
@@ -1061,7 +1074,7 @@ class PosUploadFormController extends GetxController
     bool Function() isCurrent,
   ) async {
     isLoadingLinked.value = true;
-    // resolvedDnQty and resolvedPsItems are not applicable to Stock Entry linked uploads.
+    // Packing does not apply: a Packing Slip needs a Delivery Note.
     linkedDocType.value = LinkedDocType.stockEntry;
     try {
       final listResp = await _seProvider.getStockEntries(
@@ -1102,100 +1115,68 @@ class PosUploadFormController extends GetxController
 
   // ── Packing Slip layer ─────────────────────────────────────────────────────
 
-  Future<void> _fetchPackingSlips(
-    PosUpload upload,
-    String dnName,
-    bool Function() isCurrent,
-  ) async {
-    isLoadingPackingSlips.value = true;
-    try {
-      final listResp = await _psProvider.getPackingSlips(
-        limit: 0,
-        filters: {'delivery_note': dnName},
-        orderBy: 'from_case_no asc',
-      );
-      if (!isCurrent() || listResp.statusCode != 200) return;
-      final psList = listResp.data['data'] as List? ?? [];
-      if (psList.isEmpty) return;
+  /// Works out everything shown about packing from the slip rows and the
+  /// Delivery Note, whenever either is read again.
+  void _applyPacking() {
+    final upload = posUpload.value;
+    final note = deliveryNote.value;
+    final read = _slipLoader.rows.value;
+    if (upload == null || note == null || read == null) {
+      packing.value = null;
+      packingSlips.clear();
+      resolvedPsItems.clear();
+      caseOptions.clear();
+      _applyFilters();
+      return;
+    }
 
-      final responses = await Future.wait(
-        psList.map((ps) => _psProvider.getPackingSlip(ps['name'].toString())),
-      );
-      if (!isCurrent()) return;
+    packing.value = PackingOverview.compute(
+      posItems: upload.items,
+      noteItems: note.items,
+      slips: read.rows,
+      noteDocstatus: note.docstatus,
+    );
+    final slips = buildPackingSlips(
+      rows: PackingOverview.counted(read.rows ?? const [], note.docstatus),
+      note: note,
+    );
+    packingSlips.assignAll(slips);
 
-      final slips = <PackingSlip>[];
-      for (final resp in responses) {
-        if (resp.statusCode == 200 && resp.data['data'] != null) {
-          slips.add(PackingSlip.fromJson(resp.data['data']));
-        }
-      }
-      slips.removeWhere((ps) => ps.docstatus == 2); // exclude Cancelled
-      packingSlips.assignAll(slips);
-
-      // Build idx → PackingSlipInfo.
-      final psMap = <int, PackingSlipInfo?>{};
-      for (final item in upload.items) {
-        final serial = resolvedSerials[item.idx];
-        if (serial == null || serial.isEmpty) {
-          psMap[item.idx] = null;
-          continue;
-        }
-        PackingSlipInfo? info;
-        outer:
-        for (final ps in slips) {
-          for (final psItem in ps.items) {
-            if (psItem.customInvoiceSerialNumber == serial) {
-              info = PackingSlipInfo(
-                psName: ps.name,
-                fromCaseNo: ps.fromCaseNo,
-                toCaseNo: ps.toCaseNo,
-              );
-              break outer;
-            }
-          }
-        }
-        psMap[item.idx] = info;
-      }
-      resolvedPackingSlips.value = psMap;
-
-      // Build idx → list-of-matching-PS-items using the static matching method.
-      final psItemsMap = <int, List<PsItemEntry>>{};
-      for (final item in upload.items) {
-        psItemsMap[item.idx] = matchPsItems(
-          slips: slips,
-          posUploadName: upload.name,
-          itemIdx: item.idx,
+    final entries = <int, List<PsItemEntry>>{};
+    for (final slip in slips) {
+      for (final item in slip.items) {
+        final serial = int.tryParse(item.customInvoiceSerialNumber ?? '');
+        if (serial == null) continue;
+        (entries[serial] ??= []).add(
+          PsItemEntry(
+            psName: slip.name,
+            fromCaseNo: slip.fromCaseNo,
+            toCaseNo: slip.toCaseNo,
+            isDraft: slip.docstatus == 0,
+            item: item,
+          ),
         );
       }
-      resolvedPsItems.value = psItemsMap;
-
-      // Build a case option for every non-cancelled PS. totalQty is the sum
-      // of the PS's own item quantities so the chip shows how many units are
-      // packed in that case.
-      caseOptions.assignAll(
-        slips.map((ps) {
-          final psQty = ps.items.fold<double>(0, (s, psItem) => s + psItem.qty);
-          return CaseOption(
-            psName: ps.name,
-            fromCaseNo: ps.fromCaseNo,
-            toCaseNo: ps.toCaseNo,
-            totalQty: psQty,
-          );
-        }).toList(),
-      );
-    } catch (_) {
-    } finally {
-      if (isCurrent()) {
-        final selected = activeCaseFilter.value;
-        if (selected != null) {
-          activeCaseFilter.value = caseOptions.firstWhereOrNull(
-            (option) => option.psName == selected.psName,
-          );
-        }
-        _applyFilters();
-        isLoadingPackingSlips.value = false;
-      }
     }
+    resolvedPsItems.value = entries;
+
+    // One chip per slip, with the quantity in it.
+    caseOptions.assignAll([
+      for (final slip in slips)
+        CaseOption(
+          psName: slip.name,
+          fromCaseNo: slip.fromCaseNo,
+          toCaseNo: slip.toCaseNo,
+          totalQty: slip.totalQty,
+        ),
+    ]);
+    final selected = activeCaseFilter.value;
+    if (selected != null) {
+      activeCaseFilter.value = caseOptions.firstWhereOrNull(
+        (option) => option.psName == selected.psName,
+      );
+    }
+    _applyFilters();
   }
 
   // ── Serial map helper ──────────────────────────────────────────────────────
@@ -1209,17 +1190,6 @@ class PosUploadFormController extends GetxController
       map[item.idx] = matchSerial(item.idx);
     }
     resolvedSerials.value = map;
-  }
-
-  void _buildDnQtyMap({
-    required List<PosUploadItem> posItems,
-    required double? Function(int idx) matchQty,
-  }) {
-    final map = <int, double?>{};
-    for (final item in posItems) {
-      map[item.idx] = matchQty(item.idx);
-    }
-    resolvedDnQty.value = map;
   }
 
   // ── Search + Case filter ───────────────────────────────────────────────────
@@ -1255,7 +1225,7 @@ class PosUploadFormController extends GetxController
           .toList();
     }
 
-    // Case filter — use resolvedPsItems (all PS matches) not resolvedPackingSlips (first-match only).
+    // Case filter
     final caseFilter = activeCaseFilter.value;
     if (caseFilter != null && resolvedPsItems.isNotEmpty) {
       result = result.where((i) {
@@ -1394,9 +1364,7 @@ class PosUploadFormController extends GetxController
       refCodeByIdx: {
         for (final item in upload.items) item.idx.toString(): item.refCode,
       },
-      packingSlips: packingSlips
-          .where((p) => p.customPoNo == upload.name)
-          .toList(),
+      packingSlips: packingSlips.toList(),
       compact: compact,
       sortByColumn: sortByColumn,
     );

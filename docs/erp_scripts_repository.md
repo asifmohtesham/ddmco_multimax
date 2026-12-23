@@ -26,6 +26,10 @@ side of it is in [`pos_upload_dashboard.md`](pos_upload_dashboard.md).
 `pos-upload-links/` (POS Upload `customer_link`, Ref Code lock) was too; the app's
 side is in [`pos_upload_customer_item_links.md`](pos_upload_customer_item_links.md).
 
+`packing-slip-total-qty/` (Total Quantity, `custom_total_qty`, on Packing Slip) was
+also written there from the start. The app does not read the field: it sums the
+slip's rows itself (`PackingSlip.totalQty`), so it works on a site without it.
+
 `reports/open-pos-uploads-by-age/` (Script Report "Open POS Uploads by Age") was
 also written there from the start. The app does not call it; its list filter with
 the same rules is in [`pos_upload_open_age.md`](pos_upload_open_age.md).

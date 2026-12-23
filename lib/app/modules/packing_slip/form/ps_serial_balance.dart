@@ -1,4 +1,5 @@
 import 'package:multimax/app/data/models/delivery_note_model.dart';
+import 'package:multimax/app/data/models/packing_overview.dart';
 
 /// Item-group leaf names whose quantities must match per Invoice Serial Number.
 /// Exact, case-sensitive, plural ERPNext group names.
@@ -37,6 +38,16 @@ bool isSerialStrapBuckleUnbalanced(
   final q = strapBuckleQtyFor(items, serial);
   if (q.strap <= 0 || q.buckle <= 0) return false;
   return (q.strap - q.buckle).abs() > _kQtyEpsilon;
+}
+
+/// What the Delivery Note shows on line [serial] while packing its straps and
+/// buckles would be blocked, or null when they match or one is absent.
+String? strapBuckleWarning(List<DeliveryNoteItem> items, String serial) {
+  if (!isSerialStrapBuckleUnbalanced(items, serial)) return null;
+  final q = strapBuckleQtyFor(items, serial);
+  const qty = PackingOverview.formatQty;
+  return 'Straps ${qty(q.strap)}, buckles ${qty(q.buckle)}. '
+      'They must match before packing.';
 }
 
 /// True when packing an [itemGroup] item on [serial] must be blocked: the item

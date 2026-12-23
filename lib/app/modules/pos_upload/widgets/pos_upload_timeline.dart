@@ -71,12 +71,12 @@ List<TimelineCheckpoint> buildPosUploadTimeline({
   // Delivery-Note-only quantities.
   double? orderedQty,
   double? deliveredQty,
-  // Packing Slip layer (DN path only).
+  // Packing Slip layer (DN path only). [packingSummary] is
+  // `PackingOverview.summary`.
   required bool isLoadingPackingSlips,
   required int packingSlipCount,
   required String? earliestPackingSlipCreation,
-  required int packedItems,
-  required int totalSerials,
+  required String? packingSummary,
   Map<String, dynamic>? deliveryDocInfo,
 }) {
   final node1 = TimelineCheckpoint(
@@ -138,7 +138,7 @@ List<TimelineCheckpoint> buildPosUploadTimeline({
     timestamp:
         psState == CheckpointState.reached ? earliestPackingSlipCreation : null,
     detail: psState == CheckpointState.reached
-        ? '$packingSlipCount slip${packingSlipCount == 1 ? '' : 's'} · $packedItems / $totalSerials items packed'
+        ? packingSummary
         : null,
   );
 
