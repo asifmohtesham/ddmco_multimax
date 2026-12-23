@@ -1,2 +1,3 @@
-Delivery Note: buckles, loops and tags no longer use up the picking limit of a line, and a full line takes no more goods unless you switch on Allow Full.
-POS Upload and Delivery Note show the packed quantity, what is still in draft packing slips, and the case numbers. Tap Case on a Delivery Note line to open its packing slips.
+Delivery Note: a draft now warns you when the straps and buckles on a line do not match, before packing.
+Buckles, loops and tags no longer use up the picking limit of a line, and a full line takes no more goods unless you switch on Allow Full.
+POS Upload and Delivery Note show the packed quantity, draft packing slips and case numbers. Tap Case on a Delivery Note line to open its packing slips.
