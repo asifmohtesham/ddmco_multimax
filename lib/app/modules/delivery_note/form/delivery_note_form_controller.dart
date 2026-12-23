@@ -658,16 +658,8 @@ class DeliveryNoteFormController extends GetxController
       (deliveryNote.value?.items ?? const <DeliveryNoteItem>[])
           .where((row) => name == null || row.name != name);
 
-  /// Whether a row of [itemGroup] is one of the buckles, loops and tags that do
-  /// not count towards a POS Upload line, because the rest of the note (without
-  /// [excludeItemName]) holds goods.
-  bool isUncountedPart(String? itemGroup, {String? excludeItemName}) =>
-      PackingOverview.isComponentGroup(itemGroup) &&
-      !PackingOverview.sellsComponents(_rowsExcept(excludeItemName));
-
-  /// What the note's rows already take of line [serial], counted as DN Qty is.
-  /// [itemGroup] is the group of the row being added or edited: goods joining a
-  /// note of nothing but buckles stop those buckles counting.
+  /// What the note's rows already take of line [serial]'s limit for
+  /// [itemGroup], the group of the row being added or edited.
   double scannedQtyForSerial(
     String serial, {
     String? excludeItemName,
@@ -675,12 +667,11 @@ class DeliveryNoteFormController extends GetxController
   }) {
     final line = posLineForSerial(serial);
     if (line == null) return 0;
-    final rows = _rowsExcept(excludeItemName);
     return PackingOverview.lineQty(
       line,
-      rows,
-      sellsComponents: PackingOverview.sellsComponents(rows) &&
-          (itemGroup == null || PackingOverview.isComponentGroup(itemGroup)),
+      _rowsExcept(excludeItemName)
+          .where((row) => PackingOverview.sharesLimit(row.itemGroup, itemGroup)),
+      sellsComponents: true, // The rows are already only those that count.
     );
   }
 

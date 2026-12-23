@@ -182,6 +182,12 @@ class PackingOverview {
   static bool isComponentGroup(String? itemGroup) =>
       componentGroups.contains(itemGroup);
 
+  /// Whether rows of these groups share one picking limit on a POS Upload line.
+  /// Buckles, loops and tags each have the line's quantity to themselves; all
+  /// other rows are the goods.
+  static bool sharesLimit(String? a, String? b) =>
+      isComponentGroup(a) || isComponentGroup(b) ? a == b : true;
+
   /// A document with nothing but buckles, loops and tags sells them as the
   /// goods. Decided for the whole document, not per line, so a belt line
   /// holding only its buckle has nothing on the note.
@@ -194,9 +200,9 @@ class PackingOverview {
       _serial(row) == idx &&
       (sellsComponents || !_isComponent(row));
 
-  /// What [rows] put on [pos], in its stock UOM. DN Qty and the picking limit
-  /// both come from here, so they cannot disagree. If one row's UOM cannot be
-  /// compared, the line's rows are added up as they are.
+  /// What [rows] put on [pos], in its stock UOM, for DN Qty and the picking
+  /// limit. If one row's UOM cannot be compared, the line's rows are added up
+  /// as they are.
   static double lineQty(
     PosUploadItem pos,
     Iterable<DeliveryNoteItem> rows, {

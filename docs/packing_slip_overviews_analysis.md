@@ -370,27 +370,35 @@ ignore them. ERPNext still refuses over-packing against submitted slips. **[Code
 - **Differs from Desk:** with several draft notes for one upload, the app shows the
   latest; Desk shows no packing.
 
-### 7.2 The picking limit on a Delivery Note row
+### 7.2 The picking limit of a POS Upload line
 
-The item sheet limits a row by its POS Upload line. DN Qty and that limit both come
-from `PackingOverview.lineQty`, so what a picker sees is what the limit counts.
+The item sheets of the Delivery Note and the Stock Entry (MX-, KX-) limit a row by its
+POS Upload line. **Goods, Buckles, Loops and Tags each have the line's quantity to
+themselves** (`PackingOverview.sharesLimit`): a line for 6 takes 6 belts, 6 buckles,
+6 loops and 6 tags, in any order. All rows of other groups are the goods and share one
+limit. Batch and rack stock still limit the row as well.
 
-- **Goods**: the line's quantity less the note's other rows on that line, without
-  Buckles, Loops and Tags, in the line's stock UOM. Batch and rack stock still limit
-  the row as well.
-- **A full line** takes no more goods until **Allow Full** is switched on. A saved
-  row on an overfull line may keep its quantity (to change its rack) or go down.
-- **Buckles, Loops and Tags beside goods** have no line limit, only batch and rack
-  stock. Desk's Validate and the Server Script `Delivery Note validates POS Upload
-  Qty` do not count them either.
-- **A note of nothing but such parts** sells them as the goods, as on the server, so
-  the line limits them.
-- A scanned row takes its item group from the scanned Item, so a new buckle is known
-  as a part before the note is saved.
+- **Allow Full** goes past the limit.
+- The limit is the same before the first goods are on the document. DN Qty differs
+  there: a document of nothing but parts counts them all together as the goods, in Desk
+  and in the Server Script `Delivery Note validates POS Upload Qty`.
+- The server does not limit parts beside goods, so this check is the app's own.
+- The app does not compare the item with the line's name. Goods put on a line that sells
+  buckles are limited by its quantity, also when its buckles are complete.
+- Delivery Note: rows are added up in the line's stock UOM, and a saved row on an
+  overfull line may keep its quantity (to change its rack) or go down. Stock Entry: the
+  quantities are added up as entered.
+- A new row takes its item group from the scanned Item, so it is known as a part before
+  the document is saved.
+- The Stock Entry line card counts the goods only, as Desk's Validate does.
+- Linking a POS Upload to a Sales Order note (`SoPick.overAllocatedLines`) still counts
+  every row on the line together.
 
-Until 2.85.0 the limit counted the parts, and a full line had no limit at all. The
-Stock Entry form has its own limit, which still counts every row on the line.
-Tests: `test/unit/delivery_note_line_limit_test.dart`.
+History: until 2.85.0 the Delivery Note counted parts and goods together, and a full line
+had no limit at all; from 2.85.1 to 2.86.0 parts beside goods had no line limit. The Stock
+Entry counted them together until 2.86.0.
+Tests: `test/unit/delivery_note_line_limit_test.dart`,
+`test/unit/stock_entry_line_limit_test.dart`.
 
 ### 7.3 Straps and buckles that do not match
 

@@ -11,6 +11,7 @@ import 'package:multimax/app/data/mixins/barcode_scan_mixin.dart';
 import 'package:multimax/app/data/models/mr_item_row.dart';
 import 'package:multimax/app/data/utils/formatting_helper.dart';
 
+import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/data/models/stock_entry_model.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/data/models/scan_result_model.dart';
@@ -132,6 +133,7 @@ class StockEntryFormController extends GetxController
   var currentItemCode  = '';
   var currentVariantOf = '';
   var currentItemName  = '';
+  var _currentItemGroup = '';
   var currentUom       = '';
   var currentScannedEan = '';
 
@@ -246,7 +248,8 @@ class StockEntryFormController extends GetxController
   // Canonical formula (all three helpers form a consistent chain):
   //
   //   posQtyCapForSerial(s)   → the allowed total from the POS Upload document
-  //   scannedQtyForSerial(s)  → Item1.qty + Item2.qty + … + ItemN.qty  (on SE)
+  //   scannedQtyForSerial(s)  → qty of the SE's rows that share a limit: goods
+  //                             together, buckles, loops and tags each apart
   //   remainingQtyForSerial(s)→ cap − scanned  (clamped to [0, cap])
 
   /// Returns the POS Upload qty cap for [serial] (the idx string),
@@ -260,13 +263,32 @@ class StockEntryFormController extends GetxController
         double.infinity;
   }
 
-  /// Returns the total qty already recorded on this SE for [serial],
-  /// across ALL item codes — optionally excluding one row ([excludeItemName]).
-  double scannedQtyForSerial(String serial, {String? excludeItemName}) {
+  /// What this SE's rows already take of [serial]'s limit for [itemGroup], the
+  /// group of the row being added or edited — optionally excluding one row
+  /// ([excludeItemName]).
+  double scannedQtyForSerial(
+    String serial, {
+    String? excludeItemName,
+    String? itemGroup,
+  }) {
     return (stockEntry.value?.items ?? [])
         .where((i) =>
             (i.customInvoiceSerialNumber ?? '0') == serial &&
-            i.name != excludeItemName)
+            i.name != excludeItemName &&
+            PackingOverview.sharesLimit(i.itemGroup, itemGroup))
+        .fold(0.0, (sum, i) => sum + i.qty);
+  }
+
+  /// The qty shown as scanned on line [serial]: its goods or, as in Desk, every
+  /// row when the entry holds nothing but buckles, loops and tags.
+  double scannedQtyOfLine(String serial) {
+    final items = stockEntry.value?.items ?? const <StockEntryItem>[];
+    final onlyParts =
+        items.every((i) => PackingOverview.isComponentGroup(i.itemGroup));
+    return items
+        .where((i) =>
+            (i.customInvoiceSerialNumber ?? '0') == serial &&
+            (onlyParts || !PackingOverview.isComponentGroup(i.itemGroup)))
         .fold(0.0, (sum, i) => sum + i.qty);
   }
 
@@ -275,22 +297,20 @@ class StockEntryFormController extends GetxController
   /// Pass [excludeItemName] when computing the ceiling for a row that is
   /// currently being edited — otherwise that row's saved qty is subtracted
   /// from the cap and the user sees a lower Max than the serial actually allows.
-  double remainingQtyForSerial(String serial, {String? excludeItemName}) {
+  double remainingQtyForSerial(
+    String serial, {
+    String? excludeItemName,
+    String? itemGroup,
+  }) {
     final cap = posQtyCapForSerial(serial);
     if (cap == double.infinity) return double.infinity;
     // Forward excludeItemName so the editing row's already-saved qty is not
     // deducted from the cap — the user is replacing that qty, not adding to it.
     // Previously this parameter was accepted but silently dropped, causing
     // "Max" to show cap − editingRowQty instead of cap.
-    debugPrint(
-      '[remainingQtyForSerial] serial=$serial '
-          'cap=$cap '
-          'scanned=${scannedQtyForSerial(serial, excludeItemName: excludeItemName)} '
-          'excludeItemName=$excludeItemName '
-          'result=${(cap - scannedQtyForSerial(serial, excludeItemName: excludeItemName)).clamp(0.0, cap)}',
-    );
-    return (cap - scannedQtyForSerial(serial, excludeItemName: excludeItemName))
-        .clamp(0.0, cap);
+    final scanned = scannedQtyForSerial(serial,
+        excludeItemName: excludeItemName, itemGroup: itemGroup);
+    return (cap - scanned).clamp(0.0, cap);
   }
 
   // ── MR helpers ───────────────────────────────────────────────────────────────────────────────────
@@ -440,6 +460,7 @@ class StockEntryFormController extends GetxController
     currentItemCode  = itemData.itemCode;
     currentVariantOf = itemData.variantOf ?? '';
     currentItemName  = itemData.itemName;
+    _currentItemGroup = itemData.itemGroup;
     currentUom       = itemData.stockUom ?? 'Nos';
     await _openNewItemSheet(scannedBatch: result.batchNo);
   }
@@ -1080,7 +1101,7 @@ class StockEntryFormController extends GetxController
     if (resolvedSerial != '0' && posUpload.value != null && !bypassPosCap) {
       final cap           = posQtyCapForSerial(resolvedSerial);
       final othersQty     = scannedQtyForSerial(resolvedSerial,
-          excludeItemName: uniqueId);
+          excludeItemName: uniqueId, itemGroup: items[idx].itemGroup);
       final currentRowQty = items[idx].qty;
 
       if (othersQty + qty > cap) {
@@ -1129,6 +1150,7 @@ class StockEntryFormController extends GetxController
   void addItem(
     double qty, String? batch, String? sourceRack, String? targetRack,
     String? sWarehouse, String? tWarehouse, String? serial, {
+    String? itemGroup,
     bool bypassPosCap = false,
   }) {
     final resolvedSerial = serial ?? '0';
@@ -1149,7 +1171,8 @@ class StockEntryFormController extends GetxController
 
     if (resolvedSerial != '0' && posUpload.value != null && !bypassPosCap) {
       final cap         = posQtyCapForSerial(resolvedSerial);
-      final alreadyUsed = scannedQtyForSerial(resolvedSerial);
+      final alreadyUsed =
+          scannedQtyForSerial(resolvedSerial, itemGroup: itemGroup);
       final projected   = alreadyUsed + qty;
 
       if (projected > cap) {
@@ -1203,7 +1226,7 @@ class StockEntryFormController extends GetxController
       itemCode:   currentItemCode,
       qty:        qty,
       basicRate:  0.0,
-      itemGroup:  null,
+      itemGroup:  itemGroup,
       customVariantOf: currentVariantOf,
       batchNo:    batch,
       itemName:   currentItemName,
@@ -1412,6 +1435,7 @@ class StockEntryFormController extends GetxController
       name:             currentItemCode,
       variantOf:        currentVariantOf,
       itemName:         currentItemName,
+      itemGroup:        _currentItemGroup,
       batchNo:          scannedBatch,
       mrReferenceItems: mrReferenceItems,
       scannedEan8:      currentScannedEan,
@@ -1453,6 +1477,7 @@ class StockEntryFormController extends GetxController
         name:             item.itemCode,
         variantOf:        currentVariantOf,
         itemName:         currentItemName,
+        itemGroup:        item.itemGroup ?? '',
         editingItem:      item,
         mrReferenceItems: mrReferenceItems,
         scannedEan8:      currentScannedEan,
@@ -1566,6 +1591,7 @@ class StockEntryFormController extends GetxController
         currentItemCode  = itemData.itemCode;
         currentVariantOf = itemData.variantOf ?? '';
         currentItemName  = itemData.itemName;
+        _currentItemGroup = itemData.itemGroup;
         currentUom       = itemData.stockUom ?? 'Nos';
         await _openNewItemSheet(scannedBatch: result.batchNo);
       } else {

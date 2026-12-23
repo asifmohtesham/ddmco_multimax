@@ -414,6 +414,8 @@ class StockEntryItemFormController extends ItemSheetControllerBase
     final posItem = upload.items.firstWhereOrNull((i) => i.idx == idx);
     if (posItem == null) return null;
 
+    final remaining =
+        _parent.remainingQtyForSerial(serial, itemGroup: itemGroup.value);
     // Use remainingQtyForSerial (cap − scanned) so that isFull triggers
     // correctly when Qty = Used and Pending = 0.
     // posItemQtyForSerial returns only the cap; it does NOT subtract
@@ -421,13 +423,13 @@ class StockEntryItemFormController extends ItemSheetControllerBase
     debugPrint(
       '[posDropdownItemFor] serial=$serial '
           'cap=${posItem.quantity} '
-          'remaining=${_parent.remainingQtyForSerial(serial)}',
+          'remaining=$remaining',
     );
     return SerialDropdownItem(
       serial:    serial,
       itemName:  posItem.itemName,
       qty:       posItem.quantity.toDouble(),
-      remaining: _parent.remainingQtyForSerial(serial), // ← FIXED
+      remaining: remaining,
     );
   }
 
@@ -447,13 +449,11 @@ class StockEntryItemFormController extends ItemSheetControllerBase
   // back out in computeLiveRemaining to avoid double-counting).
   @override
   double sumQtyUsedForSerial(String serial, {String? excludeRowId}) {
-    final items = _parent.stockEntry.value?.items;
-    if (items == null) return 0.0;
-    return items
-        .where((i) =>
-          i.customInvoiceSerialNumber == serial &&
-          i.name != excludeRowId)
-        .fold(0.0, (sum, i) => sum + i.qty);
+    return _parent.scannedQtyForSerial(
+      serial,
+      excludeItemName: excludeRowId,
+      itemGroup: itemGroup.value,
+    );
   }
 
   // ── SerialFieldMixin: saved qty of the row being edited ───────────────────
@@ -850,6 +850,7 @@ class StockEntryItemFormController extends ItemSheetControllerBase
     final remaining = _parent.remainingQtyForSerial(
       serial,
       excludeItemName: editingItemName.value,
+      itemGroup: itemGroup.value,
     );
     debugPrint(
       '[_posSerialCeiling] serial=$serial '
@@ -1372,6 +1373,7 @@ class StockEntryItemFormController extends ItemSheetControllerBase
     required String name,
     String variantOf          = '',
     String itemName           = '',
+    String itemGroup          = '',
     String? batchNo,
     StockEntryItem? editingItem,
     List<Map<String, dynamic>> mrReferenceItems = const [],
@@ -1380,7 +1382,7 @@ class StockEntryItemFormController extends ItemSheetControllerBase
     _parent = parent;
 
     String uomValue   = 'Nos';
-    String group      = '';
+    String group      = itemGroup; // Kept when the Item cannot be read.
     bool   hasBatch   = false;
     bool   hasSerial  = false;
 
@@ -1389,7 +1391,7 @@ class StockEntryItemFormController extends ItemSheetControllerBase
       if (meta.statusCode == 200 && meta.data['data'] != null) {
         final d  = meta.data['data'] as Map<String, dynamic>;
         uomValue  = d['stock_uom']       as String? ?? 'Nos';
-        group     = d['item_group']      as String? ?? '';
+        group     = d['item_group']      as String? ?? group;
         hasBatch  = (d['has_batch_no']   as int?)    == 1;
         hasSerial = (d['has_serial_no']  as int?)    == 1;
       }
@@ -1590,6 +1592,7 @@ class StockEntryItemFormController extends ItemSheetControllerBase
       } else {
         _parent.addItem(
           row.qty, row.batchNo, row.rack, row.toRack, row.sWarehouse, row.tWarehouse, serial,
+          itemGroup: itemGroup.value,
           bypassPosCap: allowFullSerials.value,
         );
       }

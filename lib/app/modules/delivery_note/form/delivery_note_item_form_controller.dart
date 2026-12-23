@@ -26,6 +26,7 @@ import 'package:multimax/app/data/providers/api_provider.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
 
 // Domain model
+import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/data/models/delivery_note_model.dart';
 
 // Parent controller
@@ -278,8 +279,7 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
           : current;
 
   /// What the chosen POS Upload line still allows on this row, or null when
-  /// nothing limits it: no line, Allow Full, or a buckle, loop or tag beside
-  /// goods. Zero means the line is full.
+  /// nothing limits it: no line, or Allow Full. Zero means the line is full.
   double? get _lineAllowance {
     final serial = selectedSerial.value ?? '';
     if (serial.isEmpty || allowFullSerials.value) return null;
@@ -352,15 +352,9 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
   // ── SerialFieldMixin: posItemQtyForSerial override ────────────────────────
   /// Delegates to the parent controller's POS qty-cap lookup.
   /// The parent resolves serial (= idx string) → PosUploadItem.quantity.
-  /// Unlimited for buckles, loops and tags beside goods: neither Desk's
-  /// Validate nor the server's check on Submit counts them.
   @override
-  double posItemQtyForSerial(String serial) => _parent.isUncountedPart(
-        itemGroup.value,
-        excludeItemName: editingItemName.value,
-      )
-          ? double.infinity
-          : _parent.posQtyCapForSerial(serial);
+  double posItemQtyForSerial(String serial) =>
+      _parent.posQtyCapForSerial(serial);
 
   // ── SerialFieldMixin: sumQtyUsedForSerial override ────────────────────────
   /// Walks the parent document's in-memory items list synchronously.
@@ -469,7 +463,7 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
     final posItem = upload.items.firstWhereOrNull((i) => i.idx == idx);
     if (posItem == null) return null;
 
-    // Qty: POS Upload Item (1-based idx) quantity field; unlimited for parts.
+    // Qty: POS Upload Item (1-based idx) quantity field.
     final cap = posItemQtyForSerial(serial);
 
     // Used: sum of DN item qtys where custom_invoice_serial_number == serial.
@@ -1024,7 +1018,8 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
   }
 
   String get _lineFullMessage =>
-      'POS Upload line #${selectedSerial.value} is full. '
+      'POS Upload line #${selectedSerial.value} '
+      '${PackingOverview.isComponentGroup(itemGroup.value) ? 'has all its ${itemGroup.value.toLowerCase()}' : 'is full'}. '
       'Switch on Allow Full to add more.';
 
   /// Responsibility: combine batch validity with the qty flags to decide

@@ -264,15 +264,19 @@ void main() {
     });
 
     for (final group in ['Buckles', 'Loops', 'Tags']) {
-      testWidgets('$group are added to a full line, up to the stock', (
+      testWidgets('$group beside goods have the line quantity to themselves', (
         tester,
       ) async {
-        final note = await _open(tester, [_row('BELT', 'Belts', 6)]);
+        final others = {'Buckles', 'Loops', 'Tags'}..remove(group);
+        final note = await _open(tester, [
+          _row('BELT', 'Belts', 6),
+          for (final other in others) _row(other, other, 6),
+        ]);
         final sheet = await _scan(tester, note, group);
 
         expect(sheet.serialDropdownItems.first.isFull, isFalse);
-        expect(_accepts(sheet, 11), isFalse);
-        expect(_accepts(sheet, 10), isTrue);
+        expect(_accepts(sheet, 7), isFalse);
+        expect(_accepts(sheet, 6), isTrue);
         await sheet.submit();
         await tester.pumpAndSettle();
         // The new row is known as a part before the note is saved.
@@ -282,10 +286,36 @@ void main() {
       });
     }
 
-    testWidgets('a note of nothing but parts sells them as the goods', (
+    testWidgets('a line with all its buckles takes more with Allow Full only', (
       tester,
     ) async {
-      final note = await _open(tester, [_row('BUCKLE', 'Buckles', 4)]);
+      final note = await _open(tester, [
+        _row('BELT', 'Belts', 2),
+        _row('BUCKLE', 'Buckles', 6),
+      ]);
+      final sheet = await _scan(tester, note, 'Buckles');
+
+      expect(sheet.serialDropdownItems.first.isFull, isTrue);
+      expect(_accepts(sheet, 1), isFalse);
+      expect(
+        sheet.qtyError.value,
+        'POS Upload line #1 has all its buckles. '
+        'Switch on Allow Full to add more.',
+      );
+      await expectLater(sheet.submit(), throwsException);
+      sheet.allowFullSerials.value = true;
+      await tester.pump();
+      expect(sheet.effectiveMaxQty, 10);
+      await _close(tester);
+    });
+
+    testWidgets('parts scanned before the goods have the same limits', (
+      tester,
+    ) async {
+      final note = await _open(tester, [
+        _row('BUCKLE', 'Buckles', 4),
+        _row('LOOP', 'Loops', 6),
+      ]);
       final sheet = await _scan(tester, note, 'Buckles');
 
       expect(sheet.effectiveMaxQty, 2);
@@ -363,13 +393,29 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('editing a buckle is limited by stock only', (tester) async {
-    final buckle = _row('BUCKLE', 'Buckles', 6);
+  testWidgets('editing a buckle is limited by the line', (tester) async {
+    final buckle = _row('BUCKLE', 'Buckles', 2);
+    final note = await _open(tester, [
+      _row('BELT', 'Belts', 6),
+      buckle,
+      _row('BUCKLE-B', 'Buckles', 1),
+    ]);
+    final sheet = await _edit(tester, note, buckle);
+    expect(sheet.effectiveMaxQty, 5);
+    expect(_accepts(sheet, 5), isTrue);
+    expect(_accepts(sheet, 6), isFalse);
+    await _close(tester);
+  });
+
+  testWidgets('buckles already over the line may stay or go down', (
+    tester,
+  ) async {
+    final buckle = _row('BUCKLE', 'Buckles', 8);
     final note = await _open(tester, [_row('BELT', 'Belts', 6), buckle]);
     final sheet = await _edit(tester, note, buckle);
-    expect(sheet.effectiveMaxQty, 10);
     expect(_accepts(sheet, 8), isTrue);
-    expect(_accepts(sheet, 11), isFalse);
+    expect(_accepts(sheet, 7), isTrue);
+    expect(_accepts(sheet, 9), isFalse);
     await _close(tester);
   });
 }

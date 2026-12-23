@@ -40,12 +40,10 @@ class PosUploadItemsView extends StatelessWidget {
 
           final itemsInGroup      = groupedItems[serialNumber] ?? [];
           final currentScannedQty =
-              itemsInGroup.fold(0.0, (sum, item) => sum + item.qty);
+              controller.scannedQtyOfLine(serialNumber);
 
-          // Remaining uses the canonical helper so the value is
-          // always consistent with the block logic and the dialog.
-          final remainingQty =
-              controller.remainingQtyForSerial(serialNumber);
+          final remainingQty = (posItem.quantity - currentScannedQty)
+              .clamp(0.0, double.infinity);
 
           return Obx(() {
             final isExpanded =
