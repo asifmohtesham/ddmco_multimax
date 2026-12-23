@@ -1,1 +1,1 @@
-Packing Slip: the total quantity of the slip now shows at the bottom of its Items tab, and on the expanded card in the list.
+POS Upload and Delivery Note now show what is packed: the packed quantity, what is still in draft packing slips, and the case numbers, for each line and in total. Tap Case on a Delivery Note line to open its packing slips, and pull down on its Items tab to refresh. DN Qty on the Delivery Note no longer counts buckles, loops and tags.

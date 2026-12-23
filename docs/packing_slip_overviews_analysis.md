@@ -1,7 +1,7 @@
 # Packing Slip data in the POS Upload and Delivery Note overviews
 
 Analysis, 23 December 2026. Phases 1 and 2 (Desk) are live since 23 December 2026
-(`erp-scripts`). Phase 3 (the app) is built and tested but not released; section 7.1
+(`erp-scripts`). Phase 3 (the app) is in app 2.85.0; section 7.1
 says how it works.
 
 **Question.** How can Packing Slips show, at a glance, what is packed and in which
@@ -320,7 +320,7 @@ field's precision) and list sort order, so always pass `order_by`. **[Code]**
 |---|---|---|---|
 | 1 (live) | Packed Qty, Cases and summary in the dialog; the same summary in the draft strip under the header | `erp-scripts`: Client Script `Delivery Note-Variant Of` | No |
 | 2 (live) | Packing section on the POS Upload form | `erp-scripts`: `pos-upload-delivery/scripts/pos-upload.js` | No |
-| 3 (built, not released) | Corrected figures and cases on both app forms, one request instead of one per slip | App | Yes, MINOR |
+| 3 (app 2.85.0) | Corrected figures and cases on both app forms, one request instead of one per slip | App | Yes, MINOR |
 
 - Phases 1 and 2 are separate Client Scripts and cannot share code, so the pure
   function is copied into both. Keep one test file that runs against both copies.
