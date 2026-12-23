@@ -1,1 +1,2 @@
-POS Upload and Delivery Note now show what is packed: the packed quantity, what is still in draft packing slips, and the case numbers, for each line and in total. Tap Case on a Delivery Note line to open its packing slips, and pull down on its Items tab to refresh. DN Qty on the Delivery Note no longer counts buckles, loops and tags.
+Delivery Note: buckles, loops and tags no longer use up the picking limit of a line, and a full line takes no more goods unless you switch on Allow Full.
+POS Upload and Delivery Note show the packed quantity, what is still in draft packing slips, and the case numbers. Tap Case on a Delivery Note line to open its packing slips.
