@@ -108,6 +108,8 @@ class FakeDeliveryNoteApi extends Fake implements ApiProvider {
     String? filterDoctype,
   }) async {
     expectSync(positional ?? doctype, 'Batch');
+    // BATCH-UNKNOWN does not exist; BATCH-EMPTY exists without stock.
+    if (filters?['name'] == 'BATCH-UNKNOWN') return const [];
     return [
       {'name': filters?['name']},
     ];
@@ -121,7 +123,7 @@ class FakeDeliveryNoteApi extends Fake implements ApiProvider {
     String? fromDate,
     String? toDate,
   }) async => [
-    {'qty': 10},
+    {'qty': batchNo == 'BATCH-EMPTY' ? 0 : 10},
   ];
 
   @override

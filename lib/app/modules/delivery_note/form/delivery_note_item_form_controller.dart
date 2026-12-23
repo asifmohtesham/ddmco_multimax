@@ -979,10 +979,15 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
       return;
     }
 
-    // Gate on batch balance first — mirrors _rackBalanceOk pattern.
+    // Gate on batch balance first — mirrors _rackBalanceOk pattern. Only a
+    // batch that passed its check can be called empty: with none chosen, or one
+    // still being looked up, there is nothing to report, and a batch that was
+    // refused has its reason on the batch field.
     if (!_batchBalanceOk) {
       isQtyValid.value = false;
-      qtyError.value   = 'Batch has no available stock (balance: 0)';
+      qtyError.value   = isBatchValid.value && !isValidatingBatch.value
+          ? 'Batch has no available stock (balance: 0)'
+          : '';
       return;
     }
 

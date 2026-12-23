@@ -1,3 +1,5 @@
-Delivery Note and Stock Entry: belts, buckles, loops and tags are each limited to the quantity of their POS Upload line and no longer use up each other's. Allow Full goes past the limit.
+Stock Entry: Allow Full now takes effect at once on the quantity you typed.
+Delivery Note: no false "no available stock" message before you choose a batch.
+Belts, buckles, loops and tags each have their own limit on a POS Upload line.
 Delivery Note: a draft warns you when the straps and buckles on a line do not match.
-POS Upload and Delivery Note show the packed quantity, draft packing slips and case numbers. Tap Case on a Delivery Note line to open its packing slips.
+POS Upload and Delivery Note show the packed quantity, draft packing slips and case numbers.

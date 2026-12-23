@@ -319,10 +319,10 @@ class PosDnItemRateController extends GetxController {
       m['from_date'] = 'From ${fromDate.value}';
     }
     if ((toDate.value ?? '').isNotEmpty) m['to_date'] = 'To ${toDate.value}';
-    if (customers.isNotEmpty) m['customer'] = 'Customers: ${customers.length}';
     if (customerGroups.isNotEmpty) {
       m['customer_group'] = 'Groups: ${customerGroups.length}';
     }
+    if (customers.isNotEmpty) m['customer'] = 'Customers: ${customers.length}';
     if (itemGroups.isNotEmpty) {
       m['item_group'] = 'Item Groups: ${itemGroups.length}';
     }

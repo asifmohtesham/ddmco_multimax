@@ -102,9 +102,9 @@ Permissions against one Item Link column, the last one, and that must stay Item 
 |---|---|---|
 | POS Upload | MultiSelectList | `pu.name IN (...)` |
 | From Date / To Date | Date | `pu.date` range |
+| Customer Group | MultiSelectList → Customer Group | `cust.customer_group` is a chosen group or a group under one |
 | Customer | MultiSelectList → Customer | `dn.customer IN (...)` |
-| Customer Group | MultiSelectList → Customer Group | `cust.customer_group IN (...)` |
-| Item Group | MultiSelectList → Item Group | `it.item_group IN (...)` |
+| Item Group | MultiSelectList → Item Group | `it.item_group` is a chosen group or a group under one |
 | Variant Of (`variant_of`) | MultiSelectList → Item with `has_variants = 1` | `it.variant_of IN (...)`: only variants of the chosen templates |
 | Show already-mapped | Check (default off) | when off, hides "Already mapped" rows |
 | Only lines with a customer code | Check (default off) | when on, restricts to non-empty `ref_code` (drops "No code") |
@@ -113,9 +113,50 @@ Permissions against one Item Link column, the last one, and that must stay Item 
 > selecting any of them implicitly drops rows that have no delivery/item to match against
 > ("No code" / "No delivery line" disappear). This is intended when narrowing to a group.
 >
-> Item Group and Customer Group are **tree (nested-set) doctypes**; these filters match
-> the **exact** group only, not descendant groups. Switch to an `lft`/`rgt` range match if
-> descendant roll-up is ever required.
+> Item Group and Customer Group are **tree (nested-set) doctypes**. A chosen group stands
+> for itself and every group under it: the script reads the chosen groups' `lft`/`rgt` and
+> matches every group inside those ranges. A name that is not a group matches nothing.
+> (Before 23 December 2026 the match was the exact group only.)
+
+### Linked filters
+
+Two pairs of filters depend on each other, in Desk and in the app: **Customer Group ↔
+Customer** and **Item Group ↔ Variant Of**. In each pair the group filter comes first.
+
+| | Customer Group ↔ Customer | Item Group ↔ Variant Of |
+|---|---|---|
+| A member's groups | the customer's `customer_group` | the `item_group` of the template's **variants** |
+| Member list, with groups chosen | customers in those groups and their sub-groups | templates whose **own** `item_group` is one of those groups or sub-groups |
+| Group list, with members chosen | the members' groups and the groups above them | the same |
+| Groups change | chosen customers outside them are removed | chosen templates with no variant in them are removed |
+
+- **Why the variants' groups.** The report filters on the item group of the variant on the
+  row. On 23 December 2026, 71 of 5,474 templates on the live site had variants in a group
+  other than the template's own. The template list can only be filtered by a field of the
+  template, so it uses the template's own group; the group list and the removal use the
+  variants' groups, which is what the report matches.
+- **Removal.** When a group is added or removed and some groups remain, a chosen member
+  that can no longer return a row is taken out of its filter, and the user is told which:
+  a line under the list in the app, an orange alert in Desk. Removing a member never
+  removes a group. In the app, Run Report shows "Checking filters…" and waits while the
+  check reads from the server (6 seconds at most). In Desk the check waits until the
+  group list is closed, because Frappe reports every tick in the list as a change.
+- **Unknown is kept.** Nothing is removed unless both the members' groups and the group
+  tree were read: without the tree a member of a sub-group, which the report does match,
+  would look as if it were outside. A member the server says nothing about (a template
+  with no variants) is kept too. A list is narrowed with what is known: without the tree,
+  by the exact chosen groups; without the members' groups, not at all.
+- **Reads.** The app: `GET /api/resource/<Group DocType>` (`name` and the parent field,
+  every row) once for a sheet, and `GET /api/resource/Customer` (`name`,
+  `customer_group`) or `GET /api/resource/Item` (`variant_of`, `item_group`, grouped by
+  both) for the chosen members. Desk: the same through `frappe.client.get_list`. Both
+  forms work on v15 and v16.
+- **Code.** App: `pos_dn_linked_filters.dart` (tree, matching, stale members) and
+  `widgets/pos_dn_item_rate_filter_sheet.dart`. Desk: the `ccb` object in
+  `client_script.js`, with `client_script.test.js` (run with `node`) in `erp-scripts`.
+- **Desk `on_change`.** The two group filters have `on_change`, so Frappe does not refresh
+  the report for them: `ccb.group_changed` calls `frappe.query_report.refresh(true)` itself.
+  The `true` matters: without it a report saved with its own filters runs those instead.
 
 ---
 
