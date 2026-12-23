@@ -745,11 +745,26 @@ class _PackingSlipScreenState extends State<PackingSlipScreen> {
             const SizedBox(height: 12),
             Divider(height: 1, color: colorScheme.outlineVariant),
             const SizedBox(height: 12),
-            _infoCell(
-              context,
-              label: 'ITEMS',
-              value: '$itemCount item${itemCount == 1 ? '' : 's'}',
-              icon: Icons.inventory_2_outlined,
+            Row(
+              children: [
+                Expanded(
+                  child: _infoCell(
+                    context,
+                    label: 'ITEMS',
+                    value: '$itemCount item${itemCount == 1 ? '' : 's'}',
+                    icon: Icons.inventory_2_outlined,
+                  ),
+                ),
+                Expanded(
+                  child: _infoCell(
+                    context,
+                    label: 'TOTAL QTY',
+                    value: FormattingHelper.formatQty(detailed.totalQty),
+                    icon: Icons.functions,
+                    alignRight: true,
+                  ),
+                ),
+              ],
             ),
           ],
 

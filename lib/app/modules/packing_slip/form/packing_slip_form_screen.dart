@@ -15,6 +15,7 @@ import 'package:multimax/app/data/utils/formatting_helper.dart';
 import 'package:multimax/app/modules/global_widgets/barcode_input_widget.dart';
 import 'package:multimax/app/modules/global_widgets/shake_on_trigger.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dn_link_banner.dart';
+import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_total_qty_bar.dart';
 
 class PackingSlipFormScreen extends GetView<PackingSlipFormController> {
   const PackingSlipFormScreen({super.key});
@@ -284,6 +285,7 @@ class PackingSlipFormScreen extends GetView<PackingSlipFormController> {
             );
           }),
         ),
+        PackingSlipTotalQtyBar(slip: slip),
         if (slip.docstatus == 0)
           Obx(() {
                 if (controller.isItemSheetOpen.value) {
