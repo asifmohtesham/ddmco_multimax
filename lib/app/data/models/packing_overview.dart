@@ -178,6 +178,42 @@ class PackingOverview {
   /// BOM components: shown beside their line, not counted towards it.
   static const componentGroups = {'Buckles', 'Loops', 'Tags'};
 
+  /// Whether [itemGroup] is a BOM component. An unknown group is not.
+  static bool isComponentGroup(String? itemGroup) =>
+      componentGroups.contains(itemGroup);
+
+  /// A document with nothing but buckles, loops and tags sells them as the
+  /// goods. Decided for the whole document, not per line, so a belt line
+  /// holding only its buckle has nothing on the note.
+  static bool sellsComponents(Iterable<DeliveryNoteItem> rows) =>
+      rows.every((row) => row.itemCode.isEmpty || _isComponent(row));
+
+  /// Whether [row] counts towards the POS Upload line [idx].
+  static bool _countsOn(int idx, DeliveryNoteItem row, bool sellsComponents) =>
+      row.itemCode.isNotEmpty &&
+      _serial(row) == idx &&
+      (sellsComponents || !_isComponent(row));
+
+  /// What [rows] put on [pos], in its stock UOM. DN Qty and the picking limit
+  /// both come from here, so they cannot disagree. If one row's UOM cannot be
+  /// compared, the line's rows are added up as they are.
+  static double lineQty(
+    PosUploadItem pos,
+    Iterable<DeliveryNoteItem> rows, {
+    required bool sellsComponents,
+  }) {
+    var total = 0.0, asEntered = 0.0;
+    var unclear = false;
+    for (final row in rows) {
+      if (!_countsOn(pos.idx, row, sellsComponents)) continue;
+      final qty = _inLineUom(pos, row);
+      if (qty == null) unclear = true;
+      total += qty ?? 0;
+      asEntered += row.qty;
+    }
+    return _round(unclear ? asEntered : total);
+  }
+
   /// The slip rows that count: submitted ones, and drafts only while the
   /// Delivery Note is a draft. Cancelled ones never.
   static List<PackingSlipRow> counted(
@@ -199,10 +235,7 @@ class PackingOverview {
       for (final row in noteItems)
         if (row.itemCode.isNotEmpty) row,
     ];
-    // A document with nothing but buckles, loops and tags sells them as the
-    // goods. Decided for the whole document, not per line, so a belt line
-    // holding only its buckle has nothing on the note.
-    final onlyComponents = rows.every(_isComponent);
+    final onlyComponents = sellsComponents(rows);
     final countedRows = counted(slips ?? const [], noteDocstatus);
 
     final byNoteRow = <String, _RowPacking>{};
@@ -224,8 +257,7 @@ class PackingOverview {
       var unclear = false, onNote = false;
       final cases = <int>{};
       for (final row in rows) {
-        if (_serial(row) != pos.idx) continue;
-        if (!onlyComponents && _isComponent(row)) continue;
+        if (!_countsOn(pos.idx, row, onlyComponents)) continue;
         onNote = true;
         final lineQty = _inLineUom(pos, row);
         if (lineQty == null) unclear = true;
@@ -359,7 +391,7 @@ class PackingOverview {
       : PackingStatus.notPacked;
 
   static bool _isComponent(DeliveryNoteItem row) =>
-      componentGroups.contains(row.itemGroup);
+      isComponentGroup(row.itemGroup);
 
   static int _serial(DeliveryNoteItem row) =>
       int.tryParse(row.customInvoiceSerialNumber?.trim() ?? '') ?? 0;

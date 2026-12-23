@@ -370,6 +370,28 @@ ignore them. ERPNext still refuses over-packing against submitted slips. **[Code
 - **Differs from Desk:** with several draft notes for one upload, the app shows the
   latest; Desk shows no packing.
 
+### 7.2 The picking limit on a Delivery Note row
+
+The item sheet limits a row by its POS Upload line. DN Qty and that limit both come
+from `PackingOverview.lineQty`, so what a picker sees is what the limit counts.
+
+- **Goods**: the line's quantity less the note's other rows on that line, without
+  Buckles, Loops and Tags, in the line's stock UOM. Batch and rack stock still limit
+  the row as well.
+- **A full line** takes no more goods until **Allow Full** is switched on. A saved
+  row on an overfull line may keep its quantity (to change its rack) or go down.
+- **Buckles, Loops and Tags beside goods** have no line limit, only batch and rack
+  stock. Desk's Validate and the Server Script `Delivery Note validates POS Upload
+  Qty` do not count them either.
+- **A note of nothing but such parts** sells them as the goods, as on the server, so
+  the line limits them.
+- A scanned row takes its item group from the scanned Item, so a new buckle is known
+  as a part before the note is saved.
+
+Until 2.85.0 the limit counted the parts, and a full line had no limit at all. The
+Stock Entry form has its own limit, which still counts every row on the line.
+Tests: `test/unit/delivery_note_line_limit_test.dart`.
+
 ## 8. Decisions (23 December 2026)
 
 | # | Question | Decision |

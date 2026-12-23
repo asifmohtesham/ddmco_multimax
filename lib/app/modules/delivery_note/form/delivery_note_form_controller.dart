@@ -179,14 +179,15 @@ class DeliveryNoteFormController extends GetxController
   /// without its Buckles, Loops and Tags. Rows whose UOM cannot be compared
   /// are added up as they are.
   Map<int, double> get dnQtyByLine {
-    final overview = _lineOverview;
-    if (overview == null) return const {};
-    final rows = groupedItems;
+    final rows = deliveryNote.value?.items ?? const <DeliveryNoteItem>[];
+    final sellsComponents = PackingOverview.sellsComponents(rows);
     return {
-      for (final MapEntry(key: idx, value: line) in overview.lines.entries)
-        idx: line.unclear
-            ? rows['$idx']?.fold<double>(0, (sum, row) => sum + row.qty) ?? 0
-            : line.dnQty,
+      for (final pos in posUpload.value?.items ?? const <PosUploadItem>[])
+        pos.idx: PackingOverview.lineQty(
+          pos,
+          rows,
+          sellsComponents: sellsComponents,
+        ),
     };
   }
 
@@ -653,16 +654,34 @@ class DeliveryNoteFormController extends GetxController
         double.infinity;
   }
 
-  double scannedQtyForSerial(String serial, {String? excludeItemName}) {
-    return (deliveryNote.value?.items ?? [])
-        .where((i) {
-          return (i.customInvoiceSerialNumber) == serial &&
-              (excludeItemName == null || i.name != excludeItemName);
-        })
-        .fold(0.0, (sum, i) {
-          debugPrint('i.qty: ${i.qty}');
-          return sum + i.qty;
-        });
+  Iterable<DeliveryNoteItem> _rowsExcept(String? name) =>
+      (deliveryNote.value?.items ?? const <DeliveryNoteItem>[])
+          .where((row) => name == null || row.name != name);
+
+  /// Whether a row of [itemGroup] is one of the buckles, loops and tags that do
+  /// not count towards a POS Upload line, because the rest of the note (without
+  /// [excludeItemName]) holds goods.
+  bool isUncountedPart(String? itemGroup, {String? excludeItemName}) =>
+      PackingOverview.isComponentGroup(itemGroup) &&
+      !PackingOverview.sellsComponents(_rowsExcept(excludeItemName));
+
+  /// What the note's rows already take of line [serial], counted as DN Qty is.
+  /// [itemGroup] is the group of the row being added or edited: goods joining a
+  /// note of nothing but buckles stop those buckles counting.
+  double scannedQtyForSerial(
+    String serial, {
+    String? excludeItemName,
+    String? itemGroup,
+  }) {
+    final line = posLineForSerial(serial);
+    if (line == null) return 0;
+    final rows = _rowsExcept(excludeItemName);
+    return PackingOverview.lineQty(
+      line,
+      rows,
+      sellsComponents: PackingOverview.sellsComponents(rows) &&
+          (itemGroup == null || PackingOverview.isComponentGroup(itemGroup)),
+    );
   }
 
   double remainingQtyForSerial(String serial) {
@@ -678,6 +697,7 @@ class DeliveryNoteFormController extends GetxController
     required String itemName,
     String?  batchNo,
     String?  variantOf,
+    String?  itemGroup,
     DeliveryNoteItem? editingItem,
   }) async {
     if (isSaving.value || checkStaleAndBlock()) return;
@@ -699,6 +719,7 @@ class DeliveryNoteFormController extends GetxController
       name:        itemName,
       batchNo:     batchNo,
       variantOf:   variantOf ?? editingItem?.customVariantOf,
+      itemGroup:   itemGroup,
       scannedEan8: currentScannedEan,
       editingItem: editingItem,
     );
@@ -1250,6 +1271,7 @@ class DeliveryNoteFormController extends GetxController
       itemName:  result.itemData?.itemName ?? result.itemCode!,
       batchNo:   result.batchNo,
       variantOf: result.itemData?.variantOf,
+      itemGroup: result.itemData?.itemGroup,
     );
   }
 
@@ -1276,6 +1298,7 @@ class DeliveryNoteFormController extends GetxController
           itemCode:  item.itemCode,
           itemName:  item.itemName,
           variantOf: item.variantOf,
+          itemGroup: item.itemGroup,
         );
         return;
       }
@@ -1532,6 +1555,7 @@ class _MultipleMatchSheet extends StatelessWidget {
                       itemCode:  item.itemCode,
                       itemName:  item.itemName,
                       variantOf: item.variantOf,
+                      itemGroup: item.itemGroup,
                     );
                   },
                 )),
