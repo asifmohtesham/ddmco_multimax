@@ -288,7 +288,9 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
     // The raw POS quantity less the other rows. Not liveRemaining, which
     // shifts as the user types.
     final used = sumQtyUsedForSerial(serial, excludeRowId: editingItemName.value);
-    final left = (posQty - used).clamp(0.0, posQty);
+    // Rounded as DN Qty is, so 0.3 less 0.1 allows 0.2.
+    final left =
+        ((posQty - used) * 1000).round().clamp(0, double.infinity) / 1000;
     // A saved row on an overfull line may stay as it is (to change its rack,
     // say) or go down, but not up.
     final saved = _editedRow;
@@ -1215,10 +1217,14 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
 
   /// Responsibility: identify a rescanned duplicate line — same item, batch,
   /// and rack, within the same POS invoice-serial context (so distinct POS
-  /// invoice lines are never merged into one another). Pure/static so it is
+  /// invoice lines are never merged into one another) and the same unit, if
+  /// both are known. Pure/static so it is
   /// unit-testable without constructing the full sheet controller.
   static bool isDuplicateLine(
       DeliveryNoteItem existing, DeliveryNoteItem incoming) {
+    final uom = (existing.uom ?? '').trim().toLowerCase();
+    final newUom = (incoming.uom ?? '').trim().toLowerCase();
+    if (uom.isNotEmpty && newUom.isNotEmpty && uom != newUom) return false;
     return existing.itemCode.trim().toLowerCase() ==
             incoming.itemCode.trim().toLowerCase() &&
         (existing.batchNo ?? '') == (incoming.batchNo ?? '') &&

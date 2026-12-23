@@ -19,19 +19,27 @@ import '../support/delivery_note_fixture.dart';
 class _FakeScan extends ScanService {
   String group = '';
 
+  /// Answer with two items to choose from.
+  bool several = false;
+
   @override
   Future<ScanResult> processScan(
     String barcode, {
     String? contextItemCode,
-  }) async => ScanResult.item(
-    rawCode: barcode,
-    itemData: Item.fromJson({
-      'name': barcode,
-      'item_code': barcode,
-      'item_name': barcode,
-      'item_group': group,
-    }),
-  );
+  }) async => several
+      ? ScanResult(
+          type: ScanType.multiple,
+          rawCode: barcode,
+          candidates: [_item(barcode), _item('OTHER')],
+        )
+      : ScanResult.item(rawCode: barcode, itemData: _item(barcode));
+
+  Item _item(String code) => Item.fromJson({
+    'name': code,
+    'item_code': code,
+    'item_name': 'Name of $code',
+    'item_group': group,
+  });
 }
 
 PosUpload _upload({double qty = 6}) => PosUpload.fromJson({
@@ -285,6 +293,74 @@ void main() {
       expect(_accepts(sheet, 2), isTrue);
       await _close(tester);
     });
+  });
+
+  testWidgets('an item chosen from several keeps its group', (tester) async {
+    final note = await _open(tester, [_row('BELT', 'Belts', 6)]);
+    note.deliveryNote.value = note.deliveryNote.value!.copyWith(
+      customer: 'Test Customer',
+    );
+    (Get.find<ScanService>() as _FakeScan)
+      ..group = 'Buckles'
+      ..several = true;
+    unawaited(note.scanBarcode('MANY'));
+    await tester.pumpAndSettle();
+    // The list's rows have no Material of their own, which debug builds report.
+    expect('${tester.takeException()}', isNot(contains('RenderFlex')));
+    await tester.tap(find.text('Name of MANY'));
+    await tester.pumpAndSettle();
+    final sheet = Get.find<DeliveryNoteItemFormController>();
+    expect(sheet.itemGroup.value, 'Buckles');
+    expect(sheet.serialDropdownItems.first.isFull, isFalse);
+    await _close(tester);
+  });
+
+  testWidgets('decimals use up a line exactly', (tester) async {
+    final row = _row('BELT-A', 'Belts', 0.1);
+    final note = await _open(tester, [
+      row,
+      _row('BELT-B', 'Belts', 0.1),
+    ], lineQty: 0.3);
+    final sheet = await _edit(tester, note, row);
+    expect(_accepts(sheet, 0.2), isTrue);
+    expect(_accepts(sheet, 0.21), isFalse);
+    await _close(tester);
+  });
+
+  test('a rescan does not merge into a row in another unit', () {
+    bool same(String a, String b) =>
+        DeliveryNoteItemFormController.isDuplicateLine(
+          _row('BELT', 'Belts', 1, uom: a),
+          _row('BELT', 'Belts', 3, uom: b),
+        );
+    expect(same('Doz', 'Nos'), isFalse);
+    expect(same('Nos', 'nos'), isTrue);
+    expect(same('', 'Nos'), isTrue);
+  });
+
+  testWidgets('a rescan merges up to the limit, not past it', (tester) async {
+    final note = await _open(tester, [
+      DeliveryNoteItem(
+        name: 'ROW',
+        itemCode: 'NEW-Belts',
+        itemGroup: 'Belts',
+        qty: 4,
+        rate: 0,
+        uom: 'Nos',
+        batchNo: 'BATCH-NEW',
+        warehouse: 'POS-Pick',
+        rack: 'RACK-POS-PICK',
+        customInvoiceSerialNumber: '1',
+      ),
+    ]);
+    final sheet = await _scan(tester, note, 'Belts');
+    expect(_accepts(sheet, 3), isFalse);
+    expect(_accepts(sheet, 2), isTrue);
+    await sheet.submit();
+    await tester.pumpAndSettle();
+    expect(note.items.single.qty, 6);
+    expect(note.completedCount, 1);
+    await _close(tester);
   });
 
   testWidgets('editing a buckle is limited by stock only', (tester) async {
