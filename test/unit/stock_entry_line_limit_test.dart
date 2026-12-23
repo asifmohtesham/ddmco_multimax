@@ -208,4 +208,49 @@ void main() {
     expect(sheet.effectiveMaxQty, 0);
     expect(sheet.serialDropdownItems.first.isFull, isTrue);
   });
+
+  testWidgets('switching Allow Full rechecks the typed quantity', (
+    tester,
+  ) async {
+    open([_row('BELT', 'Belts', 6), _row('BUCKLE', 'Buckles', 6)]);
+    entry.stockEntryType.value = 'Material Issue';
+    final sheet = Get.put(StockEntryItemFormController());
+    await tester.runAsync(
+      () => sheet.initialise(
+        parent: entry,
+        code: 'BELT',
+        name: 'BELT',
+        itemGroup: 'Belts',
+      ),
+    );
+    // Everything but the quantity is in order; the rack holds 10.
+    sheet
+      ..editingItemName.value = 'BELT'
+      ..selectedSerial.value = '1'
+      ..isBatchValid.value = true
+      ..batchBalance.value = 50
+      ..sourceRackController.text = 'RACK'
+      ..isSourceRackValid.value = true
+      ..rackBalance.value = 10
+      ..qtyController.text = '8'
+      ..validateSheet();
+    expect(sheet.qtyError.value, 'Qty cannot exceed 6');
+    expect(sheet.isSheetValid.value, isFalse);
+
+    sheet.allowFullSerials.value = true;
+    expect(sheet.qtyError.value, '');
+    expect(sheet.isQtyValid.value, isTrue);
+    expect(sheet.isSheetValid.value, isTrue);
+
+    sheet.allowFullSerials.value = false;
+    expect(sheet.qtyError.value, 'Qty cannot exceed 6');
+    expect(sheet.isSheetValid.value, isFalse);
+
+    // The stock still limits the row.
+    sheet
+      ..qtyController.text = '12'
+      ..allowFullSerials.value = true;
+    expect(sheet.qtyError.value, 'Qty cannot exceed 10');
+    expect(sheet.isSheetValid.value, isFalse);
+  });
 }

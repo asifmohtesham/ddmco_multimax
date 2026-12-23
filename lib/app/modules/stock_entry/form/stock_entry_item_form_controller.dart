@@ -1644,11 +1644,16 @@ class StockEntryItemFormController extends ItemSheetControllerBase
   }
 
   Worker? _serialWorker;
+  Worker? _allowFullWorker;
 
   @override
   void onInit() {
     super.onInit();
     _serialWorker = ever<String?>(selectedSerial, (_) {
+      if (!isClosed) validateSheet();
+    });
+    // Allow Full lifts the line's limit, so it changes the ceiling too.
+    _allowFullWorker = ever<bool>(allowFullSerials, (_) {
       if (!isClosed) validateSheet();
     });
   }
@@ -1659,6 +1664,7 @@ class StockEntryItemFormController extends ItemSheetControllerBase
     _targetRequest++;
     _suggestionRequest++;
     _serialWorker?.dispose();
+    _allowFullWorker?.dispose();
     disposeBarcodeListener();
     disposeAutoFillListener();
     super.onClose();

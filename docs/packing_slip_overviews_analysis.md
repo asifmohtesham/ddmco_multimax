@@ -378,7 +378,7 @@ themselves** (`PackingOverview.sharesLimit`): a line for 6 takes 6 belts, 6 buck
 6 loops and 6 tags, in any order. All rows of other groups are the goods and share one
 limit. Batch and rack stock still limit the row as well.
 
-- **Allow Full** goes past the limit.
+- **Allow Full** goes past the limit. Switching it rechecks the quantity already typed.
 - The limit is the same before the first goods are on the document. DN Qty differs
   there: a document of nothing but parts counts them all together as the goods, in Desk
   and in the Server Script `Delivery Note validates POS Upload Qty`.
