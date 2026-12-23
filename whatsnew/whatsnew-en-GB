@@ -1,1 +1,1 @@
-Dashboard: administrators now see a Backups card at the top, with the latest state of each ERP backup and of the weekly test restore. POS & Delivery Note Item Rate report: item images, the Variant Of item, and a Variant Of filter.
+Packing Slip: the total quantity of the slip now shows at the bottom of its Items tab, and on the expanded card in the list.
