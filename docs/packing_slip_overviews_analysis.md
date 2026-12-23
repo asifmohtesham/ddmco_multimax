@@ -385,6 +385,9 @@ ignore them. ERPNext still refuses over-packing against submitted slips. **[Code
 - Nothing was run on v15, on staging, or as an ordinary user.
 - Phase 3: the app's calculation and the Desk script gave the same result, line by
   line, for six live notes (one draft, five submitted, four with stranded drafts).
+  Both forms were opened on a Pixel 7 in the light theme, on one submitted and one
+  draft note. Dark theme, small screens, large text and a user without slip access
+  were covered by widget tests only.
 - The live dialog was read back from the ERP but not opened in Desk by the author.
 - Why `packed_qty` is 0 on the older notes was not investigated.
 - The live figures are a snapshot from 23 December 2026.

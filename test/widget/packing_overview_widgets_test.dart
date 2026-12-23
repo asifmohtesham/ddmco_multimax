@@ -247,6 +247,23 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('chips start under the title, level with each other', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _card(_line(packed: 24, cases: [2]), onCasesTap: () {}),
+      width: 1000,
+    );
+    double top(String label) => tester.getTopLeft(find.text(label)).dy;
+    expect(top('Case'), top('Packed Qty'));
+    expect(
+      tester.getTopLeft(find.text('POS Qty')).dx,
+      lessThan(40),
+      reason: 'not centred',
+    );
+  });
+
   testWidgets('no draft and no case chips when there are none', (tester) async {
     await _pump(tester, _card(_line(packed: 24)));
     expect(find.text('Packed Qty'), findsOneWidget);

@@ -240,7 +240,9 @@ class ItemGroupCard extends StatelessWidget {
                   // IG-1: Wrap replaces Row so that a 4th chip (Remaining)
                   // flows to a second run instead of overflowing the card
                   // Column's tight height constraint from IntrinsicHeight.
-                  Padding(
+                  // Full width: a shorter run would centre the whole block.
+                  Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.fromLTRB(12, 10, 16, 12),
                     child: Wrap(
                       spacing: 12,
@@ -345,12 +347,20 @@ class ItemGroupCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          // At the top of the tap area, level with the chips beside it.
           child: Row(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Flexible(child: chip),
-              const SizedBox(width: 2),
-              Icon(Icons.chevron_right, size: 16, color: context.accentText),
+              Padding(
+                padding: const EdgeInsets.only(left: 2, top: 8),
+                child: Icon(
+                  Icons.chevron_right,
+                  size: 16,
+                  color: context.accentText,
+                ),
+              ),
             ],
           ),
         ),
