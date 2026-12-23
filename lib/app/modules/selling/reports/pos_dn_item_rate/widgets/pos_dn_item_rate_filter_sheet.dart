@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/providers/api_provider.dart';
+import 'package:multimax/app/modules/global_widgets/async_action_buttons.dart';
 import 'package:multimax/app/modules/global_widgets/filter_focus.dart';
 import 'package:multimax/app/modules/global_widgets/link_search_sheet.dart';
 import 'package:multimax/app/modules/selling/reports/pos_dn_item_rate/pos_dn_item_rate_controller.dart';
+import 'package:multimax/app/modules/selling/reports/pos_dn_item_rate/pos_dn_linked_filters.dart';
 
 /// Opens the POS & DN Item Rate filter editor as a scrollable bottom sheet.
 /// Reads/writes the controller's reactive filter state; multi-select link
@@ -68,26 +73,188 @@ class _PosDnFilterSheetState extends State<_PosDnFilterSheet> {
         onSelected: (v) => c.addTo(c.posUploads, v),
       );
 
-  void _addCustomer() => _pickLink(
-        doctype: 'Customer',
+  // ── Linked filters ─────────────────────────────────────────────────────
+  // Customer Group ↔ Customer and Item Group ↔ Variant Of: each side limits
+  // the other's picker, and a group stands for itself and its sub-groups, as
+  // in the report.
+
+  final _trees = <PosDnLinkedFilter, Future<PosDnGroupTree?>>{};
+
+  /// What the last change of groups removed, shown under the list it left.
+  final _removedCustomers = <String>[].obs;
+  final _removedTemplates = <String>[].obs;
+
+  /// Counts the stale checks of each pair, so a slow one cannot overwrite a
+  /// later one.
+  final _staleChecks = <PosDnLinkedFilter, int>{};
+
+  RxList<String> _groupsOf(PosDnLinkedFilter pair) =>
+      pair == PosDnLinkedFilter.customers ? c.customerGroups : c.itemGroups;
+  RxList<String> _membersOf(PosDnLinkedFilter pair) =>
+      pair == PosDnLinkedFilter.customers ? c.customers : c.variantOfs;
+  RxList<String> _removedOf(PosDnLinkedFilter pair) =>
+      pair == PosDnLinkedFilter.customers
+          ? _removedCustomers
+          : _removedTemplates;
+
+  /// The group tree, read once for the sheet; a failed read is tried again.
+  Future<PosDnGroupTree?> _tree(PosDnLinkedFilter pair) {
+    final cached = _trees[pair];
+    if (cached != null) return cached;
+    final read = pair.loadTree(Get.find<ApiProvider>());
+    _trees[pair] = read;
+    read.then((tree) {
+      if (tree == null && identical(_trees[pair], read)) _trees.remove(pair);
+    });
+    return read;
+  }
+
+  /// The chosen groups with their sub-groups, for a member picker's filter.
+  Future<List<String>> _matchedGroups(PosDnLinkedFilter pair) async {
+    final groups = _groupsOf(pair).toList();
+    return PosDnLinkedFilter.matched(groups, await _tree(pair)).toList()
+      ..sort();
+  }
+
+  /// True while a stale check reads from the server: Run Report waits for it,
+  /// so the report never runs with a member that is about to be removed.
+  final _checking = false.obs;
+  int _runningChecks = 0;
+
+  /// Removes the members that can return no row with the chosen groups, and
+  /// says which. Nothing is removed unless both the members' groups and the
+  /// group tree were read: without the tree a member of a sub-group, which
+  /// the report does match, would look stale.
+  Future<void> _dropStale(PosDnLinkedFilter pair) async {
+    final check = (_staleChecks[pair] ?? 0) + 1;
+    _staleChecks[pair] = check;
+    final removed = _removedOf(pair)..clear();
+    final members = _membersOf(pair).toList();
+    if (_groupsOf(pair).isEmpty || members.isEmpty) return;
+    _runningChecks++;
+    _checking.value = true;
+    try {
+      final (groupsOfMembers, tree) = await () async {
+        final groupsOfMembers =
+            await pair.groupsOf(Get.find<ApiProvider>(), members);
+        if (groupsOfMembers.isEmpty) return (groupsOfMembers, null);
+        return (groupsOfMembers, await _tree(pair));
+      }()
+          .timeout(_staleCheckTimeout);
+      if (!mounted || _staleChecks[pair] != check || tree == null) return;
+      final stale = PosDnLinkedFilter.stale(
+        // The lists as they are now: either may have changed meanwhile. A
+        // member added since has no entry in the groups read, and is kept.
+        members: _membersOf(pair).toList(),
+        groups: _groupsOf(pair).toList(),
+        groupsOfMembers: groupsOfMembers,
+        tree: tree,
+      );
+      if (stale.isEmpty) return;
+      _membersOf(pair).removeWhere(stale.contains);
+      removed.assignAll(stale);
+    } on TimeoutException {
+      debugPrint('Linked filter check timed out: nothing removed');
+    } finally {
+      if (--_runningChecks == 0) _checking.value = false;
+    }
+  }
+
+  /// Run Report is held back for a check no longer than this.
+  static const _staleCheckTimeout = Duration(seconds: 6);
+
+  void _addMember(PosDnLinkedFilter pair, String value) {
+    _removedOf(pair).clear();
+    c.addTo(_membersOf(pair), value);
+  }
+
+  void _removeMember(PosDnLinkedFilter pair, String value) {
+    _removedOf(pair).clear();
+    c.removeFrom(_membersOf(pair), value);
+  }
+
+  void _removeGroup(PosDnLinkedFilter pair, String value) {
+    c.removeFrom(_groupsOf(pair), value);
+    _dropStale(pair);
+  }
+
+  /// Groups for [pair]. With members chosen, only the groups that hold one of
+  /// them (their own groups and the groups above); these are read once for
+  /// the picker and searched here. Every group if that read gives nothing.
+  Future<void> _addGroup(PosDnLinkedFilter pair, String title) async {
+    final members = _membersOf(pair).toList();
+    Future<List<String>>? holding;
+    await Get.bottomSheet(
+      LinkSearchSheet(
+        title: title,
+        onSearch: (q) async {
+          final api = Get.find<ApiProvider>();
+          if (members.isEmpty) {
+            return api.searchLinkOptions(pair.groupDoctype, query: q);
+          }
+          final groups = await (holding ??= () async {
+            final groupsOfMembers = await pair.groupsOf(api, members);
+            if (groupsOfMembers.isEmpty) return const <String>[];
+            return PosDnLinkedFilter.groupsHolding(
+                groupsOfMembers, await _tree(pair));
+          }());
+          if (groups.isEmpty) {
+            return api.searchLinkOptions(pair.groupDoctype, query: q);
+          }
+          final needle = q.trim().toLowerCase();
+          return [
+            for (final g in groups)
+              if (needle.isEmpty || g.toLowerCase().contains(needle)) g,
+          ];
+        },
+        onSelected: (v) {
+          c.addTo(_groupsOf(pair), v);
+          _dropStale(pair);
+        },
+      ),
+      isScrollControlled: true,
+    );
+  }
+
+  void _addCustomerGroup() =>
+      _addGroup(PosDnLinkedFilter.customers, 'Select Customer Group');
+
+  void _addItemGroup() =>
+      _addGroup(PosDnLinkedFilter.templates, 'Select Item Group');
+
+  /// Customers, only those in the chosen groups and their sub-groups when any
+  /// group is chosen.
+  Future<void> _addCustomer() async {
+    const pair = PosDnLinkedFilter.customers;
+    final narrowed = c.customerGroups.isNotEmpty;
+    Future<List<String>>? groups;
+    await Get.bottomSheet(
+      LinkSearchSheet(
         title: 'Select Customer',
-        onSelected: (v) => c.addTo(c.customers, v),
-      );
+        onSearch: (q) async => Get.find<ApiProvider>().searchLinkOptions(
+          'Customer',
+          query: q,
+          filters: narrowed
+              ? {
+                  'customer_group': [
+                    'in',
+                    await (groups ??= _matchedGroups(pair)),
+                  ],
+                }
+              : null,
+        ),
+        onSelected: (v) => _addMember(pair, v),
+      ),
+      isScrollControlled: true,
+    );
+  }
 
-  void _addCustomerGroup() => _pickLink(
-        doctype: 'Customer Group',
-        title: 'Select Customer Group',
-        onSelected: (v) => c.addTo(c.customerGroups, v),
-      );
-
-  void _addItemGroup() => _pickLink(
-        doctype: 'Item Group',
-        title: 'Select Item Group',
-        onSelected: (v) => c.addTo(c.itemGroups, v),
-      );
-
-  /// Template items, found by code or by name: the rows show both.
+  /// Template items, found by code or by name: the rows show both. With item
+  /// groups chosen, only templates in those groups and their sub-groups.
   Future<void> _addVariantOf() async {
+    const pair = PosDnLinkedFilter.templates;
+    final narrowed = c.itemGroups.isNotEmpty;
+    Future<List<String>>? groups;
     final names = <String, String>{};
     await Get.bottomSheet(
       LinkSearchSheet(
@@ -100,7 +267,14 @@ class _PosDnFilterSheetState extends State<_PosDnFilterSheet> {
               'Item',
               titleField: 'item_name',
               query: q,
-              filters: const {'has_variants': 1},
+              filters: {
+                'has_variants': 1,
+                if (narrowed)
+                  'item_group': [
+                    'in',
+                    await (groups ??= _matchedGroups(pair)),
+                  ],
+              },
             );
             for (final option in options) {
               if (option.hasDistinctTitle) names[option.name] = option.title;
@@ -113,7 +287,7 @@ class _PosDnFilterSheetState extends State<_PosDnFilterSheet> {
           }
         },
         subtitleOf: (code) => names[code],
-        onSelected: (v) => c.addTo(c.variantOfs, v),
+        onSelected: (v) => _addMember(pair, v),
       ),
       isScrollControlled: true,
     );
@@ -140,6 +314,8 @@ class _PosDnFilterSheetState extends State<_PosDnFilterSheet> {
               TextButton(
                 onPressed: () {
                   c.clearFilters();
+                  _removedCustomers.clear();
+                  _removedTemplates.clear();
                   setState(() {});
                 },
                 child: const Text('Clear Filters'),
@@ -161,33 +337,52 @@ class _PosDnFilterSheetState extends State<_PosDnFilterSheet> {
                   onAdd: _addPosUpload,
                   onRemove: (v) => c.removeFrom(c.posUploads, v),
                 )),
-                FilterFocusTarget(
-                  filterKey: 'customer',
-                  onActivate: _addCustomer,
-                  child: _MultiLinkSection(
-                  label: 'Customers',
-                  values: c.customers,
-                  onAdd: _addCustomer,
-                  onRemove: (v) => c.removeFrom(c.customers, v),
-                )),
+                // A group before its members: each narrows the other.
                 FilterFocusTarget(
                   filterKey: 'customer_group',
                   onActivate: _addCustomerGroup,
                   child: _MultiLinkSection(
                   label: 'Customer Groups',
                   values: c.customerGroups,
+                  narrowedBy: c.customers,
+                  narrowedHint: 'Only groups that hold a chosen customer',
                   onAdd: _addCustomerGroup,
-                  onRemove: (v) => c.removeFrom(c.customerGroups, v),
+                  onRemove: (v) =>
+                      _removeGroup(PosDnLinkedFilter.customers, v),
                 )),
                 FilterFocusTarget(
-                  filterKey: 'item_group',
-                  onActivate: _addItemGroup,
+                  filterKey: 'customer',
+                  onActivate: _addCustomer,
                   child: _MultiLinkSection(
-                  label: 'Item Groups',
-                  values: c.itemGroups,
-                  onAdd: _addItemGroup,
-                  onRemove: (v) => c.removeFrom(c.itemGroups, v),
+                  label: 'Customers',
+                  values: c.customers,
+                  narrowedBy: c.customerGroups,
+                  narrowedHint: 'Only customers in the chosen groups',
+                  removed: _removedCustomers,
+                  removedHint: 'Removed, not in the chosen groups',
+                  onAdd: _addCustomer,
+                  onRemove: (v) =>
+                      _removeMember(PosDnLinkedFilter.customers, v),
                 )),
+                // Read in the Obx so the hints follow the Variant Of filter:
+                // without it, item groups have nothing to narrow or be
+                // narrowed by.
+                Obx(() {
+                  final linked = c.offersVariantOfFilter;
+                  return FilterFocusTarget(
+                    filterKey: 'item_group',
+                    onActivate: _addItemGroup,
+                    child: _MultiLinkSection(
+                      label: 'Item Groups',
+                      values: c.itemGroups,
+                      narrowedBy: linked ? c.variantOfs : null,
+                      narrowedHint:
+                          'Only groups that hold variants of a chosen template',
+                      onAdd: _addItemGroup,
+                      onRemove: (v) =>
+                          _removeGroup(PosDnLinkedFilter.templates, v),
+                    ));
+                }),
                 Obx(() => !c.offersVariantOfFilter
                     ? const SizedBox.shrink()
                     : FilterFocusTarget(
@@ -197,8 +392,15 @@ class _PosDnFilterSheetState extends State<_PosDnFilterSheet> {
                           label: 'Variant Of',
                           addLabel: 'Add template item',
                           values: c.variantOfs,
+                          narrowedBy: c.itemGroups,
+                          narrowedHint:
+                              'Only templates in the chosen item groups',
+                          removed: _removedTemplates,
+                          removedHint:
+                              'Removed, no variants in the chosen item groups',
                           onAdd: _addVariantOf,
-                          onRemove: (v) => c.removeFrom(c.variantOfs, v),
+                          onRemove: (v) =>
+                              _removeMember(PosDnLinkedFilter.templates, v),
                         ))),
                 const SizedBox(height: 8),
 
@@ -259,9 +461,12 @@ class _PosDnFilterSheetState extends State<_PosDnFilterSheet> {
             top: false,
             child: SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
+              // Busy while a change of groups is checked against the server.
+              child: AsyncFilledButton(
+                busy: _checking,
                 icon: const Icon(Icons.play_arrow),
-                label: const Text('Run Report'),
+                label: 'Run Report',
+                loadingLabel: 'Checking filters…',
                 onPressed: () {
                   Navigator.of(context).pop();
                   c.runReport();
@@ -283,12 +488,26 @@ class _MultiLinkSection extends StatelessWidget {
   /// Defaults to "Add" and the label in lower case.
   final String? addLabel;
   final RxList<String> values;
+
+  /// Another filter that limits this one's picker while it has values;
+  /// [narrowedHint] says so under the label.
+  final RxList<String>? narrowedBy;
+  final String? narrowedHint;
+
+  /// Values a change in the other filter just removed from this one;
+  /// [removedHint] says why, before their names.
+  final RxList<String>? removed;
+  final String? removedHint;
   final VoidCallback onAdd;
   final ValueChanged<String> onRemove;
   const _MultiLinkSection({
     required this.label,
     this.addLabel,
     required this.values,
+    this.narrowedBy,
+    this.narrowedHint,
+    this.removed,
+    this.removedHint,
     required this.onAdd,
     required this.onRemove,
   });
@@ -303,6 +522,15 @@ class _MultiLinkSection extends StatelessWidget {
           Text(label,
               style:
                   const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          if (narrowedBy != null && narrowedHint != null)
+            Obx(() => narrowedBy!.isEmpty
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(narrowedHint!,
+                        style: TextStyle(
+                            fontSize: 12, color: context.scheme.textMuted)),
+                  )),
           Obx(() => Wrap(
                 spacing: 6,
                 runSpacing: 4,
@@ -313,6 +541,15 @@ class _MultiLinkSection extends StatelessWidget {
                         ))
                     .toList(),
               )),
+          if (removed != null && removedHint != null)
+            Obx(() => removed!.isEmpty
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('$removedHint: ${removed!.join(', ')}',
+                        style: TextStyle(
+                            fontSize: 12, color: context.warningInk)),
+                  )),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
