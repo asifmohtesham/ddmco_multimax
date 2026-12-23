@@ -79,7 +79,7 @@ void main() {
       expect(p.lines[1]!.packed, 24);
       expect(p.lines[1]!.cases, [1]);
       expect(p.lines[1]!.status, PackingStatus.packed);
-      expect(p.summary, 'Packed 72 of 72 · 2 cases');
+      expect(p.summary, 'Packed 72 of 72 · 2 Cases');
       expect(p.status, PackingStatus.packed);
       expect(p.slipNames, ['S1', 'S2']);
     });
@@ -89,7 +89,7 @@ void main() {
         _slip('S1', 0, 1, 'a', 12),
       ], 0);
       expect((p.packed, p.draft, p.status), (0, 12, PackingStatus.packing));
-      expect(p.summary, 'Packed 0 of 24 · 12 in draft slips · 1 case');
+      expect(p.summary, 'Packed 0 of 24 · 12 in Draft Packing Slips · 1 Case');
     });
 
     test(
@@ -156,7 +156,7 @@ void main() {
         _slip('S1', 1, 1, 'a', 12),
         _slip('S2', 1, 5, 'a', 12),
       ]);
-      expect(p.summary, 'Packed 24 of 24 · 2 cases');
+      expect(p.summary, 'Packed 24 of 24 · 2 Cases');
     });
 
     test("a row in dozens is converted to the line's pieces", () {
@@ -252,6 +252,31 @@ void main() {
     expect(label([]), isNull);
     expect(label([_slip('S1', 1, 2, 'a', 1)]), 'Case 2');
     expect(label([_slip('S1', 1, 1, 'a', 1, 4)]), '4 cases: 1–4');
+  });
+
+  test('a line names each slip holding it, with the slip\'s quantity', () {
+    final p = _pack(
+      [_pos(1, 120), _pos(2, 60)],
+      [_row('a', 1, 120), _row('b', 2, 60)],
+      [
+        _slip('S2', 0, 2, 'a', 40),
+        _slip('S1', 1, 1, 'a', 80),
+        _slip('S2', 0, 2, 'b', 60),
+        _slip('S3', 0, 3, 'b', 0, 6),
+      ],
+      0,
+    );
+    expect(
+      [for (final s in p.lines[1]!.slips) (s.label, s.draft)],
+      [('Case 1 · 80', false), ('Case 2 · 40', true)],
+    );
+    // A slip of several cases has one quantity for all of them.
+    expect(
+      [for (final s in p.lines[2]!.slips) s.label],
+      ['Case 2 · 60', 'Cases 3–6 · 0'],
+    );
+    expect(p.notStarted, 0);
+    expect(PackingStatus.packing.label, 'Packing in Draft');
   });
 
   test('a row reports its own packed and draft quantity', () {

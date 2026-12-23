@@ -10,6 +10,7 @@ import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
 import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/global_widgets/document_print_button.dart';
 import 'package:multimax/app/modules/global_widgets/realtime_sync_status_icon.dart';
+import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_field.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_layout.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_sheet.dart';
@@ -482,11 +483,7 @@ class _DetailsTabState extends State<_DetailsTab> {
           ctrl.linkedDocName.value.isNotEmpty) {
         final isDelivery =
             ctrl.linkedDocType.value == LinkedDocType.deliveryNote;
-        final label = isDelivery
-            ? (deliveryLink?.isDraft == true
-                  ? 'Draft Delivery Note'
-                  : 'Delivery Note')
-            : 'Stock Entry';
+        final label = isDelivery ? 'Delivery Note' : 'Stock Entry';
         final linkedName = ctrl.linkedDocName.value;
         linkedBanner = _StatusBanner(
           icon: isDelivery
@@ -494,7 +491,18 @@ class _DetailsTabState extends State<_DetailsTab> {
               : Icons.inventory_2_outlined,
           color: greenInk,
           text: '$label: $linkedName',
-          trailing: Icon(Icons.chevron_right, size: 16, color: greenInk),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isDelivery && deliveryLink != null)
+                StatusPill(
+                  status: deliveryLink.isDraft ? 'Draft' : 'Submitted',
+                  compact: true,
+                  wrapLabel: true,
+                ),
+              Icon(Icons.chevron_right, size: 16, color: greenInk),
+            ],
+          ),
           onTap: () {
             if (isDelivery) {
               Get.toNamed(
@@ -861,6 +869,46 @@ class _ItemsTabState extends State<_ItemsTab> {
           );
         }),
 
+        // ── On the Delivery Note or not ────────────────────────────────────
+        Obx(() {
+          // Read before the early return, so the chips appear with the note.
+          final active = ctrl.noteFilter.value;
+          ctrl.packing.value;
+          if (!ctrl.hasNoteSplit) return const SizedBox.shrink();
+          return SizedBox(
+            height: 48,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  for (final filter in NoteLineFilter.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text(
+                        '${filter.label} ${ctrl.noteFilterCount(filter)}',
+                      ),
+                      selected: active == filter,
+                      onSelected: (_) => ctrl.filterByNote(filter),
+                      selectedColor: cs.primaryContainer,
+                      checkmarkColor: cs.onPrimaryContainer,
+                      labelStyle: TextStyle(
+                        color: active == filter
+                            ? cs.onPrimaryContainer
+                            : cs.onSurfaceVariant,
+                        fontWeight: active == filter
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+
         // ── Linked-doc loading indicator ───────────────────────────────────────
         Obx(() {
           final isLoadingLinked = ctrl.isLoadingLinked.value;
@@ -898,6 +946,15 @@ class _ItemsTabState extends State<_ItemsTab> {
             final allItems = ctrl.posUpload.value?.items ?? [];
             final hasSearch = ctrl.searchQuery.value.isNotEmpty;
             final hasCase = ctrl.activeCaseFilter.value != null;
+            final packing = ctrl.packing.value;
+            // The lines left out of this view, one tap away.
+            final hidden =
+                ctrl.noteFilter.value == NoteLineFilter.onNote &&
+                    ctrl.hasNoteSplit &&
+                    !hasSearch &&
+                    !hasCase
+                ? ctrl.noteFilterCount(NoteLineFilter.notOnNote)
+                : 0;
 
             // Fix #7 — rich empty states
             if (items.isEmpty) {
@@ -951,9 +1008,22 @@ class _ItemsTabState extends State<_ItemsTab> {
                   16,
                   24 + MediaQuery.of(context).padding.bottom,
                 ),
-                itemCount: items.length,
+                itemCount: items.length + (hidden > 0 ? 2 : 1),
                 separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
+                  if (index == items.length && hidden > 0) {
+                    return _NotOnNoteRow(
+                      count: hidden,
+                      onTap: () => ctrl.filterByNote(NoteLineFilter.notOnNote),
+                    );
+                  }
+                  if (index >= items.length) {
+                    return _ItemsEnd(
+                      packing: packing == null || packing.hasNoSlips
+                          ? null
+                          : packing,
+                    );
+                  }
                   final item = items[index];
                   return Obx(() {
                     final allPsItems = ctrl.resolvedPsItems[item.idx] ?? [];
@@ -989,6 +1059,96 @@ class _ItemsTabState extends State<_ItemsTab> {
           }),
         ),
       ],
+    );
+  }
+}
+
+/// The lines that are not on the Delivery Note, folded into one row.
+class _NotOnNoteRow extends StatelessWidget {
+  const _NotOnNoteRow({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: cs.outlineVariant),
+      ),
+      color: cs.surfaceContainerLowest,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                const Flexible(
+                  child: StatusPill(
+                    status: 'Not on the Delivery Note',
+                    colorStatus: 'Disabled',
+                    wrapLabel: true,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '$count ${count == 1 ? 'line' : 'lines'}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: context.scheme.textMuted,
+                  ),
+                ),
+                const Spacer(),
+                Icon(Icons.chevron_right, size: 18, color: cs.onSurfaceVariant),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "End of list", with the packing totals of all lines when there are any.
+class _ItemsEnd extends StatelessWidget {
+  const _ItemsEnd({required this.packing});
+
+  final PackingOverview? packing;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final muted = context.scheme.textMuted;
+    final packing = this.packing;
+    const qty = PackingOverview.formatQty;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        children: [
+          Text('End of list', style: text.labelSmall?.copyWith(color: muted)),
+          if (packing != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              [
+                'DN Qty ${qty(packing.total)}',
+                if (packing.slipsRead)
+                  'Draft Packed Qty ${qty(packing.draft)}',
+                'Packed Qty ${qty(packing.packed)}',
+                if (packing.slipsRead) packing.casesCount,
+              ].join(' · '),
+              textAlign: TextAlign.center,
+              style: text.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -1122,15 +1282,6 @@ class _ItemCardState extends State<_ItemCard> {
           backgroundColor: Colors.blue.withValues(alpha: 0.12),
           foregroundColor: Colors.blue.shade700,
           isSpinner: true,
-        ),
-      );
-    } else if (packing?.casesLabel case final cases?) {
-      chips.add(
-        _InfoChip(
-          icon: Icons.inventory_outlined,
-          label: cases,
-          backgroundColor: cs.secondaryContainer,
-          foregroundColor: cs.onSecondaryContainer,
         ),
       );
     }

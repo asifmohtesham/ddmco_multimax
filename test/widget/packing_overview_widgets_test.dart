@@ -5,6 +5,7 @@ import 'package:multimax/main.dart';
 import 'package:multimax/app/data/models/delivery_note_model.dart';
 import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
+import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/shared/pos_upload/item_group_card.dart';
 import 'package:multimax/app/shared/pos_upload/packing_widgets.dart';
 
@@ -124,25 +125,35 @@ void main() {
             brightness: brightness,
           );
           final context = tester.element(find.byType(PackingSummaryBanner));
-          final box =
-              tester
-                      .widget<Container>(
-                        find.descendant(
-                          of: find.byType(PackingSummaryBanner),
-                          matching: find.byType(Container),
-                        ),
-                      )
-                      .decoration!
-                  as BoxDecoration;
-          final surface = Theme.of(context).scaffoldBackgroundColor;
-          final background = Color.alphaBlend(box.color!, surface);
-          for (final text in tester.widgetList<Text>(find.byType(Text))) {
-            expect(
-              _contrast(text.style!.color!, background),
-              greaterThanOrEqualTo(4.5),
-              reason: '"${text.data}" on the banner',
-            );
+          final surface = Theme.of(context).colorScheme.surface;
+          final pill = find.byType(StatusPill);
+          // The pill is checked in its own test; here, what sits on the card.
+          for (final element in find.byType(Text).evaluate()) {
+            if (find
+                .descendant(of: pill, matching: find.byWidget(element.widget))
+                .evaluate()
+                .isNotEmpty) {
+              continue;
+            }
+            final text = element.widget as Text;
+            final spans = <InlineSpan>[
+              if (text.textSpan case final span?) ...[
+                span,
+                ...?(span as TextSpan).children,
+              ],
+            ];
+            for (final ink in [
+              text.style?.color,
+              for (final span in spans) span.style?.color,
+            ].nonNulls) {
+              expect(
+                _contrast(ink, surface),
+                greaterThanOrEqualTo(4.5),
+                reason: '"${text.data ?? text.textSpan!.toPlainText()}"',
+              );
+            }
           }
+          expect(find.text(status.label), findsOneWidget);
           expect(
             _contrast(
               packingInk(context, status),
@@ -196,8 +207,12 @@ void main() {
       tester,
       PackingSummaryBanner(packing: _overview(PackingStatus.packing)),
     );
+    expect(find.text('Packing in Draft'), findsOneWidget);
+    expect(find.text('480 Packed'), findsOneWidget);
+    expect(find.text('120 in Draft Packing Slips'), findsOneWidget);
+    expect(find.text('960 Not Started'), findsOneWidget);
     expect(
-      find.text('Packed 480 of 1,560 · 120 in draft slips · 3 cases'),
+      find.text('of 1,560 on the Delivery Note · 3 Cases'),
       findsOneWidget,
     );
     expect(find.text('On more than one Packing Slip: case 2.'), findsOneWidget);
@@ -208,24 +223,54 @@ void main() {
   });
 
   testWidgets('line progress', (tester) async {
-    Future<void> shows(PackingLine line, String text) async {
+    Future<void> shows(PackingLine line, List<String> texts) async {
       await _pump(tester, PackingLineProgress(line: line, unit: 'Nos'));
-      expect(find.text(text), findsOneWidget);
+      for (final text in texts) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
     }
 
+    Color ink(String text) => tester.widget<Text>(find.text(text)).style!.color!;
+
+    await shows(_line(packed: 240, status: PackingStatus.packed), [
+      '240 Nos',
+      'DN Qty',
+      'Draft Packed Qty',
+      'Packed Qty',
+    ]);
+    expect(find.text('Over DN Qty'), findsNothing);
+    expect(ink('240'), AppColors.blue700, reason: 'submitted is blue');
+
     await shows(
-      _line(packed: 240, status: PackingStatus.packed),
-      '240 packed of 240 Nos',
+      PackingLine(
+        dnQty: 240,
+        packed: 0,
+        draft: 120,
+        cases: const [1, 2],
+        status: PackingStatus.packing,
+        unclear: false,
+        onNote: true,
+        slips: const [
+          PackingLineSlip(slip: 'S1', cases: [1], qty: 80, draft: true),
+          PackingLineSlip(slip: 'S2', cases: [2], qty: 40, draft: true),
+        ],
+      ),
+      ['120', 'Case 1 · 80', 'Case 2 · 40'],
     );
-    await shows(
-      _line(draft: 120, status: PackingStatus.packing),
-      '0 packed · 120 in draft of 240 Nos',
+    expect(ink('120'), AppColors.red700, reason: 'draft is red');
+    // Half of the bar is red, and it has a height.
+    final red = tester.getSize(
+      find.byWidgetPredicate(
+        (w) => w is ColoredBox && w.color == AppColors.red500,
+      ),
     );
-    await shows(
-      _line(packed: 252, status: PackingStatus.over),
-      '252 packed of 240 Nos · over DN Qty',
-    );
-    await shows(_line(unclear: true), 'Packed: check UOM');
+    expect((red.width, red.height), (180, 6));
+
+    await shows(_line(packed: 252, status: PackingStatus.over), [
+      '252',
+      'Over DN Qty',
+    ]);
+    await shows(_line(unclear: true), ['Packed Qty: Check UOM']);
   });
 
   testWidgets('card chips, and a tap on Cases', (tester) async {
@@ -239,7 +284,7 @@ void main() {
       ),
     );
     expect(find.text('Packed Qty'), findsOneWidget);
-    expect(find.text('In draft slips'), findsOneWidget);
+    expect(find.text('Draft Packed Qty'), findsOneWidget);
     expect(find.text('Cases (4)'), findsOneWidget);
     await tester.tap(find.text('1–4'));
     expect(taps, 1);
@@ -267,7 +312,7 @@ void main() {
   testWidgets('no draft and no case chips when there are none', (tester) async {
     await _pump(tester, _card(_line(packed: 24)));
     expect(find.text('Packed Qty'), findsOneWidget);
-    expect(find.text('In draft slips'), findsNothing);
+    expect(find.text('Draft Packed Qty'), findsNothing);
     expect(find.textContaining('Case'), findsNothing);
   });
 }

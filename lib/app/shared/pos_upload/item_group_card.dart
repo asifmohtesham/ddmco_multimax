@@ -32,7 +32,7 @@ class ItemGroupCard extends StatelessWidget {
   /// Override label for the scannedQty chip (default: 'Scanned').
   final String scannedQtyLabel;
 
-  /// When non-null, 'Packed Qty', 'In draft slips' and 'Cases' follow the
+  /// When non-null, 'Packed Qty', 'Draft Packed Qty' and 'Cases' follow the
   /// scanned chip (the last two only when there are any).
   final PackingLine? packing;
 
@@ -278,14 +278,16 @@ class ItemGroupCard extends StatelessWidget {
                             value: packing.unclear
                                 ? 'Check UOM'
                                 : '${NumberFormat('#,##0.##').format(packing.packed)} $unit',
-                            valueColor: packingInk(context, packing.status),
+                            valueColor: packing.status == PackingStatus.over
+                                ? packingInk(context, PackingStatus.over)
+                                : packedQtyInk(context, packing.packed),
                           ),
                           if (packing.draft != 0 && !packing.unclear)
                             _buildStatChip(
                               context: context,
-                              label: 'In draft slips',
+                              label: 'Draft Packed Qty',
                               value: '${NumberFormat('#,##0.##').format(packing.draft)} $unit',
-                              valueColor: packingInk(context, packing.status),
+                              valueColor: draftQtyInk(context, packing.draft),
                             ),
                         ],
                         _buildStatChip(

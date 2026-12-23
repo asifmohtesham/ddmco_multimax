@@ -161,13 +161,17 @@ Write these once as a pure function with no Desk calls, like the dialog's
 
 ### Packing status
 
-| Status | When | Colour |
-|---|---|---|
-| Not packed | Nothing in any slip | grey |
-| Packing | Not fully packed, but something is in draft slips | blue |
-| Part packed | 0 < Packed < DN Qty, nothing in drafts | orange |
-| Packed | Packed = DN Qty | green |
-| Over | Packed + In draft slips > DN Qty | red |
+| Status | Shown as | When | Colour |
+|---|---|---|---|
+| Not packed | Not Started | Nothing in any slip | grey |
+| Packing | Packing in Draft | Not fully packed, but something is in draft slips | red |
+| Part packed | Partly Packed | 0 < Packed < DN Qty, nothing in drafts | orange |
+| Packed | Packed | Packed = DN Qty | blue |
+| Over | Over DN Qty | Packed + In draft slips > DN Qty | red |
+
+The colours are Frappe's own since the redesign of 23 December 2026: a draft
+Packing Slip is red and a submitted one blue, so a quantity in draft slips is red
+and a packed quantity blue. Over is red as well and always carries its words.
 
 Check Over first. The dialog's **Status** column keeps its current meaning (DN
 against POS); packing colours only the Packed Qty figure.
@@ -369,6 +373,32 @@ ignore them. ERPNext still refuses over-packing against submitted slips. **[Code
 - Returns, and MX-/KX- uploads (Stock Entry), show no packing.
 - **Differs from Desk:** with several draft notes for one upload, the app shows the
   latest; Desk shows no packing.
+
+#### Presentation since the redesign (23 December 2026)
+
+The app follows the Desk section's redesign. The calculation did not change.
+
+- **Packing card** (`PackingSummaryBanner`, both forms): "Packing", the status
+  pill, a bar in three parts (packed blue, draft red, the rest grey) and
+  "24 Packed", "120 in Draft Packing Slips", "120 Not Started", "of 264 on the
+  Delivery Note · 2 Cases".
+- **POS Upload line** (`PackingLineProgress`): DN Qty, Draft Packed Qty and
+  Packed Qty as three figures, the same bar, and one pill per Packing Slip holding
+  the line: "Case 1 · 80", or "Cases 3–6 · 240" for a slip of several cases. The
+  quantity is the slip's, never split per case (rule 7). A pill is red while its
+  slip is a draft and blue once submitted. `PackingLine.slips` holds them.
+- **Delivery Note line card**: "In draft slips" is now "Draft Packed Qty".
+- **Linked note on the POS Upload**: "Delivery Note: MAT-DN-…" with a Draft or
+  Submitted pill, in place of "Draft Delivery Note: …".
+- **Items tab of the POS Upload**: chips "On Delivery Note N", "Not on Delivery
+  Note N" and "All N", shown only when the lines split both ways. The tab opens on
+  the lines that are on the note; the others fold into one row, "Not on the
+  Delivery Note · N lines", which opens them. A search looks through all lines. The
+  list ends with "End of list" and the totals of the three quantities and the cases.
+- **Title Case** for labels, pills and chips; sentence case for running phrases.
+- **Not in the app:** Variant Of under the line's name. A POS Upload line has no
+  item of its own; its items are the Delivery Note rows, listed when the card is
+  opened. Ref Code is a field of the line and shows under the name by default.
 
 ### 7.2 The picking limit of a POS Upload line
 

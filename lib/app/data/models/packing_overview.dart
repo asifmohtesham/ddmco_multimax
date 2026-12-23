@@ -66,7 +66,48 @@ class PackingSlipRow {
   static int _int(Object? value) => _double(value).toInt();
 }
 
-enum PackingStatus { notPacked, packing, partPacked, packed, over }
+enum PackingStatus {
+  notPacked('Not Started'),
+  packing('Packing in Draft'),
+  partPacked('Partly Packed'),
+  packed('Packed'),
+  over('Over DN Qty');
+
+  const PackingStatus(this.label);
+
+  /// As the pill shows it, in Desk and in the app.
+  final String label;
+}
+
+/// What one Packing Slip holds of a POS Upload line.
+class PackingLineSlip {
+  const PackingLineSlip({
+    required this.slip,
+    required this.cases,
+    required this.qty,
+    required this.draft,
+  });
+
+  final String slip;
+
+  /// The slip's case numbers, ascending; empty when it has none.
+  final List<int> cases;
+
+  /// Of this line, in its stock UOM. The total for the slip: a slip of several
+  /// cases does not say how much is in each.
+  final double qty;
+  final bool draft;
+
+  /// "Case 1 · 80", "Cases 3–6 · 240"; the slip's name without a case number.
+  String get label {
+    final where = switch (cases.length) {
+      0 => slip,
+      1 => 'Case ${cases.single}',
+      _ => 'Cases ${PackingOverview.ranges(cases)}',
+    };
+    return '$where · ${PackingOverview.formatQty(qty)}';
+  }
+}
 
 /// What is packed of one POS Upload line.
 class PackingLine {
@@ -78,7 +119,11 @@ class PackingLine {
     required this.status,
     required this.unclear,
     required this.onNote,
+    this.slips = const [],
   });
+
+  /// The slips holding this line, in case order.
+  final List<PackingLineSlip> slips;
 
   /// What [packed] is measured against, in the line's stock UOM and without
   /// Buckles, Loops and Tags.
@@ -254,6 +299,8 @@ class PackingOverview {
         own.draft += row.qty;
       }
       own.cases.addAll(row.cases);
+      (own.slips[row.slip] ??= _SlipShare(row.docstatus != 1, row.cases)).qty +=
+          row.qty;
       casesOfSlip.putIfAbsent(row.slip, () => row.cases);
     }
 
@@ -262,6 +309,7 @@ class PackingOverview {
       var dnQty = 0.0, packed = 0.0, draft = 0.0;
       var unclear = false, onNote = false;
       final cases = <int>{};
+      final ofSlip = <String, _SlipShare>{};
       for (final row in rows) {
         if (!_countsOn(pos.idx, row, onlyComponents)) continue;
         onNote = true;
@@ -276,6 +324,10 @@ class PackingOverview {
           packed += own.packed * factor;
           draft += own.draft * factor;
           cases.addAll(own.cases);
+          for (final MapEntry(key: slip, value: share) in own.slips.entries) {
+            (ofSlip[slip] ??= _SlipShare(share.draft, share.cases)).qty +=
+                share.qty * factor;
+          }
         }
       }
       dnQty = _round(dnQty);
@@ -286,6 +338,15 @@ class PackingOverview {
         packed: packed,
         draft: draft,
         cases: _sorted(cases),
+        slips: [
+          for (final MapEntry(key: slip, value: share) in ofSlip.entries)
+            PackingLineSlip(
+              slip: slip,
+              cases: share.cases,
+              qty: _round(share.qty),
+              draft: share.draft,
+            ),
+        ]..sort(_byCase),
         unclear: unclear,
         onNote: onNote,
         status: unclear
@@ -330,7 +391,9 @@ class PackingOverview {
           if (entry.value > 1) entry.key,
       ]),
       unmatchedRows: countedRows
-          .where((row) => row.dnDetail == null || !rowNames.contains(row.dnDetail))
+          .where(
+            (row) => row.dnDetail == null || !rowNames.contains(row.dnDetail),
+          )
           .length,
       ignoredDrafts: noteDocstatus == 0
           ? 0
@@ -345,13 +408,20 @@ class PackingOverview {
     );
   }
 
-  /// "Packed 480 of 1,560 · 120 in draft slips · 3 cases".
+  /// Of [total], in no slip at all.
+  double get notStarted => _round(math.max(0, total - packed - draft));
+
+  /// "3 Cases".
+  String get casesCount =>
+      '${cases.length} ${cases.length == 1 ? 'Case' : 'Cases'}';
+
+  /// "Packed 480 of 1,560 · 120 in Draft Packing Slips · 3 Cases".
   String get summary {
     if (hasNoSlips) return 'No Packing Slips';
     return [
       'Packed ${formatQty(packed)} of ${formatQty(total)}',
-      if (draft != 0) '${formatQty(draft)} in draft slips',
-      if (slipsRead) '${cases.length} ${cases.length == 1 ? 'case' : 'cases'}',
+      if (draft != 0) '${formatQty(draft)} in Draft Packing Slips',
+      if (slipsRead) casesCount,
     ].join(' · ');
   }
 
@@ -406,6 +476,13 @@ class PackingOverview {
 
   static List<int> _sorted(Iterable<int> numbers) => numbers.toList()..sort();
 
+  static int _byCase(PackingLineSlip a, PackingLineSlip b) {
+    final byCase = (a.cases.firstOrNull ?? 0).compareTo(
+      b.cases.firstOrNull ?? 0,
+    );
+    return byCase != 0 ? byCase : a.slip.compareTo(b.slip);
+  }
+
   /// Pcs and Nos are the same unit.
   static String _uom(String? uom) {
     final key = (uom ?? '').trim().toLowerCase();
@@ -444,4 +521,14 @@ class _RowPacking {
   double packed = 0;
   double draft = 0;
   final Set<int> cases = {};
+
+  /// By slip name, in the Delivery Note row's UOM.
+  final Map<String, _SlipShare> slips = {};
+}
+
+class _SlipShare {
+  _SlipShare(this.draft, this.cases);
+  final bool draft;
+  final List<int> cases;
+  double qty = 0;
 }

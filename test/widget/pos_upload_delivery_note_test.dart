@@ -424,7 +424,8 @@ void main() {
     await pumpForm(tester);
 
     _expectQuery(api.noteQueries.last, docstatus: 0, limit: 1);
-    expect(find.text('Draft Delivery Note: $_draft'), findsOneWidget);
+    expect(find.text('Delivery Note: $_draft'), findsOneWidget);
+    expect(find.text('Draft'), findsOneWidget);
   });
 
   testWidgets('dashboard resumes a draft only during preparation', (

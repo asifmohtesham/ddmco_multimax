@@ -93,7 +93,27 @@ List<Map<String, dynamic>> _slips() => [
   _slip('PS-2', 0, 2, 'row-2', 120),
 ];
 
-const _summary = 'Packed 24 of 264 · 120 in draft slips · 2 cases';
+/// What the Packing card says of [_slips].
+void _expectSummary({
+  String packed = '24 Packed',
+  String? draft = '120 in Draft Packing Slips',
+  String total = 'of 264 on the Delivery Note · 2 Cases',
+}) {
+  Finder inCard(String text) => find.descendant(
+    of: find.byType(PackingSummaryBanner),
+    matching: find.text(text),
+  );
+  expect(inCard(packed), findsOneWidget);
+  expect(
+    find.descendant(
+      of: find.byType(PackingSummaryBanner),
+      matching: find.textContaining('in Draft Packing Slips'),
+    ),
+    draft == null ? findsNothing : findsOneWidget,
+  );
+  if (draft != null) expect(inCard(draft), findsOneWidget);
+  expect(inCard(total), findsOneWidget);
+}
 
 class _PosApi extends FakeApiProvider {
   String upload = 'KA-1';
@@ -245,18 +265,15 @@ void main() {
     for (final brightness in Brightness.values) {
       testWidgets('summary and lines, ${brightness.name}', (tester) async {
         await openForm(tester, brightness: brightness);
-        expect(
-          find.descendant(
-            of: find.byType(PackingSummaryBanner),
-            matching: find.text(_summary),
-          ),
-          findsOneWidget,
-        );
+        _expectSummary();
+        expect(find.text('Packing in Draft'), findsOneWidget);
         expect(find.textContaining('items packed'), findsNothing);
 
         await openItems(tester);
-        expect(find.text('24 packed of 24 Nos'), findsOneWidget);
-        expect(find.text('0 packed · 120 in draft of 240 Nos'), findsOneWidget);
+        expect(find.text('Case 1 · 24'), findsOneWidget);
+        expect(find.text('Case 2 · 120'), findsOneWidget);
+        expect(find.text('240 Nos'), findsOneWidget);
+        expect(find.text('Draft Packed Qty'), findsNWidgets(2));
         expect(api.slipReads, 1, reason: 'one request for all slips');
         expect(tester.takeException(), isNull);
       });
@@ -276,13 +293,8 @@ void main() {
       ];
       PackingSlipProvider.notifyChanged('DN-1');
       await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.byType(PackingSummaryBanner),
-          matching: find.text('Packed 264 of 264 · 2 cases'),
-        ),
-        findsOneWidget,
-      );
+      _expectSummary(packed: '264 Packed', draft: '0 in Draft Packing Slips');
+      expect(find.text('Packed'), findsOneWidget);
       expect(api.slipReads, 2);
     });
 
@@ -291,13 +303,7 @@ void main() {
     ) async {
       api.slips = null;
       await openForm(tester);
-      expect(
-        find.descendant(
-          of: find.byType(PackingSummaryBanner),
-          matching: find.text('Packed 24 of 264'),
-        ),
-        findsOneWidget,
-      );
+      _expectSummary(draft: null, total: 'of 264 on the Delivery Note');
       expect(find.textContaining('could not be read'), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
       await openItems(tester);
@@ -321,7 +327,44 @@ void main() {
         findsOneWidget,
       );
       await openItems(tester);
-      expect(find.textContaining(' packed'), findsNothing);
+      expect(find.text('Packed Qty'), findsNothing);
+    });
+
+    testWidgets('lines not on the Delivery Note fold into one row', (
+      tester,
+    ) async {
+      api.note = _note()..['items'] = [(_note()['items'] as List).first];
+      api.slips = [_slip('PS-1', 1, 1, 'row-1', 24)];
+      await openForm(tester);
+      await openItems(tester);
+      expect(find.text('On Delivery Note 1'), findsOneWidget);
+      expect(find.text('Not on Delivery Note 1'), findsOneWidget);
+      expect(find.text('All 2'), findsOneWidget);
+      expect(find.text('Wallet'), findsOneWidget);
+      expect(find.text('Belt'), findsNothing);
+      expect(find.text('1 line'), findsOneWidget);
+      expect(find.text('End of list'), findsOneWidget);
+      expect(
+        find.text('DN Qty 24 · Draft Packed Qty 0 · Packed Qty 24 · 1 Case'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Not on the Delivery Note'));
+      await tester.pumpAndSettle();
+      expect(find.text('Belt'), findsOneWidget);
+      expect(find.text('Wallet'), findsNothing);
+
+      // A reload keeps the choice.
+      await Get.find<PosUploadFormController>().fetchPosUpload();
+      await tester.pumpAndSettle();
+      expect(find.text('Belt'), findsOneWidget);
+      expect(find.text('Wallet'), findsNothing);
+
+      // A search looks through every line.
+      await tester.enterText(find.byType(TextField), 'wal');
+      await tester.pumpAndSettle();
+      expect(find.text('Wallet'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a Stock Entry upload has no packing', (tester) async {
@@ -366,9 +409,9 @@ void main() {
     for (final brightness in Brightness.values) {
       testWidgets('summary and lines, ${brightness.name}', (tester) async {
         await openForm(tester, brightness: brightness);
-        expect(find.text(_summary), findsOneWidget);
+        _expectSummary();
         expect(find.text('Packed Qty'), findsNWidgets(2));
-        expect(find.text('In draft slips'), findsOneWidget);
+        expect(find.text('Draft Packed Qty'), findsOneWidget);
         expect(find.text('Case'), findsNWidgets(2));
         // DN Qty leaves the buckles out: 240, not 480.
         expect(find.text('480 Nos'), findsNothing);
@@ -460,7 +503,10 @@ void main() {
         1500,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Packed 24 of 264 · 1 case'), findsOneWidget);
+      _expectSummary(
+        draft: '0 in Draft Packing Slips',
+        total: 'of 264 on the Delivery Note · 1 Case',
+      );
     });
 
     testWidgets('without access to slips: packed_qty and no error', (
@@ -468,7 +514,7 @@ void main() {
     ) async {
       api.slipRows = null;
       await openForm(tester);
-      expect(find.text('Packed 24 of 264'), findsOneWidget);
+      _expectSummary(draft: null, total: 'of 264 on the Delivery Note');
       expect(find.text('Case'), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
     });
@@ -478,8 +524,11 @@ void main() {
     ) async {
       api.existingNote = _note(docstatus: 1);
       await openForm(tester);
-      expect(find.text('Packed 24 of 264 · 1 case'), findsOneWidget);
-      expect(find.text('In draft slips'), findsNothing);
+      _expectSummary(
+        draft: '0 in Draft Packing Slips',
+        total: 'of 264 on the Delivery Note · 1 Case',
+      );
+      expect(find.text('Draft Packed Qty'), findsNothing);
     });
 
     testWidgets('a return shows no packing and asks for none', (tester) async {

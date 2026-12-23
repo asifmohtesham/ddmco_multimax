@@ -41,6 +41,16 @@ String packingSlipCaseLabel(String psName, int? fromCaseNo, int? toCaseNo) {
       : 'Cases $fromCaseNo–$toCaseNo';
 }
 
+/// Which lines the Items tab lists, once the Delivery Note is read.
+enum NoteLineFilter {
+  onNote('On Delivery Note'),
+  notOnNote('Not on Delivery Note'),
+  all('All');
+
+  const NoteLineFilter(this.label);
+  final String label;
+}
+
 /// Represents a selectable case-range option in the case filter.
 class CaseOption {
   final String psName;
@@ -482,6 +492,34 @@ class PosUploadFormController extends GetxController
 
   /// Active case filter; null = no filter applied.
   var activeCaseFilter = Rxn<CaseOption>();
+
+  /// Lines on the Delivery Note, the others, or all. A search looks through
+  /// all of them.
+  final noteFilter = NoteLineFilter.all.obs;
+
+  /// The user picked [noteFilter]; a reload then keeps it.
+  bool _noteFilterPicked = false;
+
+  /// How many lines [filter] lists, before search and case filter.
+  int noteFilterCount(NoteLineFilter filter) {
+    final items = posUpload.value?.items ?? const <PosUploadItem>[];
+    final lines = packing.value?.lines;
+    if (lines == null || filter == NoteLineFilter.all) return items.length;
+    final onNote = items.where((i) => lines[i.idx]?.onNote == true).length;
+    return filter == NoteLineFilter.onNote ? onNote : items.length - onNote;
+  }
+
+  /// Whether the lines split into some on the Delivery Note and some not.
+  bool get hasNoteSplit =>
+      packing.value != null &&
+      noteFilterCount(NoteLineFilter.onNote) > 0 &&
+      noteFilterCount(NoteLineFilter.notOnNote) > 0;
+
+  void filterByNote(NoteLineFilter filter) {
+    _noteFilterPicked = true;
+    noteFilter.value = filter;
+    _applyFilters();
+  }
 
   /// All distinct case options built from packingSlips (ML/KA only).
   final caseOptions = <CaseOption>[].obs;
@@ -1122,6 +1160,8 @@ class PosUploadFormController extends GetxController
     final note = deliveryNote.value;
     final read = _slipLoader.rows.value;
     if (upload == null || note == null || read == null) {
+      // [noteFilter] stays: nothing is filtered without the lines, and a
+      // reload passes through here before the slips are read again.
       packing.value = null;
       packingSlips.clear();
       resolvedPsItems.clear();
@@ -1136,6 +1176,13 @@ class PosUploadFormController extends GetxController
       slips: read.rows,
       noteDocstatus: note.docstatus,
     );
+    // Open on the lines that are on the note; there is nothing to choose when
+    // all of them are, or none.
+    if (!hasNoteSplit) {
+      noteFilter.value = NoteLineFilter.all;
+    } else if (!_noteFilterPicked) {
+      noteFilter.value = NoteLineFilter.onNote;
+    }
     final slips = buildPackingSlips(
       rows: PackingOverview.counted(read.rows ?? const [], note.docstatus),
       note: note,
@@ -1210,6 +1257,7 @@ class PosUploadFormController extends GetxController
   void clearFilters() {
     searchQuery.value = '';
     activeCaseFilter.value = null;
+    if (hasNoteSplit) noteFilter.value = NoteLineFilter.all;
     _applyFilters();
   }
 
@@ -1222,6 +1270,16 @@ class PosUploadFormController extends GetxController
     if (q.isNotEmpty) {
       result = result
           .where((i) => i.itemName.toLowerCase().contains(q))
+          .toList();
+    }
+
+    // Delivery Note filter
+    final lines = packing.value?.lines;
+    final byNote = noteFilter.value;
+    if (q.isEmpty && lines != null && byNote != NoteLineFilter.all) {
+      final wanted = byNote == NoteLineFilter.onNote;
+      result = result
+          .where((i) => (lines[i.idx]?.onNote == true) == wanted)
           .toList();
     }
 
