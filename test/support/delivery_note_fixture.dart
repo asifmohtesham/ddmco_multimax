@@ -40,6 +40,19 @@ class FakeDeliveryNoteApi extends Fake implements ApiProvider {
   final creates = <Map<String, dynamic>>[];
   final pendingRacks = <String, Completer<RackWarehouseLookup>>{};
   Map<String, dynamic>? existingNote;
+  Map<String, dynamic>? posUpload;
+
+  /// Rows of the note's Packing Slips; null answers 403, as for a user who may
+  /// not read them.
+  List<Map<String, dynamic>>? slipRows = [];
+  int slipReads = 0;
+
+  @override
+  Future<Response> getPosUpload(String name) async => Response(
+    requestOptions: RequestOptions(),
+    statusCode: posUpload == null ? 404 : 200,
+    data: {'data': posUpload},
+  );
 
   @override
   Future<Response> getDeliveryNote(String name) async {
@@ -159,6 +172,22 @@ class FakeDeliveryNoteApi extends Fake implements ApiProvider {
     List<List<dynamic>>? orFilterTuples,
     String orderBy = 'modified desc',
   }) async {
+    if (doctype == 'Packing Slip') {
+      slipReads++;
+      final options = RequestOptions();
+      if (slipRows == null) {
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.badResponse,
+          response: Response(requestOptions: options, statusCode: 403),
+        );
+      }
+      return Response(
+        requestOptions: options,
+        statusCode: 200,
+        data: {'data': slipRows},
+      );
+    }
     expectSync(doctype, 'Warehouse');
     return Response(
       requestOptions: RequestOptions(),

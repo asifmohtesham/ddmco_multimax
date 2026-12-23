@@ -145,6 +145,7 @@ class DocItemCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     _PackedProgressBar(
                       packedQty: data.packedQty!,
+                      draftQty:  data.draftPackedQty,
                       dnQty:     data.qty,
                       uom:       data.uom,
                     ),
@@ -724,6 +725,7 @@ class _ArrowPairRow extends StatelessWidget {
 /// DocItemCard. Shows how much of the DN line qty has been packed.
 class _PackedProgressBar extends StatelessWidget {
   final double  packedQty;
+  final double  draftQty;
   final double  dnQty;
   final String? uom;
 
@@ -731,6 +733,7 @@ class _PackedProgressBar extends StatelessWidget {
 
   const _PackedProgressBar({
     required this.packedQty,
+    required this.draftQty,
     required this.dnQty,
     this.uom,
   });
@@ -746,7 +749,8 @@ class _PackedProgressBar extends StatelessWidget {
     final String label = isFullyPacked
         ? 'Fully packed'
         : 'Packed: ${_fmt.format(packedQty)}$uomSuffix'
-          ' / ${_fmt.format(dnQty)}$uomSuffix';
+          ' / ${_fmt.format(dnQty)}$uomSuffix'
+          '${draftQty > 0 ? ' · ${_fmt.format(draftQty)} in draft' : ''}';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

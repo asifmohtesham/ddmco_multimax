@@ -10,6 +10,9 @@ class DeliveryNote {
   final String? poNo;
   final double totalQty;
   final int docstatus;
+
+  /// Goods coming back (`is_return`); such a note is never packed.
+  final bool isReturn;
   final String? setWarehouse;
   final String? setTargetWarehouse;
   final String? company;
@@ -29,6 +32,7 @@ class DeliveryNote {
     this.poNo,
     required this.totalQty,
     required this.docstatus,
+    this.isReturn = false,
     this.setWarehouse,
     this.setTargetWarehouse,
     this.company,
@@ -54,6 +58,7 @@ class DeliveryNote {
       poNo: json['po_no'],
       totalQty: _parseDouble(json['total_qty']),
       docstatus: _parseInt(json['docstatus']),
+      isReturn: _parseInt(json['is_return']) != 0,
       setWarehouse: json['set_warehouse'],
       setTargetWarehouse: json['set_target_warehouse'],
       company: json['company'],
@@ -112,6 +117,7 @@ class DeliveryNote {
       poNo: poNo ?? this.poNo,
       totalQty: totalQty ?? this.totalQty,
       docstatus: docstatus ?? this.docstatus,
+      isReturn: isReturn,
       setWarehouse: setWarehouse ?? this.setWarehouse,
       setTargetWarehouse: setTargetWarehouse ?? this.setTargetWarehouse,
       company: company ?? this.company,
@@ -169,6 +175,10 @@ class DeliveryNoteItem {
   final String? soDetail;
   final double? conversionFactor;
 
+  /// Read only: the server derives both from [qty] and [conversionFactor].
+  final String? stockUom;
+  final double? stockQty;
+
   DeliveryNoteItem({
     this.name,
     required this.itemCode,
@@ -197,6 +207,8 @@ class DeliveryNoteItem {
     this.againstSalesOrder,
     this.soDetail,
     this.conversionFactor,
+    this.stockUom,
+    this.stockQty,
   });
 
   factory DeliveryNoteItem.fromJson(Map<String, dynamic> json) {
@@ -232,6 +244,10 @@ class DeliveryNoteItem {
       conversionFactor: json['conversion_factor'] == null
           ? null
           : DeliveryNote._parseDouble(json['conversion_factor']),
+      stockUom: json['stock_uom']?.toString(),
+      stockQty: json['stock_qty'] == null
+          ? null
+          : DeliveryNote._parseDouble(json['stock_qty']),
     );
   }
 
@@ -321,6 +337,11 @@ class DeliveryNoteItem {
       againstSalesOrder: againstSalesOrder ?? this.againstSalesOrder,
       soDetail: soDetail ?? this.soDetail,
       conversionFactor: conversionFactor ?? this.conversionFactor,
+      stockUom: stockUom,
+      // The saved figure does not follow an unsaved quantity or unit.
+      stockQty: qty == null && uom == null && conversionFactor == null
+          ? stockQty
+          : null,
     );
   }
 }

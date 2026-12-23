@@ -60,6 +60,9 @@ class ItemCardData {
   /// rendered immediately below the item headline in DocItemCard.
   final double? packedQty;
 
+  /// In draft packing slips, on top of [packedQty] (DN only).
+  final double draftPackedQty;
+
   // ── Pricing (suppressed in all factories — C11 — except Sales Order) ───────
 
   final double? rate;
@@ -101,6 +104,7 @@ class ItemCardData {
     this.uom,
     this.targetQty,
     this.packedQty,
+    this.draftPackedQty = 0,
     this.rate,
     this.amount,
     this.warehouse,
@@ -131,6 +135,7 @@ class ItemCardData {
       uom:            uom,
       targetQty:      targetQty,
       packedQty:      packedQty,
+      draftPackedQty: draftPackedQty,
       rate:           rate,
       amount:         amount,
       warehouse:      warehouse,
@@ -330,11 +335,16 @@ class ItemCardData {
   /// Maps a [DeliveryNoteItem] to [ItemCardData].
   ///
   /// C11: rate, amount, warehouse, warehouseLabel suppressed (null).
+  ///
+  /// [packing] is what the Packing Slips hold of this row; without it the row's
+  /// own `packed_qty` is shown, which knows submitted slips only.
   factory ItemCardData.fromDeliveryNoteItem(
     DeliveryNoteItem item, {
     int? index,
     required bool isEditable,
     bool isHighlighted = false,
+    bool showPacking = true,
+    ({double packed, double draft})? packing,
   }) {
     return ItemCardData(
       rowName:       item.name,
@@ -343,7 +353,8 @@ class ItemCardData {
       itemName:      item.itemName,
       variantOf:     item.customVariantOf,
       qty:           item.qty,
-      packedQty:     item.packedQty,
+      packedQty:     showPacking ? packing?.packed ?? item.packedQty : null,
+      draftPackedQty: packing?.draft ?? 0,
       // rate / amount suppressed — C11
       rate:          null,
       amount:        null,

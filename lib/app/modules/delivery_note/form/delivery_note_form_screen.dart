@@ -9,6 +9,7 @@ import 'package:multimax/app/modules/delivery_note/form/delivery_note_form_contr
 import 'package:multimax/app/shared/item_card/doc_item_card.dart';
 import 'package:multimax/app/shared/item_card/item_card_data.dart';
 import 'package:multimax/app/shared/pos_upload/item_group_card.dart';
+import 'package:multimax/app/shared/pos_upload/packing_widgets.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/global_widgets/doc_section_card.dart';
 import 'package:multimax/app/modules/global_widgets/doc_summary_row.dart';
@@ -355,6 +356,20 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
               onAssign: controller.openVoucherAssignment,
             ),
 
+          Obx(() {
+            final packing = controller.packing;
+            if (packing == null && !controller.packingSlips.isLoading.value) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: PackingSummaryBanner(
+                packing: packing,
+                failed: controller.packingSlips.rows.value?.failed ?? false,
+              ),
+            );
+          }),
+
           // ── Filters ──────────────────────────────────────────────────────
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -405,8 +420,9 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                   return const Center(
                       child: Text('No items to display.'));
                 }
-                return ListView.builder(
+                return _pullToRefresh(ListView.builder(
                   controller: controller.scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.only(
                       left: 8.0,
                       right: 8.0,
@@ -449,6 +465,8 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                           item,
                           isEditable:    isEditable,
                           isHighlighted: isHighlighted,
+                          showPacking:   controller
+                                  .deliveryNote.value?.isReturn != true,
                         ),
                         onTap: isEditable
                             ? () => controller.editItem(item)
@@ -466,19 +484,20 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                       )),
                     );
                   },
-                );
+                ));
               }
 
               // ── POS-grouped list ──────────────────────────────────────
               final posItems       = posUpload.items;
               final groupedDnItems = controller.groupedItems;
+              final dnQtyByLine    = controller.dnQtyByLine;
+              final overview       = controller.packing;
+              // "No Packing Slips" above the list says it for every line.
+              final packing =
+                  overview == null || overview.hasNoSlips ? null : overview;
 
               final filteredItems = posItems.where((posItem) {
-                final serialNumber = posItem.idx.toString();
-                final dnItemsForThisPosItem =
-                    groupedDnItems[serialNumber] ?? [];
-                final cumulativeQty = dnItemsForThisPosItem.fold(
-                    0.0, (sum, item) => sum + item.qty);
+                final cumulativeQty = dnQtyByLine[posItem.idx] ?? 0;
 
                 if (controller.itemFilter.value == 'Completed') {
                   return cumulativeQty >= posItem.quantity;
@@ -493,8 +512,9 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                     child: Text('No items match the filter.'));
               }
 
-              return ListView.builder(
+              return _pullToRefresh(ListView.builder(
                 controller: controller.scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.only(
                     left: 8.0,
                     right: 8.0,
@@ -513,10 +533,7 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                     controller.itemKeys[expansionKey] = GlobalKey();
                   }
 
-                  final cumulativeQty = dnItemsForThisPosItem.fold(
-                      0.0, (sum, item) => sum + item.qty);
-                  final cumulativePackedQty = dnItemsForThisPosItem.fold(
-                      0.0, (sum, item) => sum + (item.packedQty ?? 0.0));
+                  final line = packing?.lines[posItem.idx];
 
                   return Container(
                     key: controller.itemKeys[expansionKey],
@@ -526,13 +543,14 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                       itemName:        posItem.itemName,
                       rate:            posItem.rate,
                       totalQty:        posItem.quantity,
-                      scannedQty:      cumulativeQty,
+                      scannedQty:      dnQtyByLine[posItem.idx] ?? 0,
                       currency:        currency,
                       totalQtyLabel:   'POS Qty',
                       scannedQtyLabel: 'DN Qty',
                       unit:            posItem.quantityUnit,
                       rateUnit:        posItem.rateUnit,
-                      packedQty:       cumulativePackedQty,
+                      packing:         line?.onNote == true ? line : null,
+                      onCasesTap:      controller.openPackingSlips,
                       onToggle: () =>
                           controller.toggleInvoiceExpand(expansionKey),
                       children: dnItemsForThisPosItem
@@ -558,6 +576,8 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                             index:         groupIndex,
                             isEditable:    isEditable,
                             isHighlighted: isHighlighted,
+                            showPacking:   packing != null,
+                            packing:       packing?.ofRow(item),
                           ),
                           onTap: isEditable
                               ? () => controller.editItem(item)
@@ -577,7 +597,7 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                     ),
                   );
                 },
-              );
+              ));
             }),
           ),
 
@@ -639,6 +659,11 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
       return true;
     }).toList();
 
+    final overview = controller.packing;
+    final showPacking = overview == null
+        ? controller.deliveryNote.value?.isReturn != true
+        : !overview.hasNoSlips;
+
     // Rows not tied to any line of this order (e.g. added in desk) stay
     // visible and editable rather than silently disappearing.
     final details = so.lines.map((l) => l.soDetail).toSet();
@@ -657,8 +682,9 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
       );
     }
 
-    return ListView.builder(
+    return _pullToRefresh(ListView.builder(
       controller: controller.scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(left: 8, right: 8, top: 4, bottom: 80),
       itemCount: lines.length + orphans.length,
       itemBuilder: (context, index) {
@@ -666,7 +692,9 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
           final item = orphans[index - lines.length];
           return Obx(() => DocItemCard(
                 data: ItemCardData.fromDeliveryNoteItem(item,
-                    isEditable: isEditable),
+                    isEditable:  isEditable,
+                    showPacking: showPacking,
+                    packing:     overview?.ofRow(item)),
                 onTap:  isEditable ? () => controller.editItem(item) : null,
                 onEdit: isEditable ? () => controller.editItem(item) : null,
                 isLoadingEdit: controller.loadingForItemName.value == item.name,
@@ -706,6 +734,8 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                       item,
                       index:         entry.key,
                       isEditable:    isEditable,
+                      showPacking:   showPacking,
+                      packing:       overview?.ofRow(item),
                       isHighlighted:
                           controller.recentlyAddedItemCode.value == item.itemCode,
                     ),
@@ -719,8 +749,13 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
           ),
         );
       },
-    );
+    ));
   }
+
+  Widget _pullToRefresh(Widget list) => RefreshIndicator(
+        onRefresh: controller.refreshFromPull,
+        child: list,
+      );
 
   // ── Shared helpers ────────────────────────────────────────────────────────────
 

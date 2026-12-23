@@ -1,0 +1,256 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:multimax/app/data/constants/app_theme.dart';
+import 'package:multimax/main.dart';
+import 'package:multimax/app/data/models/delivery_note_model.dart';
+import 'package:multimax/app/data/models/packing_overview.dart';
+import 'package:multimax/app/data/models/pos_upload_model.dart';
+import 'package:multimax/app/shared/pos_upload/item_group_card.dart';
+import 'package:multimax/app/shared/pos_upload/packing_widgets.dart';
+
+double _contrast(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return ((x > y ? x : y) + 0.05) / ((x > y ? y : x) + 0.05);
+}
+
+PackingLine _line({
+  double dnQty = 240,
+  double packed = 0,
+  double draft = 0,
+  List<int> cases = const [],
+  PackingStatus status = PackingStatus.notPacked,
+  bool unclear = false,
+}) => PackingLine(
+  dnQty: dnQty,
+  packed: packed,
+  draft: draft,
+  cases: cases,
+  status: status,
+  unclear: unclear,
+  onNote: true,
+);
+
+/// 480 of 1,560 with 120 in draft, on three cases of which one is shared.
+PackingOverview _overview(PackingStatus status) {
+  final (packed, draft) = switch (status) {
+    PackingStatus.notPacked => (0.0, 0.0),
+    PackingStatus.packing => (480.0, 120.0),
+    PackingStatus.partPacked => (480.0, 0.0),
+    PackingStatus.packed => (1560.0, 0.0),
+    PackingStatus.over => (1600.0, 0.0),
+  };
+  PackingSlipRow slip(String name, int docstatus, int to, double qty) =>
+      PackingSlipRow.fromJson({
+        'name': name,
+        'docstatus': docstatus,
+        'from_case_no': 2,
+        'to_case_no': to,
+        'dn_detail': 'row',
+        'qty': qty,
+      });
+  final overview = PackingOverview.compute(
+    posItems: [
+      PosUploadItem.fromJson({'idx': 1, 'stock_qty': 1560, 'stock_uom': 'Nos'}),
+    ],
+    noteItems: [
+      DeliveryNoteItem.fromJson({
+        'name': 'row',
+        'item_code': 'A',
+        'custom_invoice_serial_number': '1',
+        'qty': 1560,
+        'uom': 'Nos',
+        'stock_uom': 'Nos',
+        'stock_qty': 1560,
+      }),
+    ],
+    slips: [slip('S1', 1, 4, packed), slip('S2', 0, 2, draft)],
+    noteDocstatus: 0,
+  );
+  expect(overview.status, status);
+  return overview;
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget child, {
+  Brightness brightness = Brightness.light,
+  double width = 360,
+  double textScale = 1,
+}) async {
+  tester.view.physicalSize = Size(width, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: brightness == Brightness.dark
+          ? buildAppTheme(AppScheme.dark, Brightness.dark)
+          : buildAppTheme(AppScheme.light, Brightness.light),
+      home: MediaQuery(
+        data: MediaQueryData(
+          size: Size(width, 900),
+          textScaler: TextScaler.linear(textScale),
+        ),
+        child: Scaffold(body: SingleChildScrollView(child: child)),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
+Widget _card(PackingLine line, {VoidCallback? onCasesTap}) => ItemGroupCard(
+  isExpanded: false,
+  serialNo: 4,
+  itemName: 'BELTS CASUAL 40MM',
+  rate: 0,
+  totalQty: 240,
+  scannedQty: 240,
+  totalQtyLabel: 'POS Qty',
+  scannedQtyLabel: 'DN Qty',
+  unit: 'Nos',
+  packing: line,
+  onCasesTap: onCasesTap,
+  onToggle: () {},
+  children: const [],
+);
+
+void main() {
+  for (final brightness in Brightness.values) {
+    group(brightness.name, () {
+      for (final status in PackingStatus.values) {
+        testWidgets('${status.name} is readable', (tester) async {
+          await _pump(
+            tester,
+            PackingSummaryBanner(packing: _overview(status)),
+            brightness: brightness,
+          );
+          final context = tester.element(find.byType(PackingSummaryBanner));
+          final box =
+              tester
+                      .widget<Container>(
+                        find.descendant(
+                          of: find.byType(PackingSummaryBanner),
+                          matching: find.byType(Container),
+                        ),
+                      )
+                      .decoration!
+                  as BoxDecoration;
+          final surface = Theme.of(context).scaffoldBackgroundColor;
+          final background = Color.alphaBlend(box.color!, surface);
+          for (final text in tester.widgetList<Text>(find.byType(Text))) {
+            expect(
+              _contrast(text.style!.color!, background),
+              greaterThanOrEqualTo(4.5),
+              reason: '"${text.data}" on the banner',
+            );
+          }
+          expect(
+            _contrast(
+              packingInk(context, status),
+              Theme.of(context).colorScheme.surface,
+            ),
+            greaterThanOrEqualTo(4.5),
+            reason: 'on a card',
+          );
+        });
+      }
+
+      testWidgets('fits a narrow screen with large text', (tester) async {
+        await _pump(
+          tester,
+          Column(
+            children: [
+              PackingSummaryBanner(
+                packing: _overview(PackingStatus.packing),
+                failed: true,
+              ),
+              PackingLineProgress(
+                line: _line(
+                  packed: 120,
+                  draft: 240,
+                  status: PackingStatus.over,
+                ),
+                unit: 'Nos',
+              ),
+              _card(
+                _line(
+                  packed: 1200,
+                  draft: 2400,
+                  cases: [for (var i = 1; i < 40; i += 2) i],
+                  status: PackingStatus.packing,
+                ),
+                onCasesTap: () {},
+              ),
+            ],
+          ),
+          brightness: brightness,
+          width: 320,
+          textScale: 2,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
+
+  testWidgets('the banner says what the figures need', (tester) async {
+    await _pump(
+      tester,
+      PackingSummaryBanner(packing: _overview(PackingStatus.packing)),
+    );
+    expect(
+      find.text('Packed 480 of 1,560 · 120 in draft slips · 3 cases'),
+      findsOneWidget,
+    );
+    expect(find.text('On more than one Packing Slip: case 2.'), findsOneWidget);
+
+    await _pump(tester, const PackingSummaryBanner(packing: null));
+    expect(find.text('Loading Packing Slips…'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('line progress', (tester) async {
+    Future<void> shows(PackingLine line, String text) async {
+      await _pump(tester, PackingLineProgress(line: line, unit: 'Nos'));
+      expect(find.text(text), findsOneWidget);
+    }
+
+    await shows(
+      _line(packed: 240, status: PackingStatus.packed),
+      '240 packed of 240 Nos',
+    );
+    await shows(
+      _line(draft: 120, status: PackingStatus.packing),
+      '0 packed · 120 in draft of 240 Nos',
+    );
+    await shows(
+      _line(packed: 252, status: PackingStatus.over),
+      '252 packed of 240 Nos · over DN Qty',
+    );
+    await shows(_line(unclear: true), 'Packed: check UOM');
+  });
+
+  testWidgets('card chips, and a tap on Cases', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var taps = 0;
+    await _pump(
+      tester,
+      _card(
+        _line(draft: 240, cases: [1, 2, 3, 4], status: PackingStatus.packing),
+        onCasesTap: () => taps++,
+      ),
+    );
+    expect(find.text('Packed Qty'), findsOneWidget);
+    expect(find.text('In draft slips'), findsOneWidget);
+    expect(find.text('Cases (4)'), findsOneWidget);
+    await tester.tap(find.text('1–4'));
+    expect(taps, 1);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    semantics.dispose();
+  });
+
+  testWidgets('no draft and no case chips when there are none', (tester) async {
+    await _pump(tester, _card(_line(packed: 24)));
+    expect(find.text('Packed Qty'), findsOneWidget);
+    expect(find.text('In draft slips'), findsNothing);
+    expect(find.textContaining('Case'), findsNothing);
+  });
+}

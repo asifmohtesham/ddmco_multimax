@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/modules/global_widgets/async_action_buttons.dart';
@@ -17,6 +18,7 @@ import 'package:multimax/app/modules/pos_upload/form/pos_upload_customer_note.da
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_item_fields.dart';
 import 'package:multimax/app/modules/global_widgets/workflow_action_sheet.dart';
 import 'package:multimax/app/modules/pos_upload/widgets/pos_upload_timeline.dart';
+import 'package:multimax/app/shared/pos_upload/packing_widgets.dart';
 
 class PosUploadFormScreen extends GetView<PosUploadFormController> {
   const PosUploadFormScreen({super.key});
@@ -461,7 +463,6 @@ class _DetailsTabState extends State<_DetailsTab> {
       final isDark = Theme.of(context).brightness == Brightness.dark;
       final orangeInk = isDark ? AppColors.orange300 : AppColors.orange700;
       final greenInk = isDark ? AppColors.green300 : AppColors.green700;
-      final blueInk = isDark ? AppColors.blue300 : AppColors.blue700;
       final deliveryLink = ctrl.linkedDeliveryNote.value;
       Widget? linkedBanner;
       if (ctrl.isLoadingLinked.value) {
@@ -509,26 +510,12 @@ class _DetailsTabState extends State<_DetailsTab> {
 
       // ── Packing Slip banner ───────────────────────────────────────────────
       Widget? psBanner;
-      if (ctrl.linkedDocType.value == LinkedDocType.deliveryNote) {
-        if (ctrl.isLoadingPackingSlips.value) {
-          psBanner = _StatusBanner(
-            icon: Icons.inventory_outlined,
-            color: blueInk,
-            text: 'Loading Packing Slips…',
-            isSpinning: true,
-          );
-        } else if (ctrl.packingSlips.isNotEmpty) {
-          final psCount = ctrl.packingSlips.length;
-          final psMatched = ctrl.resolvedPackingSlips.values
-              .where((v) => v != null)
-              .length;
-          psBanner = _StatusBanner(
-            icon: Icons.inventory_outlined,
-            color: cs.secondary,
-            text:
-                '$psCount Packing Slip${psCount == 1 ? '' : 's'} · $psMatched / ${ctrl.resolvedSerials.length} items packed',
-          );
-        }
+      final packing = ctrl.packing.value;
+      if (packing != null || ctrl.isLoadingPackingSlips.value) {
+        psBanner = PackingSummaryBanner(
+          packing: packing,
+          failed: ctrl.packingSlipsFailed,
+        );
       }
 
       return RefreshIndicator(
@@ -739,10 +726,7 @@ class _DetailsTabState extends State<_DetailsTab> {
       isLoadingPackingSlips: ctrl.isLoadingPackingSlips.value,
       packingSlipCount: slips.length,
       earliestPackingSlipCreation: earliestPsCreation,
-      packedItems: ctrl.resolvedPackingSlips.values
-          .where((v) => v != null)
-          .length,
-      totalSerials: ctrl.resolvedSerials.length,
+      packingSummary: ctrl.packing.value?.summary,
       deliveryDocInfo: ctrl.posDeliveryDocinfo.value,
     );
   }
@@ -974,6 +958,7 @@ class _ItemsTabState extends State<_ItemsTab> {
                   return Obx(() {
                     final allPsItems = ctrl.resolvedPsItems[item.idx] ?? [];
                     final cf = ctrl.activeCaseFilter.value;
+                    final packing = ctrl.packing.value;
                     final fields = ctrl.itemFields.state.value;
                     final layout = ctrl.itemLayout.layout.value;
                     final visiblePsItems = cf == null
@@ -991,9 +976,10 @@ class _ItemsTabState extends State<_ItemsTab> {
                       isLoadingPS: ctrl.isLoadingPackingSlips.value,
                       linkedDocType: ctrl.linkedDocType.value,
                       resolvedSerial: ctrl.resolvedSerials[item.idx],
-                      packingSlipInfo: ctrl.resolvedPackingSlips[item.idx],
+                      packing: packing == null || packing.hasNoSlips
+                          ? null
+                          : packing.lines[item.idx],
                       hasLinkedDoc: ctrl.resolvedSerials.isNotEmpty,
-                      dnQty: ctrl.resolvedDnQty[item.idx],
                       psItems: visiblePsItems,
                     );
                   });
@@ -1020,9 +1006,11 @@ class _ItemCard extends StatefulWidget {
   final bool isLoadingPS;
   final LinkedDocType linkedDocType;
   final String? resolvedSerial;
-  final PackingSlipInfo? packingSlipInfo;
+
+  /// What is packed of this line; null while loading and when the Delivery
+  /// Note has no Packing Slips.
+  final PackingLine? packing;
   final bool hasLinkedDoc;
-  final double? dnQty;
   final List<PsItemEntry> psItems;
 
   const _ItemCard({
@@ -1035,9 +1023,8 @@ class _ItemCard extends StatefulWidget {
     required this.isLoadingPS,
     required this.linkedDocType,
     required this.resolvedSerial,
-    required this.packingSlipInfo,
+    required this.packing,
     required this.hasLinkedDoc,
-    required this.dnQty,
     required this.psItems,
   });
 
@@ -1054,29 +1041,6 @@ class _ItemCardState extends State<_ItemCard> {
     if (old.psItems.isNotEmpty && widget.psItems.isEmpty) {
       _expanded = false;
     }
-  }
-
-  bool get _showProgressBar =>
-      widget.resolvedSerial != null &&
-      widget.resolvedSerial!.isNotEmpty &&
-      !widget.isLoadingPS &&
-      widget.psItems.isNotEmpty;
-
-  double get _packedQty => widget.psItems.fold(0.0, (s, e) => s + e.item.qty);
-
-  double? _progressRatioFor(double packedQty) {
-    final dq = widget.dnQty;
-    if (dq == null || dq == 0) return null;
-    return (packedQty / dq).clamp(0.0, 1.0);
-  }
-
-  String _progressLabelFor(double packedQty) {
-    final packed = PosUploadFormController.fmtQty(packedQty);
-    final dq = widget.dnQty;
-    final total = (dq != null && dq > 0)
-        ? PosUploadFormController.fmtQty(dq)
-        : '–';
-    return '$packed Packed / $total DN Qty';
   }
 
   @override
@@ -1133,7 +1097,7 @@ class _ItemCardState extends State<_ItemCard> {
       widget.item.itemName,
       style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
     );
-    final packedQty = _showProgressBar ? _packedQty : 0.0;
+    final packing = widget.packing?.onNote == true ? widget.packing : null;
 
     final chips = <Widget>[];
 
@@ -1160,32 +1124,13 @@ class _ItemCardState extends State<_ItemCard> {
           isSpinner: true,
         ),
       );
-    } else if (widget.packingSlipInfo != null) {
-      final from = widget.packingSlipInfo!.fromCaseNo;
-      final to = widget.packingSlipInfo!.toCaseNo;
-      final caseLabel = (from != null && to != null)
-          ? 'Cases $from – $to'
-          : (from != null ? 'Case $from' : widget.packingSlipInfo!.psName);
+    } else if (packing?.casesLabel case final cases?) {
       chips.add(
         _InfoChip(
           icon: Icons.inventory_outlined,
-          label: caseLabel,
+          label: cases,
           backgroundColor: cs.secondaryContainer,
           foregroundColor: cs.onSecondaryContainer,
-          tooltip: 'Packing Slip: ${widget.packingSlipInfo!.psName}',
-        ),
-      );
-    } else if (!widget.isLoadingPS &&
-        widget.linkedDocType == LinkedDocType.deliveryNote &&
-        widget.resolvedSerial != null &&
-        widget.resolvedSerial!.isNotEmpty) {
-      chips.add(
-        _InfoChip(
-          icon: Icons.inventory_outlined,
-          label: 'No PS',
-          backgroundColor: cs.errorContainer,
-          foregroundColor: cs.onErrorContainer,
-          tooltip: 'No matching Packing Slip found',
         ),
       );
     }
@@ -1261,22 +1206,15 @@ class _ItemCardState extends State<_ItemCard> {
                             ],
                           ],
                         ),
-                        if (_showProgressBar) ...[
+                        if (packing != null) ...[
                           const SizedBox(height: 4),
-                          LinearProgressIndicator(
-                            value: _progressRatioFor(packedQty),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _progressLabelFor(packedQty),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
+                          PackingLineProgress(
+                            line: packing,
+                            unit: widget.item.quantityUnit,
                           ),
                         ] else if (matchStatus != null) ...[
                           // Falls through to matchStatus (e.g. "Matched") while PS is loading
-                          // or when psItems is empty for this item.
+                          // and for lines without packing figures.
                           const SizedBox(height: 2),
                           Row(
                             children: [
@@ -1405,14 +1343,9 @@ class _ItemCardState extends State<_ItemCard> {
     final cs = theme.colorScheme;
     final psItem = entry.item;
 
-    final String caseLabel;
-    if (entry.fromCaseNo != null && entry.toCaseNo != null) {
-      caseLabel = 'Cases ${entry.fromCaseNo} – ${entry.toCaseNo}';
-    } else if (entry.fromCaseNo != null) {
-      caseLabel = 'Case ${entry.fromCaseNo}';
-    } else {
-      caseLabel = entry.psName;
-    }
+    final caseLabel = entry.isDraft
+        ? '${entry.caseLabel} · Draft'
+        : entry.caseLabel;
 
     final subParts = <String>[psItem.itemCode];
     if (psItem.customVariantOf != null && psItem.customVariantOf!.isNotEmpty) {
@@ -1619,12 +1552,14 @@ class _InfoChip extends StatelessWidget {
         children: [
           iconWidget,
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              color: foregroundColor,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                color: foregroundColor,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

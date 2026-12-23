@@ -1,7 +1,8 @@
 # Packing Slip data in the POS Upload and Delivery Note overviews
 
-Analysis, 23 December 2026. Phase 1 is live since 23 December 2026
-(`erp-scripts`, `delivery-note-pos-check/`). The other phases are not built.
+Analysis, 23 December 2026. Phases 1 and 2 (Desk) are live since 23 December 2026
+(`erp-scripts`). Phase 3 (the app) is built and tested but not released; section 7.1
+says how it works.
 
 **Question.** How can Packing Slips show, at a glance, what is packed and in which
 cases, on the Delivery Note's "POS Upload against Delivery Note" dialog, the Desk
@@ -116,11 +117,11 @@ About 9% of packed lines (1,164 of 12,471) span two or more cases; the highest i
 Case numbers need compact ranges (`1–4, 7`), and the per-line counts do not add up
 to the total.
 
-### 3.5 What the app shows today
+### 3.5 What the app showed before phase 3
 
-All **[Code]**. None of these were reproduced on a device.
+All **[Code]**, up to app 2.84.0. None of these were reproduced on a device.
 
-| Screen | Today | Problem |
+| Screen | Before | Problem |
 |---|---|---|
 | POS Upload form, item card | Progress bar "n Packed / n DN Qty", a case chip, expandable slip rows, a case filter | Adds draft and submitted slips together, including stranded drafts |
 | Same | Case chip | Shows the first slip only, and reads "Cases 1 – 1" for one case |
@@ -318,8 +319,8 @@ field's precision) and list sort order, so always pass `order_by`. **[Code]**
 | Phase | What | Where | App release |
 |---|---|---|---|
 | 1 (live) | Packed Qty, Cases and summary in the dialog; the same summary in the draft strip under the header | `erp-scripts`: Client Script `Delivery Note-Variant Of` | No |
-| 2 | Packing section on the POS Upload form | `erp-scripts`: `pos-upload-delivery/scripts/pos-upload.js` | No |
-| 3 | Corrected figures and cases on both app forms, one request instead of one per slip | App | Yes, MINOR |
+| 2 (live) | Packing section on the POS Upload form | `erp-scripts`: `pos-upload-delivery/scripts/pos-upload.js` | No |
+| 3 (built, not released) | Corrected figures and cases on both app forms, one request instead of one per slip | App | Yes, MINOR |
 
 - Phases 1 and 2 are separate Client Scripts and cannot share code, so the pure
   function is copied into both. Keep one test file that runs against both copies.
@@ -340,6 +341,35 @@ harmless today only because every `weight_uom` is empty. **[Code]**
 slips without their rows, so the form's "Remaining" and "Packed" figures appear to
 ignore them. ERPNext still refuses over-packing against submitted slips. **[Code]**
 
+### 7.1 Phase 3 in the app
+
+| Part | File |
+|---|---|
+| Calculation, the same rules as the Desk scripts | `lib/app/data/models/packing_overview.dart` |
+| The request | `PackingSlipProvider.getSlipRows` |
+| Loading and refreshing for a form | `lib/app/shared/pos_upload/packing_slip_loader.dart` |
+| Summary banner and line progress | `lib/app/shared/pos_upload/packing_widgets.dart` |
+| Delivery Note line card | `lib/app/shared/pos_upload/item_group_card.dart` |
+
+- **Keep the rules in step.** `test/unit/packing_overview_test.dart` repeats the
+  Desk cases (`delivery-note-pos-check/tests/run.cjs`) one by one. Change both.
+- **One request per Delivery Note**, as in section 6, plus the item, name and
+  country of each row for the expanded card and the export. A site without
+  `custom_country_of_origin` is asked again without it.
+- **Permissions.** A 403 is not an error: `packed_qty` is shown, without cases or
+  draft figures. Any other failure shows "Packing Slips could not be read" in the
+  banner.
+- **Refresh.** `PackingSlipProvider.notifyChanged` tells open forms that a slip of
+  their note was created, saved, or found changed on a reload. Pull to refresh reads
+  again; on a Delivery Note with unsaved rows it reads only the slips.
+- **DN Qty on the Delivery Note form** now follows Desk: in the line's stock UOM and
+  without Buckles, Loops and Tags. The Pending and Completed filters use it too.
+- **The POS Upload export** takes its rows by `dn_detail` as well, so slips without
+  `custom_po_no` are included, and stranded drafts are not.
+- Returns, and MX-/KX- uploads (Stock Entry), show no packing.
+- **Differs from Desk:** with several draft notes for one upload, the app shows the
+  latest; Desk shows no packing.
+
 ## 8. Decisions (23 December 2026)
 
 | # | Question | Decision |
@@ -352,7 +382,9 @@ ignore them. ERPNext still refuses over-packing against submitted slips. **[Code
 
 ## 9. Not verified
 
-- Nothing was run on v15, on staging, as an ordinary user, or on a device.
+- Nothing was run on v15, on staging, or as an ordinary user.
+- Phase 3: the app's calculation and the Desk script gave the same result, line by
+  line, for six live notes (one draft, five submitted, four with stranded drafts).
 - The live dialog was read back from the ERP but not opened in Desk by the author.
 - Why `packed_qty` is 0 on the older notes was not investigated.
 - The live figures are a snapshot from 23 December 2026.
