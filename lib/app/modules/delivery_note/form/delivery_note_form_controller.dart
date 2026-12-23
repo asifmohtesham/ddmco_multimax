@@ -675,13 +675,6 @@ class DeliveryNoteFormController extends GetxController
     );
   }
 
-  double remainingQtyForSerial(String serial) {
-    final cap = posQtyCapForSerial(serial);
-    if (cap == double.infinity) return double.infinity;
-    final used = scannedQtyForSerial(serial);
-    return (cap - used).clamp(0.0, cap);
-  }
-
   // ── Item sheet orchestration ──────────────────────────────────────────────
   Future<void> _openItemSheet({
     required String itemCode,

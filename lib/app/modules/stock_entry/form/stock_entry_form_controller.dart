@@ -1091,17 +1091,19 @@ class StockEntryFormController extends GetxController
     String uniqueId, double qty, String? batch,
     String? sourceRack, String? targetRack,
     String? sWarehouse, String? tWarehouse, String? serial, {
+    String? itemGroup,
     bool bypassPosCap = false,
   }) {
     final items = stockEntry.value?.items.toList() ?? [];
     final idx   = items.indexWhere((i) => i.name == uniqueId);
     if (idx == -1) return;
+    itemGroup ??= items[idx].itemGroup;
 
     final resolvedSerial = serial ?? '0';
     if (resolvedSerial != '0' && posUpload.value != null && !bypassPosCap) {
       final cap           = posQtyCapForSerial(resolvedSerial);
       final othersQty     = scannedQtyForSerial(resolvedSerial,
-          excludeItemName: uniqueId, itemGroup: items[idx].itemGroup);
+          excludeItemName: uniqueId, itemGroup: itemGroup);
       final currentRowQty = items[idx].qty;
 
       if (othersQty + qty > cap) {
@@ -1123,7 +1125,7 @@ class StockEntryFormController extends GetxController
       itemCode:   existing.itemCode,
       qty:        qty,
       basicRate:  existing.basicRate,
-      itemGroup:  existing.itemGroup,
+      itemGroup:  itemGroup,
       customVariantOf: existing.customVariantOf,
       batchNo:    batch,
       itemName:   existing.itemName,
@@ -1195,7 +1197,7 @@ class StockEntryFormController extends GetxController
         itemCode:   currentItemCode,
         qty:        existing.qty + qty,
         basicRate:  existing.basicRate,
-        itemGroup:  existing.itemGroup,
+        itemGroup:  itemGroup ?? existing.itemGroup,
         customVariantOf: currentVariantOf,
         batchNo:    batch,
         itemName:   currentItemName,

@@ -140,13 +140,19 @@ void main() {
       _row('BUCKLE-A', 'Buckles', 2),
       _row('BUCKLE-B', 'Buckles', 1),
     ]);
-    double edit(double qty) {
-      entry.updateItem('BUCKLE-A', qty, null, null, null, null, null, '1');
+    double edit(double qty, {String? group}) {
+      entry.updateItem(
+        'BUCKLE-A', qty, null, null, null, null, null, '1',
+        itemGroup: group,
+      );
       return entry.stockEntry.value!.items[1].qty;
     }
 
     expect(edit(6), 2, reason: 'refused');
     expect(edit(5), 5);
+    // An Item regrouped since the row was saved counts as what it is now.
+    expect(edit(6, group: 'Tags'), 6);
+    expect(entry.stockEntry.value!.items[1].itemGroup, 'Tags');
     await tester.pumpAndSettle();
   });
 
@@ -189,7 +195,16 @@ void main() {
     expect(sheet.effectiveMaxQty, 4);
     expect(sheet.serialDropdownItems.first.isFull, isFalse);
     expect(sheet.sumQtyUsedForSerial('1'), 2);
-    sheet.itemGroup.value = 'Belts';
+    sheet
+      ..itemGroup.value = 'Belts'
+      ..editingItemName.value = 'BELT';
+    expect(sheet.effectiveMaxQty, 6);
+    expect(
+      sheet.serialDropdownItems.first.isFull,
+      isFalse,
+      reason: 'the edited row does not fill its own line',
+    );
+    sheet.editingItemName.value = null;
     expect(sheet.effectiveMaxQty, 0);
     expect(sheet.serialDropdownItems.first.isFull, isTrue);
   });

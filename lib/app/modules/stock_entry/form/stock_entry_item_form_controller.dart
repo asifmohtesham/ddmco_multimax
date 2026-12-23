@@ -415,7 +415,11 @@ class StockEntryItemFormController extends ItemSheetControllerBase
     if (posItem == null) return null;
 
     final remaining =
-        _parent.remainingQtyForSerial(serial, itemGroup: itemGroup.value);
+        _parent.remainingQtyForSerial(
+          serial,
+          excludeItemName: editingItemName.value,
+          itemGroup: itemGroup.value,
+        );
     // Use remainingQtyForSerial (cap − scanned) so that isFull triggers
     // correctly when Qty = Used and Pending = 0.
     // posItemQtyForSerial returns only the cap; it does NOT subtract
@@ -445,8 +449,7 @@ class StockEntryItemFormController extends ItemSheetControllerBase
   // ── SerialFieldMixin: sum of all committed rows for this serial ────────────
   //
   // Walks the parent SE's in-memory items list synchronously — no API call.
-  // Includes the row currently being edited (savedQtyForRow subtracts it
-  // back out in computeLiveRemaining to avoid double-counting).
+  // [excludeRowId] leaves out the row being edited.
   @override
   double sumQtyUsedForSerial(String serial, {String? excludeRowId}) {
     return _parent.scannedQtyForSerial(
@@ -1587,6 +1590,7 @@ class StockEntryItemFormController extends ItemSheetControllerBase
         _parent.updateItem(
           rowId, row.qty, row.batchNo, row.rack, row.toRack,
           row.sWarehouse, row.tWarehouse, serial,
+          itemGroup: itemGroup.value,
           bypassPosCap: allowFullSerials.value,
         );
       } else {
