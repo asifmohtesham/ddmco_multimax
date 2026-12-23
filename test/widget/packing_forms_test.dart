@@ -382,6 +382,65 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    const mismatch = 'Straps 240, buckles 200. They must match before packing.';
+    Map<String, dynamic> strapsNote({int docstatus = 0, int buckles = 200}) {
+      final note = _note(docstatus: docstatus);
+      final rows = note['items'] as List;
+      (rows[1] as Map)['item_group'] = 'Straps';
+      (rows[2] as Map)['qty'] = buckles;
+      (rows[2] as Map)['stock_qty'] = buckles;
+      return note;
+    }
+
+    for (final brightness in Brightness.values) {
+      testWidgets('warns when straps and buckles differ, ${brightness.name}', (
+        tester,
+      ) async {
+        api.existingNote = strapsNote();
+        await openForm(
+          tester,
+          brightness: brightness,
+          size: const Size(320, 1400),
+          textScale: 1.6,
+        );
+        expect(find.text(mismatch), findsOneWidget);
+        final dark = brightness == Brightness.dark;
+        expect(
+          tester.widget<Text>(find.text(mismatch)).style?.color,
+          dark ? AppColors.orange300 : AppColors.orange700,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('the warning follows an edit of the note', (tester) async {
+      api.existingNote = strapsNote();
+      await openForm(tester);
+      expect(find.text(mismatch), findsOneWidget);
+      final form = Get.find<DeliveryNoteFormController>();
+      final note = form.deliveryNote.value!;
+      form.deliveryNote.value = note.copyWith(
+        items: [
+          for (final row in note.items)
+            row.itemGroup == 'Buckles' ? row.copyWith(qty: 240) : row,
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(mismatch), findsNothing);
+    });
+
+    for (final (name, note) in [
+      ('when they match', strapsNote(buckles: 240)),
+      ('on a submitted note', strapsNote(docstatus: 1)),
+    ]) {
+      testWidgets('no warning $name', (tester) async {
+        api.existingNote = note;
+        await openForm(tester);
+        expect(find.text('Packed Qty'), findsWidgets);
+        expect(find.textContaining('must match'), findsNothing);
+      });
+    }
+
     testWidgets("a tap on Case opens the note's slips", (tester) async {
       await openForm(tester);
       await tester.tap(find.text('Case').first);

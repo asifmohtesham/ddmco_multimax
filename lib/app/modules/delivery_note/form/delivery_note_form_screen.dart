@@ -8,6 +8,7 @@ import 'package:multimax/app/modules/global_widgets/inline_banner.dart';
 import 'package:multimax/app/modules/delivery_note/form/delivery_note_form_controller.dart';
 import 'package:multimax/app/shared/item_card/doc_item_card.dart';
 import 'package:multimax/app/shared/item_card/item_card_data.dart';
+import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
 import 'package:multimax/app/shared/pos_upload/item_group_card.dart';
 import 'package:multimax/app/shared/pos_upload/packing_widgets.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
@@ -551,6 +552,11 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                       rateUnit:        posItem.rateUnit,
                       packing:         line?.onNote == true ? line : null,
                       onCasesTap:      controller.openPackingSlips,
+                      // A submitted note can no longer be put right.
+                      warning: isEditable
+                          ? strapBuckleWarning(
+                              dnItemsForThisPosItem, serialNumber)
+                          : null,
                       onToggle: () =>
                           controller.toggleInvoiceExpand(expansionKey),
                       children: dnItemsForThisPosItem

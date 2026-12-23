@@ -392,6 +392,14 @@ Until 2.85.0 the limit counted the parts, and a full line had no limit at all. T
 Stock Entry form has its own limit, which still counts every row on the line.
 Tests: `test/unit/delivery_note_line_limit_test.dart`.
 
+### 7.3 Straps and buckles that do not match
+
+A draft Delivery Note shows "Straps 240, buckles 200. They must match before packing."
+on the card of a line that has both, in different quantities. It only informs: the row
+can still be saved and the note submitted. The rule is the one that blocks packing
+(`ps_serial_balance.dart`), so a line with only straps or only buckles gets no warning,
+and quantities are compared as entered, without converting units.
+
 ## 8. Decisions (23 December 2026)
 
 | # | Question | Decision |

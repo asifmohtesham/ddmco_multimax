@@ -57,6 +57,9 @@ class ItemGroupCard extends StatelessWidget {
   /// when it differs from [unit]; null shows the bare rate.
   final String? rateUnit;
 
+  /// Something the user should put right on this line; shown below the figures.
+  final String? warning;
+
   const ItemGroupCard({
     super.key,
     required this.isExpanded,
@@ -77,6 +80,7 @@ class ItemGroupCard extends StatelessWidget {
     this.posUploadQtyLabel = 'POS Upload Qty',
     this.unit = 'pcs',
     this.rateUnit,
+    this.warning,
   });
 
   /// Returns a short display symbol for common ISO codes;
@@ -302,6 +306,32 @@ class ItemGroupCard extends StatelessWidget {
                       ],
                     ),
                   ),
+
+                  if (warning case final warning?)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 16, 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 16,
+                            color: orangeInk,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              warning,
+                              style: TextStyle(
+                                color: orangeInk,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
 
                   // ── Collapsible child items ─────────────────────────────
                   AnimatedSize(
