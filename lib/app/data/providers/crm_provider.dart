@@ -1,0 +1,135 @@
+import 'package:dio/dio.dart';
+import 'package:get/get.dart' hide Response;
+import 'package:multimax/app/data/models/crm_activity.dart';
+import 'package:multimax/app/data/models/crm_json.dart';
+import 'package:multimax/app/data/models/crm_status.dart';
+import 'package:multimax/app/data/models/user_model.dart';
+import 'package:multimax/app/data/providers/api_provider.dart';
+
+/// Every request of the CRM module, to the Frappe CRM app's own DocTypes and
+/// methods. Errors are left to the caller.
+class CrmProvider {
+  final ApiProvider _api = Get.find<ApiProvider>();
+  final _statuses = <String, List<CrmStatus>>{};
+
+  static const lead = 'CRM Lead';
+  static const deal = 'CRM Deal';
+  static const task = 'CRM Task';
+  static const note = 'FCRM Note';
+  static const callLog = 'CRM Call Log';
+
+  Future<Response> list(
+    String doctype, {
+    required List<String> fields,
+    int limit = 20,
+    int limitStart = 0,
+    Map<String, dynamic>? filters,
+    Map<String, dynamic>? orFilters,
+    String orderBy = 'modified desc',
+  }) => _api.getDocumentList(
+    doctype,
+    fields: fields,
+    limit: limit,
+    limitStart: limitStart,
+    filters: filters,
+    orFilters: orFilters,
+    orderBy: orderBy,
+  );
+
+  Future<Response> get(String doctype, String name) =>
+      _api.getDocument(doctype, name);
+
+  Future<Response> create(String doctype, Map<String, dynamic> data) =>
+      _api.createDocument(doctype, data);
+
+  Future<Response> update(
+    String doctype,
+    String name,
+    Map<String, dynamic> data,
+  ) => _api.updateDocument(doctype, name, data);
+
+  Future<Response> delete(String doctype, String name) =>
+      _api.deleteDocument(doctype, name);
+
+  /// The stages of [doctype], in the order set in Desk.
+  Future<List<CrmStatus>> statuses(String doctype) async {
+    final known = _statuses[doctype];
+    if (known != null) return known;
+    final response = await list(
+      '$doctype Status',
+      fields: const ['name', 'color', 'type', 'position'],
+      limit: 0,
+      orderBy: 'position asc',
+    );
+    return _statuses[doctype] = crmRows(
+      _data(response),
+    ).map(CrmStatus.fromJson).toList();
+  }
+
+  Future<List<String>> lostReasons() async {
+    final response = await list(
+      'CRM Lost Reason',
+      fields: const ['name'],
+      limit: 0,
+      orderBy: 'name asc',
+    );
+    return [for (final row in crmRows(_data(response))) crmText(row['name'])];
+  }
+
+  Future<CrmTimeline> timeline(String name) async => CrmTimeline.fromMessage(
+    _message(
+      await _api.callMethod(
+        'crm.api.activities.get_activities',
+        params: {'name': name},
+      ),
+    ),
+  );
+
+  /// The deal made from [lead], or the one it already became. Older versions
+  /// make a second deal unless told to return the existing one.
+  Future<String> convertToDeal(String lead) async => crmText(
+    _message(
+      await _api.callMethodPost(
+        'crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal',
+        params: {'lead': lead, 'if_converted': 'Return Existing'},
+      ),
+    ),
+  );
+
+  /// Creates a deal with its organisation and contact; returns its name. The
+  /// server declares `doc` as a dict, so the body must be JSON.
+  Future<String> createDeal(Map<String, dynamic> doc) async => crmText(
+    _message(
+      await _api.callMethodPost(
+        'crm.fcrm.doctype.crm_deal.crm_deal.create_deal',
+        params: {'doc': doc},
+        jsonBody: true,
+      ),
+    ),
+  );
+
+  /// The people a record can be given to: those with a CRM role.
+  Future<List<User>> crmUsers() async {
+    final message = _message(
+      await _api.callMethod('crm.api.session.get_users'),
+    );
+    final rows = message is List && message.length > 1 ? message[1] : null;
+    return [
+      for (final row in crmRows(rows))
+        // Roles come as plain names here, which User.fromJson does not read.
+        User.fromJson(row..remove('roles')),
+    ];
+  }
+
+  /// The signed-in user's own mobile number, or blank.
+  Future<String> mobileOf(String user) async {
+    final response = await get('User', user);
+    final data = _data(response);
+    return data is Map ? crmText(data['mobile_no']) : '';
+  }
+
+  static Object? _data(Response response) =>
+      response.data is Map ? response.data['data'] : null;
+  static Object? _message(Response response) =>
+      response.data is Map ? response.data['message'] : null;
+}
