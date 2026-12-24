@@ -105,7 +105,10 @@ class _UserPickerSheetState extends State<UserPickerSheet> {
                           final userId = u.email.isNotEmpty ? u.email : u.id;
                           final displayName =
                               u.name.isNotEmpty ? u.name : userId;
-                          return ListTile(
+                          // The sheet's own fill would hide the tap effect.
+                          return Material(
+                            type: MaterialType.transparency,
+                            child: ListTile(
                             leading: CircleAvatar(
                               backgroundColor: colorScheme.secondaryContainer,
                               child: Text(
@@ -130,6 +133,7 @@ class _UserPickerSheetState extends State<UserPickerSheet> {
                               Navigator.of(ctx).pop();
                               widget.onSelected(userId, displayName);
                             },
+                            ),
                           );
                         },
                       ),
