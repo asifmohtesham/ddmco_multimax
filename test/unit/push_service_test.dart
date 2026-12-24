@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/models/user_model.dart';
+import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/data/services/push_service.dart';
 import 'package:multimax/app/data/services/storage_service.dart';
 import 'package:multimax/app/modules/user_area/user_area_screen.dart';
@@ -218,6 +219,30 @@ void main() {
       ..add(const PushOpen(doctype: 'POS Upload', name: ' '));
     await pumpEventQueue();
     expect(opened.map((o) => o.name), ['KA-2026-03835']);
+  });
+
+  test('each document opens its own form', () {
+    String? route(String? doctype, [String? name = '42']) =>
+        PushOpen(doctype: doctype, name: name).route;
+    expect(route('CRM Task'), AppRoutes.CRM_TASK_FORM);
+    expect(route('CRM Lead'), AppRoutes.CRM_LEAD_FORM);
+    expect(route('CRM Deal'), AppRoutes.CRM_DEAL_FORM);
+    expect(route('POS Upload'), AppRoutes.POS_UPLOAD_FORM);
+    expect(route('CRM Organization'), isNull);
+    expect(route(null), isNull);
+    expect(route('CRM Task', ' '), isNull);
+    expect(route('CRM Task', null), isNull);
+  });
+
+  test('a reminder that launched the app opens once, after sign-in and Home', () async {
+    messaging.launchedBy = const PushOpen(doctype: 'CRM Task', name: '42');
+    final push = await start();
+    push.homeReady();
+    expect(opened, isEmpty, reason: 'nobody is signed in');
+    signIn(['Sales User']);
+    push.homeReady();
+    push.homeReady();
+    expect(opened.single.name, '42');
   });
 
   group('who gets alerts', () {

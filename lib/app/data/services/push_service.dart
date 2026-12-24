@@ -20,8 +20,10 @@ import 'package:get/get.dart' hide Response;
 import 'package:multimax/app/core/utils/app_notification.dart';
 import 'package:multimax/app/data/models/user_model.dart';
 import 'package:multimax/app/data/providers/api_provider.dart';
+import 'package:multimax/app/data/providers/crm_provider.dart';
 import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/data/services/storage_service.dart';
+import 'package:multimax/app/modules/crm/crm_open.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 /// Android channel the sender targets (`android.notification.channel_id`) and
@@ -33,6 +35,9 @@ const String _kPushChannelDescription =
 
 /// Channel for the server's backup alerts, so muting one kind keeps the other.
 const String kBackupChannelId = 'backups';
+
+/// Channel for CRM follow-up reminders.
+const String kCrmChannelId = 'crm';
 
 /// What a push carries for routing: the alert text and the document it is about.
 class PushOpen {
@@ -50,8 +55,16 @@ class PushOpen {
         name: m.data['name'] as String?,
       );
 
-  bool get opensPosUpload =>
-      doctype == 'POS Upload' && (name ?? '').trim().isNotEmpty;
+  /// The form that shows the document, or null when the app has none.
+  String? get route => (name ?? '').trim().isEmpty
+      ? null
+      : switch (doctype) {
+          'POS Upload' => AppRoutes.POS_UPLOAD_FORM,
+          CrmProvider.task => AppRoutes.CRM_TASK_FORM,
+          CrmProvider.lead => AppRoutes.CRM_LEAD_FORM,
+          CrmProvider.deal => AppRoutes.CRM_DEAL_FORM,
+          _ => null,
+        };
 }
 
 /// Seam over firebase_messaging so [PushService] is unit-testable.
@@ -86,6 +99,12 @@ class FirebasePushMessaging implements PushMessaging {
       kBackupChannelId,
       'Backups',
       description: 'ERP backup problems and the weekly backup summary',
+      importance: Importance.high,
+    ));
+    await android?.createNotificationChannel(const AndroidNotificationChannel(
+      kCrmChannelId,
+      'CRM follow-ups',
+      description: 'Reminders of your follow-up tasks',
       importance: Importance.high,
     ));
   }
@@ -264,7 +283,7 @@ class PushService extends GetxService {
   }
 
   void _handleOpen(PushOpen open) {
-    if (!open.opensPosUpload) return;
+    if (open.route == null) return;
     if (!_homeReady || _user == null) {
       _pending = open;
       return;
@@ -280,7 +299,7 @@ class PushService extends GetxService {
     AppNotification.withAction(
       text,
       label: 'Open',
-      onPressed: open.opensPosUpload ? () => _handleOpen(open) : null,
+      onPressed: open.route != null ? () => _handleOpen(open) : null,
     );
   }
 
@@ -307,7 +326,13 @@ Future<Map<String, String>> _packageInfo() async {
   };
 }
 
-void _openDocument(PushOpen open) => Get.toNamed(
-      AppRoutes.POS_UPLOAD_FORM,
-      arguments: {'name': open.name, 'mode': 'view'},
-    );
+void _openDocument(PushOpen open) {
+  final route = open.route;
+  final name = open.name;
+  if (route == null || name == null) return;
+  if (route == AppRoutes.POS_UPLOAD_FORM) {
+    Get.toNamed(route, arguments: {'name': name, 'mode': 'view'});
+  } else {
+    openCrmRecord(route, name);
+  }
+}

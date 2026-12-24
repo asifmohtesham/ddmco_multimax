@@ -83,8 +83,14 @@ abstract class CrmEditController<T> extends GetxController
     _loadUserNames();
   }
 
+  final _closed = Completer<void>();
+
+  /// Completes when the form has left the page stack.
+  Future<void> get closed => _closed.future;
+
   @override
   void onClose() {
+    _closed.complete();
     for (final input in _inputs.values) {
       input.dispose();
     }
