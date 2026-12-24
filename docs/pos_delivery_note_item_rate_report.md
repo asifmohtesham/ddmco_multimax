@@ -68,9 +68,9 @@ One row per `(upload line, mapped item_code)`. Status is computed in Python:
 | Status | Condition | Row colour |
 |---|---|---|
 | **New** | has `ref_code`, DN line found (`item_code` present), triple **not** in `Item Customer Detail` | green |
-| **Already mapped** | the exact triple already exists (hidden unless *Show already-mapped*) | — |
+| **Already mapped** | the exact triple already exists (hidden unless *Include Mapped Codes*) | — |
 | **No delivery line** | has `ref_code` but the serial join produced no `item_code` | amber |
-| **No code** | upload line has no `ref_code` (only shown when *Only coded* is off) | — |
+| **No code** | upload line has no `ref_code` (only shown when *Has Customer Code* is off) | — |
 
 ---
 
@@ -106,8 +106,8 @@ Permissions against one Item Link column, the last one, and that must stay Item 
 | Customer | MultiSelectList → Customer | `dn.customer IN (...)` |
 | Item Group | MultiSelectList → Item Group | `it.item_group` is a chosen group or a group under one |
 | Variant Of (`variant_of`) | MultiSelectList → Item with `has_variants = 1` | `it.variant_of IN (...)`: only variants of the chosen templates |
-| Show already-mapped | Check (default off) | when off, hides "Already mapped" rows |
-| Only lines with a customer code | Check (default off) | when on, restricts to non-empty `ref_code` (drops "No code") |
+| Include Mapped Codes | Check (default off) | when off, hides "Already mapped" rows |
+| Has Customer Code | Check (default off) | when on, restricts to non-empty `ref_code` (drops "No code") |
 
 > The Customer / Customer Group / Item Group / Variant Of filters match **LEFT-JOINed** columns, so
 > selecting any of them implicitly drops rows that have no delivery/item to match against
@@ -222,7 +222,7 @@ loop), rAF-debounced, bound once via a `dataset` guard. It repaints on every cel
 
 ## 9. Operational gotchas
 
-- **`MAX_JOIN_SIZE`.** Running unfiltered (no POS Upload / date filter and *Only coded* off)
+- **`MAX_JOIN_SIZE`.** Running unfiltered (no POS Upload / date filter and *Has Customer Code* off)
   scans all POS Upload Items across the unindexed `po_no`/serial joins, which can trip
   MariaDB's `MAX_JOIN_SIZE` in a raw `mariadb` CLI session (`SET SQL_BIG_SELECTS = 1` clears
   it). Frappe's own DB session has big-selects on, so the report itself is fine — but keep a

@@ -436,7 +436,7 @@ class _PosDnFilterSheetState extends State<_PosDnFilterSheet> {
                       color: Colors.transparent,
                       child: SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Show already-mapped'),
+                        title: const Text('Include Mapped Codes'),
                         value: c.showMapped.value,
                         onChanged: (v) => c.showMapped.value = v,
                       ),
@@ -447,7 +447,7 @@ class _PosDnFilterSheetState extends State<_PosDnFilterSheet> {
                       color: Colors.transparent,
                       child: SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Only lines with a customer code'),
+                        title: const Text('Has Customer Code'),
                         value: c.onlyCoded.value,
                         onChanged: (v) => c.onlyCoded.value = v,
                       ),

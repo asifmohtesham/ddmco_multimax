@@ -200,8 +200,8 @@ void main() {
     expect(find.text('Item Groups'), findsOneWidget);
     expect(find.text('From Date'), findsOneWidget);
     expect(find.text('To Date'), findsOneWidget);
-    expect(find.text('Show already-mapped'), findsOneWidget);
-    expect(find.text('Only lines with a customer code'), findsOneWidget);
+    expect(find.text('Include Mapped Codes'), findsOneWidget);
+    expect(find.text('Has Customer Code'), findsOneWidget);
     expect(find.text('Run Report'), findsOneWidget);
     // From Date is pre-filled with the 30-day default from onInit.
     expect(c.fromDate.value, isNotNull);

@@ -329,8 +329,8 @@ class PosDnItemRateController extends GetxController {
     if (variantOfs.isNotEmpty) {
       m['variant_of'] = 'Variant Of: ${variantOfs.length}';
     }
-    if (showMapped.value) m['show_mapped'] = 'Incl. mapped';
-    if (onlyCoded.value) m['only_coded'] = 'Only coded';
+    if (showMapped.value) m['show_mapped'] = 'Include Mapped Codes';
+    if (onlyCoded.value) m['only_coded'] = 'Has Customer Code';
     activeFilters.assignAll(m);
   }
 
