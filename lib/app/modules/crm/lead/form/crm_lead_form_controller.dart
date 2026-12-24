@@ -100,6 +100,9 @@ class CrmLeadFormController extends CrmRecordFormController<CrmLead> {
   String ownerOf(CrmLead record) => record.leadOwner;
 
   @override
+  String phoneOf(CrmLead record) => record.phoneNumber;
+
+  @override
   String modifiedOf(CrmLead record) => record.modified;
 
   @override

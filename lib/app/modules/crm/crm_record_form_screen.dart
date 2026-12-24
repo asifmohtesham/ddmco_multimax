@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:multimax/app/modules/crm/crm_contact_launcher.dart';
 import 'package:multimax/app/modules/crm/crm_field.dart';
 import 'package:multimax/app/modules/crm/crm_format.dart';
+import 'package:multimax/app/modules/crm/crm_logic.dart';
 import 'package:multimax/app/modules/crm/crm_record_form_controller.dart';
 import 'package:multimax/app/modules/crm/widgets/crm_activity_tab.dart';
 import 'package:multimax/app/modules/crm/widgets/crm_edit_scaffold.dart';
@@ -119,6 +121,7 @@ class CrmRecordFormScreen<T> extends StatelessWidget {
           label: 'Owner',
           value: owner.isEmpty ? 'Nobody' : controller.ownerLabel(owner),
         ),
+        _contact(controller.contactTarget(record)),
         DocTypeGuard(
           doctype: controller.doctype,
           permType: 'write',
@@ -148,4 +151,28 @@ class CrmRecordFormScreen<T> extends StatelessWidget {
       ],
     );
   }
+
+  Widget _contact(ContactTarget target) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        OutlinedButton.icon(
+          onPressed: target.dialable.isEmpty
+              ? null
+              : () => controller.contact.call(target),
+          icon: const Icon(Icons.call_outlined),
+          label: const Text('Call'),
+        ),
+        OutlinedButton.icon(
+          onPressed: whatsappNumber(target.number) == null
+              ? null
+              : () => controller.contact.whatsapp(target),
+          icon: const Icon(Icons.chat_outlined),
+          label: const Text('WhatsApp'),
+        ),
+      ],
+    ),
+  );
 }

@@ -799,4 +799,13 @@ class StorageService {
   /// Null until the first Make sheet.
   String? getItemsFromPhotosFormat() =>
       _box.read<String>(_itemsFromPhotosFormatKey);
+
+  // --- CRM: the number calls are logged from, when ERP has none (per user) ---
+  static const String _crmOwnNumberKey = 'crm_own_number';
+
+  Future<void> saveCrmOwnNumber(String user, String value) async =>
+      _box.write('$_crmOwnNumberKey::$user', value);
+
+  String? getCrmOwnNumber(String user) =>
+      _box.read<String>('$_crmOwnNumberKey::$user');
 }

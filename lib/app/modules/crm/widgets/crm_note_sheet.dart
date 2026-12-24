@@ -21,6 +21,17 @@ Future<void> showCrmNoteSheet(
   enableDrag: false,
 );
 
+/// Whether the user agrees to drop what they wrote.
+Future<bool> confirmDiscardCrmNote() async =>
+    await GlobalDialog.confirm(
+      title: 'Discard this note?',
+      message: 'What you wrote has not been saved.',
+      confirmText: 'Discard',
+      confirmColor: AppColors.orange700,
+      icon: Icons.warning_amber_rounded,
+    ) ??
+    false;
+
 class _NoteSheet extends StatefulWidget {
   const _NoteSheet({required this.timeline, this.note});
 
@@ -57,14 +68,7 @@ class _NoteSheetState extends State<_NoteSheet> {
 
   Future<void> _close() async {
     if (_changed) {
-      final discard = await GlobalDialog.confirm(
-        title: 'Discard this note?',
-        message: 'What you wrote has not been saved.',
-        confirmText: 'Discard',
-        confirmColor: AppColors.orange700,
-        icon: Icons.warning_amber_rounded,
-      );
-      if (discard != true) return;
+      if (!await confirmDiscardCrmNote()) return;
     }
     if (mounted) Navigator.of(context).pop();
   }

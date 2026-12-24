@@ -111,6 +111,9 @@ class CrmDealFormController extends CrmRecordFormController<CrmDeal> {
   String ownerOf(CrmDeal record) => record.dealOwner;
 
   @override
+  String phoneOf(CrmDeal record) => record.phoneNumber;
+
+  @override
   String modifiedOf(CrmDeal record) => record.modified;
 
   @override

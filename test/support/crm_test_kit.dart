@@ -10,6 +10,7 @@ import 'package:multimax/app/data/providers/api_provider.dart';
 import 'package:multimax/app/data/providers/crm_provider.dart';
 import 'package:multimax/app/data/routes/app_pages.dart';
 import 'package:multimax/app/data/services/permission_service.dart';
+import 'package:multimax/app/data/services/storage_service.dart';
 import 'package:multimax/app/modules/auth/authentication_controller.dart';
 import 'package:multimax/main.dart' show buildAppTheme;
 
@@ -219,6 +220,13 @@ class FakeCrmPermissions extends PermissionService {
       !denied.contains(permType);
 }
 
+/// Stands in for GetStorage, which needs a disk.
+class _MemoryBox {
+  final _values = <String, Object?>{};
+  T? read<T>(String key) => _values[key] as T?;
+  Future<void> write(String key, Object? value) async => _values[key] = value;
+}
+
 late FakeCrmApi crmApi;
 late FakeCrmPermissions crmPermissions;
 
@@ -240,6 +248,7 @@ void setUpCrm() {
   );
   crmPermissions =
       Get.put<PermissionService>(FakeCrmPermissions()) as FakeCrmPermissions;
+  Get.put(StorageService.withStorage(_MemoryBox()));
   CrmProvider.register();
 }
 
