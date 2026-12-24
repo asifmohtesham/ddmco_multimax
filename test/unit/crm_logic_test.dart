@@ -55,6 +55,10 @@ void main() {
     expect(whatsappNumber('+971 50 123 4567'), '971501234567');
     expect(whatsappNumber('050 123 4567'), '971501234567');
     expect(whatsappNumber('00966 50 123 4567'), '966501234567');
+    // Excel drops the leading zero of a mobile number.
+    expect(whatsappNumber('501234567'), '971501234567');
+    expect(whatsappNumber('04 123 4567'), '97141234567');
+    expect(whatsappNumber('0123456789012'), isNull);
     expect(whatsappNumber('123'), isNull);
     expect(whatsappNumber(''), isNull);
   });

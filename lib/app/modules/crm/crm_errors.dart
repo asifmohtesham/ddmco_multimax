@@ -23,3 +23,17 @@ String crmErrorText(Object error) {
     _ => 'The server could not do this. Try again.',
   };
 }
+
+/// As [crmErrorText], for a new record. Without an answer it may exist, and
+/// sending it again would make a second one.
+String crmCreateErrorText(Object error) {
+  final unanswered =
+      error is DioException &&
+      error.response == null &&
+      error.type != DioExceptionType.connectionError &&
+      error.type != DioExceptionType.connectionTimeout;
+  return unanswered
+      ? 'No answer from the server. This may already be saved: check the '
+            'list before you save again.'
+      : crmErrorText(error);
+}

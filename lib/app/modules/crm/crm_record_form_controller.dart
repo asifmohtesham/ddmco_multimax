@@ -153,8 +153,7 @@ abstract class CrmRecordFormController<T> extends CrmEditController<T> {
         if (data is Map) apply(Map<String, dynamic>.from(data));
       } catch (error) {
         if (crmNoAccess(error) && !isClosed) {
-          isDirty.value = false;
-          Get.back();
+          leave();
         }
       }
       AppNotification.success('Reassigned to $displayName');

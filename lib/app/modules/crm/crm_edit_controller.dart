@@ -83,6 +83,23 @@ abstract class CrmEditController<T> extends GetxController
     _loadUserNames();
   }
 
+  /// The page this form is on, set by the page itself.
+  Route<dynamic>? page;
+
+  /// Takes the form off the page stack and leaves the pages above it. Open
+  /// sheets and dialogs close. Unsaved text is not asked about.
+  void leave() {
+    isDirty.value = false;
+    final page = this.page;
+    if (page == null || !page.isActive) return;
+    Get.until((route) => route is! PopupRoute);
+    if (page.isCurrent) {
+      Get.back();
+    } else {
+      page.navigator?.removeRoute(page);
+    }
+  }
+
   final _closed = Completer<void>();
 
   /// Completes when the form has left the page stack.
@@ -206,7 +223,10 @@ abstract class CrmEditController<T> extends GetxController
     final typed = {for (final key in _changedKeys().toList()) key: value(key)};
     _json = json;
     record.value = parse(json);
-    final fresh = readValues(json);
+    // Trimmed, as typed text is: spaces in old data are not a change.
+    final fresh = readValues(
+      json,
+    ).map((key, value) => MapEntry(key, value.trim()));
     _original.addAll(fresh);
     for (final entry in fresh.entries) {
       setValue(entry.key, typed[entry.key] ?? entry.value);
@@ -252,51 +272,52 @@ abstract class CrmEditController<T> extends GetxController
       mode.value = 'view';
       return;
     }
+    // Typing goes on during a slow save; only what is sent counts as saved.
+    final sent = {for (final key in _values.keys) key: value(key).trim()};
     isSaving.value = true;
     try {
       if (isNew) {
         name = await create(changes);
         // From here the record exists: another Save must not make a second.
-        mode.value = 'view';
-        _settle();
+        _settle(sent);
+        mode.value = isDirty.value ? 'edit' : 'view';
         await load();
       } else {
-        await sendUpdate(changes, saved: true);
-        mode.value = 'view';
+        await sendUpdate(changes, saved: sent);
+        mode.value = isDirty.value ? 'edit' : 'view';
       }
       saveResult.value = SaveResult.success;
       AppNotification.success('Saved');
     } catch (error) {
       if (handleVersionConflict(error)) return;
       saveResult.value = SaveResult.error;
-      AppNotification.error(crmErrorText(error));
+      AppNotification.error(
+        isNew ? crmCreateErrorText(error) : crmErrorText(error),
+      );
     } finally {
       isSaving.value = false;
     }
   }
 
-  /// Marks what is typed as saved.
-  void _settle() {
-    for (final key in _values.keys) {
-      _original[key] = value(key).trim();
-    }
+  void _settle(Map<String, String> saved) {
+    _original.addAll(saved);
     _updateDirty();
   }
 
   /// Runs when the server's copy was read or changed again.
   Future<void> afterReload() async {}
 
-  /// Sends [changes] with the version that was read. [saved] says that they
-  /// are the typed text, which then no longer counts as unsaved.
+  /// Sends [changes] with the version that was read. [saved] is the
+  /// text they were made from, which then no longer counts as unsaved.
   Future<void> sendUpdate(
     Map<String, dynamic> changes, {
-    bool saved = false,
+    Map<String, String>? saved,
   }) async {
     final response = await crm.update(doctype, name, {
       ...changes,
       'modified': modifiedOf(record.value as T),
     });
-    if (saved) _settle();
+    if (saved != null) _settle(saved);
     final data = response.data is Map ? response.data['data'] : null;
     apply({..._json, if (data is Map) ...data});
     unawaited(afterReload());

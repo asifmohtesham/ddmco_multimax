@@ -71,8 +71,12 @@ String? whatsappNumber(String raw) {
   var digits = raw.replaceAll(RegExp(r'\D'), '');
   if (digits.startsWith('00')) {
     digits = digits.substring(2);
-  } else if (digits.length == 10 && digits.startsWith('0')) {
+  } else if ((digits.length == 9 || digits.length == 10) &&
+      digits.startsWith('0')) {
     digits = '971${digits.substring(1)}';
+  } else if (digits.length == 9 && digits.startsWith('5')) {
+    // A mobile number whose leading zero a spreadsheet dropped.
+    digits = '971$digits';
   }
-  return digits.length < 8 ? null : digits;
+  return digits.length < 8 || digits.startsWith('0') ? null : digits;
 }

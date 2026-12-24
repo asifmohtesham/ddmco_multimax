@@ -99,13 +99,14 @@ class CrmTimelineController extends GetxController {
           if (existing != null) 'modified': existing.modified,
         });
       }
+      // Still saving until the list shows it: a second tap would send it again.
+      await load();
+      return null;
     } catch (error) {
-      return crmErrorText(error);
+      return name == null ? crmCreateErrorText(error) : crmErrorText(error);
     } finally {
       isSavingNote.value = false;
     }
-    await load();
-    return null;
   }
 
   /// Returns what went wrong, or null.
@@ -114,13 +115,13 @@ class CrmTimelineController extends GetxController {
     isDeletingNote.value = true;
     try {
       await crm.delete(CrmProvider.note, name);
+      await load();
+      return null;
     } catch (error) {
       return crmErrorText(error);
     } finally {
       isDeletingNote.value = false;
     }
-    await load();
-    return null;
   }
 
   /// Tasks whose tick is being saved.

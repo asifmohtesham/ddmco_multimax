@@ -25,7 +25,12 @@ class CrmEditScaffold<T> extends StatelessWidget {
   final List<(String, Widget)> Function(T record)? tabs;
 
   @override
-  Widget build(BuildContext context) => Obx(() {
+  Widget build(BuildContext context) {
+    controller.page = ModalRoute.of(context);
+    return Obx(() => _page(context));
+  }
+
+  Widget _page(BuildContext context) {
     // Read here, not in headerSliverBuilder: that runs after this builder
     // has returned, so Obx would not notice a change.
     final record = controller.record.value;
@@ -125,5 +130,5 @@ class CrmEditScaffold<T> extends StatelessWidget {
         ),
       ),
     );
-  });
+  }
 }

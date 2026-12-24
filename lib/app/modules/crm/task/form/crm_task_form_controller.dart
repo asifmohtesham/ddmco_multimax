@@ -9,6 +9,7 @@ import 'package:multimax/app/data/providers/crm_provider.dart';
 import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/modules/crm/crm_edit_controller.dart';
 import 'package:multimax/app/modules/crm/crm_field.dart';
+import 'package:multimax/app/modules/crm/crm_open.dart';
 
 /// A follow-up task. Its due time is held as `due_day` (`yyyy-MM-dd`) and
 /// `due_time` (`HH:mm`), because the user chooses them one after the other.
@@ -183,16 +184,17 @@ class CrmTaskFormController extends CrmEditController<CrmTask> {
 
   /// Takes the task's place: the record lists this task, and two task forms
   /// on top of each other would share one controller.
-  void openReference() {
+  Future<void> openReference() async {
     final kind = openableReference;
     if (kind == null || isBusy) return;
     if (isDirty.value) {
       AppNotification.warning('Save your changes first.');
       return;
     }
-    Get.offNamed(
-      kind == 'lead' ? AppRoutes.CRM_LEAD_FORM : AppRoutes.CRM_DEAL_FORM,
-      arguments: {'name': referenceName, 'mode': 'view'},
-    );
+    final route = kind == 'lead'
+        ? AppRoutes.CRM_LEAD_FORM
+        : AppRoutes.CRM_DEAL_FORM;
+    if (!await closeCrmForm(route) || isClosed) return;
+    Get.offNamed(route, arguments: {'name': referenceName, 'mode': 'view'});
   }
 }

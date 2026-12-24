@@ -18,43 +18,39 @@ Map<String, CrmEditController<dynamic>> _openForms() => {
   AppRoutes.CRM_TASK_FORM: ?_find<CrmTaskFormController>(),
 };
 
-/// Opens a record from outside the CRM pages, such as a reminder.
+/// Makes room for a form of the kind [route] shows. Call it before opening
+/// one: two forms of one kind would share one controller, and the second
+/// would show the first one's record.
 ///
-/// Two forms of one kind would share one controller, and the second would
-/// show the first one's record. So a form of that kind already on the stack
-/// is closed first, with everything above it; if text would be lost, the user is asked.
-Future<void> openCrmRecord(String route, String name) async {
-  final forms = _openForms();
-  final current = forms[route];
-  if (current != null) {
-    final writing =
-        forms.values.any((form) => form.isDirty.value || form.isBusy) ||
-        (Get.isBottomSheetOpen ?? false) ||
-        (Get.isDialogOpen ?? false);
-    if (writing) {
-      final discard = await GlobalDialog.confirm(
-        title: 'Discard your changes?',
-        message:
-            'Opening the reminder closes a form with changes that are not '
-            'saved.',
-        confirmText: 'Discard and open',
-        confirmColor: AppColors.orange700,
-        icon: Icons.warning_amber_rounded,
-      );
-      if (discard != true) return;
-    }
-    if (current.name == name && !writing) {
-      Get.until((page) => page.settings.name == route || page.isFirst);
-      await current.reloadDocument();
-      return;
-    }
-    var closed = false;
-    Get.until((page) {
-      if (closed || page.isFirst) return true;
-      closed = page.settings.name == route;
-      return false;
-    });
-    await current.closed;
+/// Only the old form closes; other pages stay. False when the user keeps it
+/// because of text that is not saved.
+Future<bool> closeCrmForm(String route) async {
+  final old = _openForms()[route];
+  if (old == null) return true;
+  final covered =
+      (Get.isBottomSheetOpen ?? false) || (Get.isDialogOpen ?? false);
+  if (old.isDirty.value || old.isBusy || covered) {
+    final discard = await GlobalDialog.confirm(
+      title: 'Discard your changes?',
+      message: 'The ${old.noun} that is open has changes that are not saved.',
+      confirmText: 'Discard and open',
+      confirmColor: AppColors.orange700,
+      icon: Icons.warning_amber_rounded,
+    );
+    if (discard != true) return false;
   }
+  old.leave();
+  await old.closed;
+  return true;
+}
+
+/// Opens a record from outside the CRM pages, such as a reminder.
+Future<void> openCrmRecord(String route, String name) async {
+  final current = _openForms()[route];
+  if (current != null && current.name == name && Get.currentRoute == route) {
+    await current.reloadDocument();
+    return;
+  }
+  if (!await closeCrmForm(route)) return;
   await Get.toNamed(route, arguments: {'name': name, 'mode': 'view'});
 }

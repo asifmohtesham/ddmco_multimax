@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/models/crm_task.dart';
 import 'package:multimax/app/data/routes/app_routes.dart';
+import 'package:multimax/app/modules/crm/crm_open.dart';
 import 'package:multimax/app/modules/crm/crm_timeline_controller.dart';
 import 'package:multimax/app/modules/crm/widgets/crm_form_tab.dart';
 import 'package:multimax/app/modules/crm/widgets/crm_task_tile.dart';
@@ -51,6 +52,7 @@ class CrmTasksTab extends StatelessWidget {
   );
 
   Future<void> _open([CrmTask? task]) async {
+    if (!await closeCrmForm(AppRoutes.CRM_TASK_FORM)) return;
     await Get.toNamed(
       AppRoutes.CRM_TASK_FORM,
       arguments: {

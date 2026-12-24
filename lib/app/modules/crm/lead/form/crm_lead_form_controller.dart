@@ -8,6 +8,7 @@ import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/modules/crm/crm_errors.dart';
 import 'package:multimax/app/modules/crm/crm_field.dart';
 import 'package:multimax/app/modules/crm/crm_logic.dart';
+import 'package:multimax/app/modules/crm/crm_open.dart';
 import 'package:multimax/app/modules/crm/crm_record_form_controller.dart';
 import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 
@@ -152,6 +153,11 @@ class CrmLeadFormController extends CrmRecordFormController<CrmLead> {
     isConverting.value = true;
     try {
       final deal = await crm.convertToDeal(name);
+      if (isClosed) return;
+      if (!await closeCrmForm(AppRoutes.CRM_DEAL_FORM)) {
+        await load();
+        return;
+      }
       if (isClosed) return;
       Get.offNamed(
         AppRoutes.CRM_DEAL_FORM,
