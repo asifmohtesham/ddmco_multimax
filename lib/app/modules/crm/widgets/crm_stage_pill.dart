@@ -4,8 +4,7 @@ import 'package:multimax/app/data/constants/app_theme.dart';
 /// `(500, 700, 300)` for a colour name used by Frappe CRM stages.
 (Color, Color, Color) crmStageRamp(String color) => switch (color) {
   'blue' => (AppColors.blue500, AppColors.blue700, AppColors.blue300),
-  'cyan' ||
-  'teal' => (AppColors.cyan500, AppColors.cyan700, AppColors.cyan300),
+  'cyan' || 'teal' => (AppColors.cyan500, AppColors.cyan700, AppColors.cyan300),
   'green' => (AppColors.green500, AppColors.green700, AppColors.green300),
   'red' || 'pink' => (AppColors.red500, AppColors.red700, AppColors.red300),
   'orange' ||
@@ -34,7 +33,10 @@ class CrmStagePill extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(base.withValues(alpha: 0.13), context.scheme.fg),
+        color: Color.alphaBlend(
+          base.withValues(alpha: 0.13),
+          context.scheme.fg,
+        ),
         border: Border.all(color: base.withValues(alpha: 0.35)),
         borderRadius: BorderRadius.circular(AppRadius.full),
       ),

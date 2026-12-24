@@ -21,7 +21,9 @@ Map<String, dynamic> newLeadPayload({
 String? stageError(CrmStatus stage, {String? lostReason, String? lostNotes}) {
   if (!stage.isLost) return null;
   if (_blank(lostReason)) return 'Choose a reason';
-  if (lostReason == 'Other' && _blank(lostNotes)) return 'Add a note for "Other"';
+  if (lostReason == 'Other' && _blank(lostNotes)) {
+    return 'Add a note for "Other"';
+  }
   return null;
 }
 

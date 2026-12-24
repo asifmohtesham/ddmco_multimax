@@ -12,14 +12,24 @@ class CrmDealController extends CrmListController<CrmDeal> {
 
   @override
   List<String> get listFields => const [
-    'name', 'organization', 'organization_name', 'lead_name', 'status',
-    'deal_value', 'currency', 'expected_closure_date', 'deal_owner',
+    'name',
+    'organization',
+    'organization_name',
+    'lead_name',
+    'status',
+    'deal_value',
+    'currency',
+    'expected_closure_date',
+    'deal_owner',
     'modified',
   ];
 
   @override
   List<String> get searchFields => const [
-    'organization', 'lead_name', 'mobile_no', 'email',
+    'organization',
+    'lead_name',
+    'mobile_no',
+    'email',
   ];
 
   @override
@@ -39,7 +49,10 @@ class CrmDealController extends CrmListController<CrmDeal> {
     } else {
       activeFilters['status'] = [
         'in',
-        [for (final stage in stages) if (!stage.isClosed) stage.name],
+        [
+          for (final stage in stages)
+            if (!stage.isClosed) stage.name,
+        ],
       ];
     }
     rows.clear();

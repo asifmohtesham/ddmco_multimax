@@ -12,13 +12,25 @@ class CrmLeadController extends CrmListController<CrmLead> {
 
   @override
   List<String> get listFields => const [
-    'name', 'lead_name', 'first_name', 'organization', 'status', 'email',
-    'mobile_no', 'phone', 'lead_owner', 'converted', 'modified',
+    'name',
+    'lead_name',
+    'first_name',
+    'organization',
+    'status',
+    'email',
+    'mobile_no',
+    'phone',
+    'lead_owner',
+    'converted',
+    'modified',
   ];
 
   @override
   List<String> get searchFields => const [
-    'lead_name', 'organization', 'mobile_no', 'email',
+    'lead_name',
+    'organization',
+    'mobile_no',
+    'email',
   ];
 
   @override

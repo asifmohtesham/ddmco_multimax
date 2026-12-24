@@ -1,0 +1,124 @@
+import 'package:get/get.dart';
+import 'package:multimax/app/core/utils/app_notification.dart';
+import 'package:multimax/app/core/utils/html_text.dart';
+import 'package:multimax/app/data/models/crm_activity.dart';
+import 'package:multimax/app/data/models/crm_note.dart';
+import 'package:multimax/app/data/providers/crm_provider.dart';
+import 'package:multimax/app/modules/crm/crm_errors.dart';
+
+/// The history, notes and tasks of one lead or deal, read in one request.
+/// Owned by that record's form, so two open records never share one.
+class CrmTimelineController extends GetxController {
+  CrmTimelineController({required this.doctype, required this.name});
+
+  final String doctype;
+  final String name;
+  final CrmProvider crm = Get.find<CrmProvider>();
+
+  final timeline = const CrmTimeline().obs;
+
+  /// Whether [timeline] holds an answer from the server.
+  final isLoaded = false.obs;
+  final loadError = RxnString();
+  final isSavingNote = false.obs;
+  final isDeletingNote = false.obs;
+  bool _asked = false;
+  int _generation = 0;
+
+  /// The first tab to open reads the history; the form itself does not.
+  void ensureLoaded() {
+    if (!_asked) load();
+  }
+
+  /// Reads the history again if it is on screen or was. Silent on failure:
+  /// the user asked for something else, whose result they are reading.
+  Future<void> refreshIfOpened() async {
+    if (_asked) await load(silent: true);
+  }
+
+  Future<void> load({bool silent = false}) async {
+    _asked = true;
+    final generation = ++_generation;
+    try {
+      final fresh = await crm.timeline(name);
+      if (generation != _generation) return;
+      timeline.value = fresh;
+      isLoaded.value = true;
+      loadError.value = null;
+    } catch (error) {
+      if (generation != _generation) return;
+      if (isLoaded.value) {
+        if (!silent) AppNotification.error(crmErrorText(error));
+      } else {
+        loadError.value = crmErrorText(error);
+      }
+    }
+  }
+
+  void retry() {
+    loadError.value = null;
+    load();
+  }
+
+  /// Creates a note, or changes the one called [name]. Returns what went
+  /// wrong, or null.
+  Future<String?> saveNote({
+    String? name,
+    required String title,
+    required String text,
+  }) async {
+    if (isSavingNote.value) return 'Still saving';
+    final body = text.trim();
+    var heading = title.trim();
+    if (heading.isEmpty && body.isEmpty) return 'Write something first';
+    if (heading.isEmpty) {
+      final firstLine = body.split('\n').first.trim();
+      heading = String.fromCharCodes(firstLine.runes.take(60)).trim();
+    }
+    final CrmNote? existing = name == null
+        ? null
+        : timeline.value.notes.firstWhereOrNull((note) => note.name == name);
+    final values = {
+      if (heading != existing?.title) 'title': heading,
+      // Unchanged text is left out: Desk may have formatted it.
+      if (body != existing?.plainText) 'content': plainTextToHtml(body),
+    };
+    if (values.isEmpty) return null;
+    isSavingNote.value = true;
+    try {
+      if (name == null) {
+        await crm.create(CrmProvider.note, {
+          ...values,
+          'reference_doctype': doctype,
+          'reference_docname': this.name,
+        });
+      } else {
+        await crm.update(CrmProvider.note, name, {
+          ...values,
+          if (existing != null) 'modified': existing.modified,
+        });
+      }
+    } catch (error) {
+      return crmErrorText(error);
+    } finally {
+      isSavingNote.value = false;
+    }
+    await load();
+    return null;
+  }
+
+  /// Returns what went wrong, or null.
+  Future<String?> deleteNote(String name) async {
+    if (isDeletingNote.value) return 'Still deleting';
+    isDeletingNote.value = true;
+    try {
+      await crm.delete(CrmProvider.note, name);
+    } catch (error) {
+      return crmErrorText(error);
+    } finally {
+      isDeletingNote.value = false;
+    }
+    await load();
+    return null;
+  }
+}

@@ -4,6 +4,9 @@ import 'package:intl/intl.dart';
 import 'package:multimax/app/modules/crm/crm_field.dart';
 import 'package:multimax/app/modules/crm/crm_format.dart';
 import 'package:multimax/app/modules/crm/crm_record_form_controller.dart';
+import 'package:multimax/app/modules/crm/widgets/crm_activity_tab.dart';
+import 'package:multimax/app/modules/crm/widgets/crm_form_tab.dart';
+import 'package:multimax/app/modules/crm/widgets/crm_notes_tab.dart';
 import 'package:multimax/app/modules/crm/widgets/crm_stage_pill.dart';
 import 'package:multimax/app/modules/global_widgets/async_action_buttons.dart';
 import 'package:multimax/app/modules/global_widgets/doc_picker_field.dart';
@@ -44,65 +47,110 @@ class CrmRecordFormScreen<T> extends StatelessWidget {
     final editable = controller.isEditable;
     final loading = controller.isLoading.value;
     final error = controller.loadError.value;
+    final tabs = _tabs(record);
 
     return PopScope(
       canPop: !isDirty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) controller.confirmDiscard();
       },
-      child: Scaffold(
-        body: NestedScrollView(
-          headerSliverBuilder: (context, _) => [
-            SliverOverlapAbsorber(
-              handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-              sliver: DocTypeFormHeader(
-                title: isNew
-                    ? 'New ${controller.noun}'
-                    : record == null
-                    ? controller.name
-                    : controller.titleOf(record),
-                docType: controller.doctype,
-                statusLabel: record == null
-                    ? null
-                    : controller.statusOf(record),
-                canSave: isDirty,
-                isSaving: isSaving,
-                saveResult: saveResult,
-                onSave: editable ? controller.save : null,
-                onReload: isNew ? null : controller.reloadDocument,
-                extraActions: [
-                  if (canEdit)
-                    DocTypeGuard(
-                      doctype: controller.doctype,
-                      permType: 'write',
-                      child: IconButton(
-                        tooltip: 'Edit',
-                        onPressed: controller.edit,
-                        icon: const Icon(Icons.edit_outlined),
+      child: DefaultTabController(
+        // A new record gains its tabs once it is saved.
+        key: ValueKey(tabs.length),
+        length: tabs.length,
+        child: Scaffold(
+          body: NestedScrollView(
+            headerSliverBuilder: (context, _) => [
+              SliverOverlapAbsorber(
+                handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                  context,
+                ),
+                sliver: DocTypeFormHeader(
+                  title: isNew
+                      ? 'New ${controller.noun}'
+                      : record == null
+                      ? controller.name
+                      : controller.titleOf(record),
+                  docType: controller.doctype,
+                  statusLabel: record == null
+                      ? null
+                      : controller.statusOf(record),
+                  canSave: isDirty,
+                  isSaving: isSaving,
+                  saveResult: saveResult,
+                  onSave: editable ? controller.save : null,
+                  onReload: isNew ? null : controller.reloadDocument,
+                  bottom: tabs.length == 1
+                      ? null
+                      : TabBar(
+                          isScrollable: true,
+                          tabAlignment: TabAlignment.start,
+                          tabs: [for (final tab in tabs) Tab(text: tab.$1)],
+                        ),
+                  extraActions: [
+                    if (canEdit)
+                      DocTypeGuard(
+                        doctype: controller.doctype,
+                        permType: 'write',
+                        child: IconButton(
+                          tooltip: 'Edit',
+                          onPressed: controller.edit,
+                          icon: const Icon(Icons.edit_outlined),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            body: loading
+                ? const Center(child: CircularProgressIndicator())
+                : !isNew && record == null
+                ? Center(
+                    child: FormEmptyState(
+                      icon: Icons.cloud_off_outlined,
+                      message: error ?? 'This no longer exists.',
+                      action: OutlinedButton(
+                        onPressed: controller.load,
+                        child: const Text('Retry'),
                       ),
                     ),
-                ],
-              ),
-            ),
-          ],
-          body: loading
-              ? const Center(child: CircularProgressIndicator())
-              : !isNew && record == null
-              ? Center(
-                  child: FormEmptyState(
-                    icon: Icons.cloud_off_outlined,
-                    message: error ?? 'This no longer exists.',
-                    action: OutlinedButton(
-                      onPressed: controller.load,
-                      child: const Text('Retry'),
-                    ),
+                  )
+                : TabBarView(
+                    children: [
+                      Builder(
+                        builder: (context) => CrmFormTab(
+                          children: _details(context, record, editable),
+                        ),
+                      ),
+                      for (final tab in tabs.skip(1)) tab.$2,
+                    ],
                   ),
-                )
-              : CrmFormTab(children: _details(context, record, editable)),
+          ),
         ),
       ),
     );
   });
+
+  /// The tabs beside Details, which a saved record has.
+  List<(String, Widget)> _tabs(T? record) => [
+    ('Details', const SizedBox.shrink()),
+    if (record != null) ...[
+      (
+        'Activity',
+        CrmActivityTab(
+          timeline: controller.timeline,
+          ownerLabel: controller.ownerLabel,
+        ),
+      ),
+      (
+        'Notes',
+        CrmNotesTab(
+          timeline: controller.timeline,
+          ownerLabel: controller.ownerLabel,
+        ),
+      ),
+    ],
+  ];
 
   List<Widget> _details(BuildContext context, T? record, bool editable) => [
     if (record != null) _stageAndOwner(context, record),
@@ -218,33 +266,6 @@ class CrmDetailRow extends StatelessWidget {
   }
 }
 
-/// A scrolling form body below the collapsing header.
-class CrmFormTab extends StatelessWidget {
-  const CrmFormTab({super.key, required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Builder(
-    builder: (context) => CustomScrollView(
-      slivers: [
-        SliverOverlapInjector(
-          handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-        ),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            24 + MediaQuery.paddingOf(context).bottom,
-          ),
-          sliver: SliverList.list(children: children),
-        ),
-      ],
-    ),
-  );
-}
-
 class CrmFieldInput extends StatelessWidget {
   const CrmFieldInput({
     super.key,
@@ -305,7 +326,8 @@ class CrmFieldInput extends StatelessWidget {
     context,
     title: field.label,
     options: [
-      for (final stage in controller.stages) if (!stage.isClosed) stage.name,
+      for (final stage in controller.stages)
+        if (!stage.isClosed) stage.name,
     ],
     selected: value,
     onSelected: (stage) => controller.setValue(field.key, stage),

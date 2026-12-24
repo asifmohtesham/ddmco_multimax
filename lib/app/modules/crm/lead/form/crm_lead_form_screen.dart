@@ -11,22 +11,21 @@ class CrmLeadFormScreen extends GetView<CrmLeadFormController> {
   const CrmLeadFormScreen({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      CrmRecordFormScreen<CrmLead>(
-        controller: controller,
-        extraActions: (_) => [
-          if (controller.canConvert)
-            DocTypeGuard(
-              doctype: CrmProvider.deal,
-              permType: 'create',
-              child: AsyncFilledButton(
-                busy: controller.isConverting,
-                onPressed: controller.confirmConvert,
-                icon: const Icon(Icons.handshake_outlined),
-                label: 'Convert to deal',
-                loadingLabel: 'Converting',
-              ),
-            ),
-        ],
-      );
+  Widget build(BuildContext context) => CrmRecordFormScreen<CrmLead>(
+    controller: controller,
+    extraActions: (_) => [
+      if (controller.canConvert)
+        DocTypeGuard(
+          doctype: CrmProvider.deal,
+          permType: 'create',
+          child: AsyncFilledButton(
+            busy: controller.isConverting,
+            onPressed: controller.confirmConvert,
+            icon: const Icon(Icons.handshake_outlined),
+            label: 'Convert to deal',
+            loadingLabel: 'Converting',
+          ),
+        ),
+    ],
+  );
 }

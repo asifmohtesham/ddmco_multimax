@@ -191,10 +191,7 @@ class _StageSheetState extends State<_StageSheet> {
             ),
           ),
         const SizedBox(height: 12),
-        FilledButton(
-          onPressed: _confirm,
-          child: Text('Set to ${_lost!.name}'),
-        ),
+        FilledButton(onPressed: _confirm, child: Text('Set to ${_lost!.name}')),
       ],
     );
   }

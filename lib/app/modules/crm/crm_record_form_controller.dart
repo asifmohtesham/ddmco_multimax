@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/core/utils/app_notification.dart';
@@ -10,6 +12,7 @@ import 'package:multimax/app/modules/auth/authentication_controller.dart';
 import 'package:multimax/app/modules/crm/crm_errors.dart';
 import 'package:multimax/app/modules/crm/crm_field.dart';
 import 'package:multimax/app/modules/crm/crm_logic.dart';
+import 'package:multimax/app/modules/crm/crm_timeline_controller.dart';
 import 'package:multimax/app/modules/crm/widgets/crm_stage_sheet.dart';
 import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 import 'package:multimax/app/modules/global_widgets/user_picker_sheet.dart';
@@ -58,6 +61,9 @@ abstract class CrmRecordFormController<T> extends GetxController
   final _inputs = <String, TextEditingController>{};
   Map<String, dynamic> _json = const {};
 
+  /// First used by a tab of a saved record, when [name] is known.
+  late final timeline = CrmTimelineController(doctype: doctype, name: name);
+
   bool get isNew => mode.value == 'new';
   bool get isEditable => mode.value != 'view';
 
@@ -65,7 +71,8 @@ abstract class CrmRecordFormController<T> extends GetxController
   bool get isBusy =>
       isSaving.value || isChangingStage.value || isReassigning.value;
 
-  String get me => Get.find<AuthenticationController>().currentUser.value?.id ?? '';
+  String get me =>
+      Get.find<AuthenticationController>().currentUser.value?.id ?? '';
 
   @override
   void onInit() {
@@ -116,10 +123,8 @@ abstract class CrmRecordFormController<T> extends GetxController
 
   String value(String key) => _values[key] ?? '';
 
-  TextEditingController inputFor(String key) => _inputs.putIfAbsent(
-    key,
-    () => TextEditingController(text: value(key)),
-  );
+  TextEditingController inputFor(String key) =>
+      _inputs.putIfAbsent(key, () => TextEditingController(text: value(key)));
 
   void setValue(String key, String text) {
     _values[key] = text;
@@ -130,9 +135,8 @@ abstract class CrmRecordFormController<T> extends GetxController
 
   void _updateDirty() => isDirty.value = _changedKeys().isNotEmpty;
 
-  Iterable<String> _changedKeys() => _values.keys.where(
-    (key) => value(key).trim() != (_original[key] ?? ''),
-  );
+  Iterable<String> _changedKeys() =>
+      _values.keys.where((key) => value(key).trim() != (_original[key] ?? ''));
 
   // ── Loading ──────────────────────────────────────────────────────────────
 
@@ -177,6 +181,7 @@ abstract class CrmRecordFormController<T> extends GetxController
   @override
   Future<void> reloadDocument() async {
     if (await load()) isStale.value = false;
+    await timeline.refreshIfOpened();
   }
 
   // ── Editing ──────────────────────────────────────────────────────────────
@@ -259,6 +264,8 @@ abstract class CrmRecordFormController<T> extends GetxController
     if (saved) _settle();
     final data = response.data is Map ? response.data['data'] : null;
     apply({..._json, if (data is Map) ...data});
+    // The server has logged this change; show it if the history is open.
+    unawaited(timeline.refreshIfOpened());
   }
 
   // ── Stage ────────────────────────────────────────────────────────────────
