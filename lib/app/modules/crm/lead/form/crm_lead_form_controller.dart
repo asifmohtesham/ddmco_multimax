@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:multimax/app/core/utils/app_notification.dart';
 import 'package:multimax/app/data/models/crm_json.dart';
 import 'package:multimax/app/data/models/crm_lead.dart';
 import 'package:multimax/app/data/providers/crm_provider.dart';
+import 'package:multimax/app/data/routes/app_routes.dart';
+import 'package:multimax/app/modules/crm/crm_errors.dart';
 import 'package:multimax/app/modules/crm/crm_field.dart';
 import 'package:multimax/app/modules/crm/crm_logic.dart';
 import 'package:multimax/app/modules/crm/crm_record_form_controller.dart';
+import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 
 class CrmLeadFormController extends CrmRecordFormController<CrmLead> {
   @override
@@ -64,5 +69,55 @@ class CrmLeadFormController extends CrmRecordFormController<CrmLead> {
       newLeadPayload(owner: me, values: values),
     );
     return crmText(response.data['data']['name']);
+  }
+
+  // ── Conversion ───────────────────────────────────────────────────────────
+
+  final isConverting = false.obs;
+
+  @override
+  bool get isBusy => super.isBusy || isConverting.value;
+
+  /// The server refuses a lost lead, and a converted one already has a deal.
+  bool get canConvert {
+    final lead = record.value;
+    return lead != null &&
+        !lead.converted &&
+        !(stageOf(lead.status)?.isLost ?? lead.lostReason.isNotEmpty);
+  }
+
+  Future<void> confirmConvert() async {
+    if (isBusy) return;
+    if (isDirty.value) {
+      AppNotification.warning('Save your changes before converting.');
+      return;
+    }
+    final confirmed = await GlobalDialog.confirm(
+      title: 'Convert to a deal?',
+      message:
+          'If this email or number already belongs to a contact, '
+          'that contact is used.',
+      confirmText: 'Convert',
+      icon: Icons.handshake_outlined,
+    );
+    if (confirmed == true && !isClosed) await convert();
+  }
+
+  /// Safe to repeat: the server answers with the deal it already made.
+  Future<void> convert() async {
+    if (isBusy || !canConvert) return;
+    isConverting.value = true;
+    try {
+      final deal = await crm.convertToDeal(name);
+      if (isClosed) return;
+      Get.offNamed(
+        AppRoutes.CRM_DEAL_FORM,
+        arguments: {'name': deal, 'mode': 'view'},
+      );
+    } catch (error) {
+      AppNotification.error(crmErrorText(error));
+    } finally {
+      isConverting.value = false;
+    }
   }
 }

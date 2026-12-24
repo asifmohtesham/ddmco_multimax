@@ -1,7 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:multimax/app/data/models/crm_json.dart';
 
-enum CrmFieldKind { text, link, number, date }
+enum CrmFieldKind {
+  text,
+  link,
+  number,
+  date,
+
+  /// A stage a new record can start in.
+  stage,
+}
 
 /// One editable field of a lead or deal form. Its value is held as text.
 class CrmField {

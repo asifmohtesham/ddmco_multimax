@@ -34,6 +34,9 @@ abstract class CrmRecordFormController<T> extends GetxController
   String ownerOf(T record);
   String modifiedOf(T record);
 
+  /// What else stops a save, or null.
+  String? problem() => null;
+
   /// Creates the record from the filled-in [values]; returns its name.
   Future<String> create(Map<String, dynamic> values);
 
@@ -191,13 +194,16 @@ abstract class CrmRecordFormController<T> extends GetxController
 
   Future<void> save() async {
     if (isBusy) return;
-    for (final field in fields) {
-      final problem = field.error(value(field.key).trim());
-      if (problem != null) {
-        saveResult.value = SaveResult.error;
-        AppNotification.error(problem);
-        return;
-      }
+    final wrong =
+        fields
+            .map((field) => field.error(value(field.key).trim()))
+            .nonNulls
+            .firstOrNull ??
+        problem();
+    if (wrong != null) {
+      saveResult.value = SaveResult.error;
+      AppNotification.error(wrong);
+      return;
     }
     if (checkStaleAndBlock()) return;
     final changes = {

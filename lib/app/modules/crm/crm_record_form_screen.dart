@@ -2,22 +2,34 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:multimax/app/modules/crm/crm_field.dart';
+import 'package:multimax/app/modules/crm/crm_format.dart';
 import 'package:multimax/app/modules/crm/crm_record_form_controller.dart';
 import 'package:multimax/app/modules/crm/widgets/crm_stage_pill.dart';
 import 'package:multimax/app/modules/global_widgets/async_action_buttons.dart';
-import 'package:multimax/app/modules/global_widgets/doc_detail_row.dart';
 import 'package:multimax/app/modules/global_widgets/doc_picker_field.dart';
 import 'package:multimax/app/modules/global_widgets/doc_section_card.dart';
 import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/global_widgets/doctype_guard.dart';
 import 'package:multimax/app/modules/global_widgets/form_empty_state.dart';
 import 'package:multimax/app/modules/global_widgets/link_search_sheet.dart';
+import 'package:multimax/app/modules/global_widgets/option_picker_sheet.dart';
 
 /// The form shared by leads and deals.
 class CrmRecordFormScreen<T> extends StatelessWidget {
-  const CrmRecordFormScreen({super.key, required this.controller});
+  const CrmRecordFormScreen({
+    super.key,
+    required this.controller,
+    this.extraActions,
+    this.extraSections,
+  });
 
   final CrmRecordFormController<T> controller;
+
+  /// Buttons after Change stage and Reassign.
+  final List<Widget> Function(T record)? extraActions;
+
+  /// Cards below the details.
+  final List<Widget> Function(BuildContext context, T record)? extraSections;
 
   @override
   Widget build(BuildContext context) => Obx(() {
@@ -105,13 +117,14 @@ class CrmRecordFormScreen<T> extends StatelessWidget {
             ]
           : _readOnly(context),
     ),
+    if (record != null) ...?extraSections?.call(context, record),
   ];
 
   List<Widget> _readOnly(BuildContext context) {
     final rows = [
       for (final field in controller.fields)
         if (controller.value(field.key).isNotEmpty)
-          DocDetailRow(
+          CrmDetailRow(
             label: field.label,
             value: _shown(field, controller.value(field.key)),
           ),
@@ -120,9 +133,7 @@ class CrmRecordFormScreen<T> extends StatelessWidget {
   }
 
   static String _shown(CrmField field, String value) => switch (field.kind) {
-    CrmFieldKind.number => NumberFormat('#,##0.##').format(
-      double.tryParse(value) ?? 0,
-    ),
+    CrmFieldKind.number => crmAmount(double.tryParse(value) ?? 0),
     CrmFieldKind.date => crmDateLabel(value),
     _ => value,
   };
@@ -138,7 +149,7 @@ class CrmRecordFormScreen<T> extends StatelessWidget {
           color: controller.stageOf(status)?.color ?? '',
         ),
         const SizedBox(height: 8),
-        DocDetailRow(
+        CrmDetailRow(
           label: 'Owner',
           value: owner.isEmpty ? 'Nobody' : controller.ownerLabel(owner),
         ),
@@ -163,6 +174,7 @@ class CrmRecordFormScreen<T> extends StatelessWidget {
                   icon: const Icon(Icons.person_search_outlined),
                   label: 'Reassign',
                 ),
+                ...?extraActions?.call(record),
               ],
             ),
           ),
@@ -172,10 +184,38 @@ class CrmRecordFormScreen<T> extends StatelessWidget {
   }
 }
 
-/// `2026-12-25` as `25 Dec 2026`; anything else unchanged.
-String crmDateLabel(String value) {
-  final date = DateTime.tryParse(value);
-  return date == null ? value : DateFormat('d MMM yyyy').format(date);
+/// A value under its label, so that neither is squeezed at large text sizes.
+class CrmDetailRow extends StatelessWidget {
+  const CrmDetailRow({super.key, required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          Text(
+            value,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w500,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A scrolling form body below the collapsing header.
@@ -230,7 +270,7 @@ class CrmFieldInput extends StatelessWidget {
       ),
       onChanged: (text) => controller.setValue(field.key, text),
     ),
-    CrmFieldKind.link || CrmFieldKind.date => Obx(() {
+    _ => Obx(() {
       final value = controller.value(field.key);
       final isDate = field.kind == CrmFieldKind.date;
       return Row(
@@ -243,7 +283,11 @@ class CrmFieldInput extends StatelessWidget {
               trailingIcon: isDate
                   ? Icons.edit_calendar_outlined
                   : Icons.chevron_right,
-              onTap: () => isDate ? _pickDate(context, value) : _pickLink(),
+              onTap: () => switch (field.kind) {
+                CrmFieldKind.date => _pickDate(context, value),
+                CrmFieldKind.stage => _pickStage(context, value),
+                _ => _pickLink(),
+              },
             ),
           ),
           if (value.isNotEmpty)
@@ -256,6 +300,16 @@ class CrmFieldInput extends StatelessWidget {
       );
     }),
   };
+
+  void _pickStage(BuildContext context, String value) => showOptionPickerSheet(
+    context,
+    title: field.label,
+    options: [
+      for (final stage in controller.stages) if (!stage.isClosed) stage.name,
+    ],
+    selected: value,
+    onSelected: (stage) => controller.setValue(field.key, stage),
+  );
 
   void _pickLink() => showLinkSearchSheet(
     doctype: field.linkDoctype,
