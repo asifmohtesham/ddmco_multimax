@@ -3,6 +3,7 @@ import 'package:multimax/app/core/utils/app_notification.dart';
 import 'package:multimax/app/core/utils/html_text.dart';
 import 'package:multimax/app/data/models/crm_activity.dart';
 import 'package:multimax/app/data/models/crm_note.dart';
+import 'package:multimax/app/data/models/crm_task.dart';
 import 'package:multimax/app/data/providers/crm_provider.dart';
 import 'package:multimax/app/modules/crm/crm_errors.dart';
 
@@ -120,5 +121,20 @@ class CrmTimelineController extends GetxController {
     }
     await load();
     return null;
+  }
+
+  /// Tasks whose tick is being saved.
+  final tickingTasks = <String>{}.obs;
+
+  Future<void> setTaskDone(CrmTask task, bool done) async {
+    if (!tickingTasks.add(task.name)) return;
+    try {
+      await crm.setTaskStatus(task, done: done);
+      await load();
+    } catch (error) {
+      AppNotification.error(crmErrorText(error));
+    } finally {
+      tickingTasks.remove(task.name);
+    }
   }
 }

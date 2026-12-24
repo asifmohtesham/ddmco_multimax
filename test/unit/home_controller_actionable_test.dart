@@ -224,6 +224,16 @@ void main() {
 
   tearDown(() => Get.deleteAll(force: true));
 
+  test('the Tasks strip leaves CRM assignments to the CRM task list', () async {
+    auth.currentUser.value = _user('me@x.com');
+    await controller.fetchUpcomingTodos();
+    final todos = api.listQueries.singleWhere((q) => q.doctype == 'ToDo');
+    expect(todos.filters, {
+      'status': 'Open',
+      'reference_type': ['not in', ['CRM Lead', 'CRM Deal', 'CRM Task']],
+    });
+  });
+
   group('backup status', () {
     final checked = DateTime.now().toString();
     Map<String, dynamic> row(String source, String status) =>

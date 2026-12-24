@@ -9,6 +9,9 @@ enum CrmFieldKind {
 
   /// A stage a new record can start in.
   stage,
+
+  /// One of a fixed list.
+  option,
 }
 
 /// One editable field of a lead or deal form. Its value is held as text.
@@ -22,13 +25,17 @@ class CrmField {
     this.keyboard,
     this.capitalization = TextCapitalization.none,
     this.required = false,
+    this.options = const [],
+    this.lines = 1,
   });
 
   const CrmField.link(this.key, this.label, this.icon, this.linkDoctype)
     : kind = CrmFieldKind.link,
       keyboard = null,
       capitalization = TextCapitalization.none,
-      required = false;
+      required = false,
+      options = const [],
+      lines = 1;
 
   /// The fieldname on the server.
   final String key;
@@ -39,6 +46,12 @@ class CrmField {
   final TextInputType? keyboard;
   final TextCapitalization capitalization;
   final bool required;
+
+  /// The choices of an [CrmFieldKind.option].
+  final List<String> options;
+
+  /// Above 1, a text field that grows.
+  final int lines;
 
   /// The text shown for [json]'s value. An unset number shows as blank.
   String read(Map<String, dynamic> json) {

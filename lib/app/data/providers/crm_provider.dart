@@ -3,6 +3,7 @@ import 'package:get/get.dart' hide Response;
 import 'package:multimax/app/data/models/crm_activity.dart';
 import 'package:multimax/app/data/models/crm_json.dart';
 import 'package:multimax/app/data/models/crm_status.dart';
+import 'package:multimax/app/data/models/crm_task.dart';
 import 'package:multimax/app/data/models/user_model.dart';
 import 'package:multimax/app/data/providers/api_provider.dart';
 
@@ -57,6 +58,17 @@ class CrmProvider {
 
   Future<Response> delete(String doctype, String name) =>
       _api.deleteDocument(doctype, name);
+
+  /// Closes [task], or opens it again as it was. Only the status is sent, so
+  /// nobody's other change is overwritten and no version is needed.
+  Future<Response> setTaskStatus(CrmTask task, {required bool done}) =>
+      update(CrmProvider.task, task.name, {
+        'status': done
+            ? 'Done'
+            : task.isClosed
+            ? 'Todo'
+            : task.status,
+      });
 
   /// The stages of [doctype], in the order set in Desk.
   Future<List<CrmStatus>> statuses(String doctype) async {

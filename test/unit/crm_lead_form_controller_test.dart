@@ -193,6 +193,6 @@ void main() {
 
   testWidgets('a lead that cannot be read says so', (tester) async {
     await open(tester, name: 'GONE');
-    expect(find.text('This no longer exists.'), findsOneWidget);
+    expect(find.text('This lead no longer exists'), findsOneWidget);
   });
 }

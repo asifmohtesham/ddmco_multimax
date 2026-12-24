@@ -733,7 +733,15 @@ class HomeController extends GetxController {
       }
       final res = await _todoProvider.getTodos(
         limit: 50,
-        filters: {'status': 'Open'},
+        // Frappe CRM files a ToDo for every lead, deal and task it assigns.
+        // Those have their own list; here they would crowd out the rest.
+        filters: {
+          'status': 'Open',
+          'reference_type': [
+            'not in',
+            ['CRM Lead', 'CRM Deal', 'CRM Task'],
+          ],
+        },
         orFilterTuples: [
           ['ToDo', 'allocated_to', '=', email],
           ['ToDo', 'owner', '=', email],
