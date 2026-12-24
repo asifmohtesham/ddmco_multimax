@@ -1,0 +1,76 @@
+import 'package:multimax/app/data/models/crm_status.dart';
+import 'package:multimax/app/data/models/crm_task.dart';
+
+/// Pure rules of the CRM module, kept free of widgets and requests.
+
+bool _blank(Object? value) =>
+    value == null || (value is String && value.trim().isEmpty);
+
+/// A salesperson sees only the leads they own or are assigned, so a lead
+/// created without its owner would vanish from the person who made it.
+Map<String, dynamic> newLeadPayload({
+  required String owner,
+  required Map<String, dynamic> values,
+}) => {
+  'lead_owner': owner,
+  for (final entry in values.entries)
+    if (!_blank(entry.value)) entry.key: entry.value,
+};
+
+/// What is missing before [stage] can be saved, or null.
+String? stageError(CrmStatus stage, {String? lostReason, String? lostNotes}) {
+  if (!stage.isLost) return null;
+  if (_blank(lostReason)) return 'Choose a reason';
+  if (lostReason == 'Other' && _blank(lostNotes)) return 'Add a note for "Other"';
+  return null;
+}
+
+Map<String, dynamic> stagePayload(
+  CrmStatus stage, {
+  String? lostReason,
+  String? lostNotes,
+  String? modified,
+}) => {
+  'status': stage.name,
+  if (stage.isLost) ...{
+    'lost_reason': lostReason,
+    if (!_blank(lostNotes)) 'lost_notes': lostNotes!.trim(),
+  },
+  if (!_blank(modified)) 'modified': modified,
+};
+
+enum TaskBucket {
+  overdue('Overdue'),
+  today('Today'),
+  upcoming('Upcoming'),
+  noDate('No date');
+
+  const TaskBucket(this.label);
+
+  final String label;
+}
+
+TaskBucket bucketOf(CrmTask task, DateTime now) {
+  final due = task.dueDate;
+  if (due == null) return TaskBucket.noDate;
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(due.year, due.month, due.day);
+  if (day.isBefore(today)) return TaskBucket.overdue;
+  if (day.isAfter(today)) return TaskBucket.upcoming;
+  return !task.allDay && due.isBefore(now)
+      ? TaskBucket.overdue
+      : TaskBucket.today;
+}
+
+/// [raw] as `wa.me` wants it: country code first, digits only. A ten-digit
+/// number starting with 0 is a UAE local one. Null when it is too short to be
+/// a phone number.
+String? whatsappNumber(String raw) {
+  var digits = raw.replaceAll(RegExp(r'\D'), '');
+  if (digits.startsWith('00')) {
+    digits = digits.substring(2);
+  } else if (digits.length == 10 && digits.startsWith('0')) {
+    digits = '971${digits.substring(1)}';
+  }
+  return digits.length < 8 ? null : digits;
+}

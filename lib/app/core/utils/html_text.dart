@@ -36,3 +36,14 @@ String htmlToPlainText(String html) {
 /// (including newlines) collapses to single spaces.
 String htmlToSingleLine(String html) =>
     htmlToPlainText(html).replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// Plain text typed in the app as the HTML a rich-text field stores: one
+/// paragraph per line, with `&`, `<` and `>` escaped so they stay text.
+String plainTextToHtml(String text) => text
+    .trim()
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .split('\n')
+    .map((line) => line.trim().isEmpty ? '<p><br></p>' : '<p>$line</p>')
+    .join();
