@@ -45,8 +45,20 @@ void main() {
         kGlobalSearchTargets
             .where((t) => !t.discoverable)
             .map((t) => t.doctype),
-        ['Item Price'],
+        ['Item Price', 'CRM Task'],
       );
+    });
+
+    test('CRM records open their own forms', () {
+      for (final (doctype, route) in const [
+        ('CRM Lead', AppRoutes.CRM_LEAD_FORM),
+        ('CRM Deal', AppRoutes.CRM_DEAL_FORM),
+        ('CRM Task', AppRoutes.CRM_TASK_FORM),
+      ]) {
+        expect(searchTargetForDoctype(doctype)!.route, route);
+        expect(searchTargetForDoctype(doctype)!.argsFor('X'),
+            {'name': 'X', 'mode': 'view'});
+      }
     });
 
     test('Batch opens in edit mode', () {
@@ -123,7 +135,7 @@ void main() {
         containsAll(const ['Item', 'Delivery Note', 'Pricing Rule']),
       );
       expect(kDiscoverableSearchTargets.length,
-          kGlobalSearchTargets.length - 1);
+          kGlobalSearchTargets.length - 2);
     });
 
     test('Item Price stays routable — a hit must open, not crash', () {

@@ -9,6 +9,13 @@ import 'package:multimax/app/data/providers/api_provider.dart';
 /// Every request of the CRM module, to the Frappe CRM app's own DocTypes and
 /// methods. Errors are left to the caller.
 class CrmProvider {
+  /// Every CRM route calls this, because each can be opened directly. `fenix`
+  /// lets a form that replaced the route which registered it still find it.
+  static void register() {
+    if (Get.isRegistered<CrmProvider>()) return;
+    Get.lazyPut(() => CrmProvider(), fenix: true);
+  }
+
   final ApiProvider _api = Get.find<ApiProvider>();
   final _statuses = <String, List<CrmStatus>>{};
 

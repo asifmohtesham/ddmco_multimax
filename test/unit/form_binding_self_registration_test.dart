@@ -1,11 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:multimax/app/data/providers/crm_provider.dart';
 import 'package:multimax/app/data/providers/delivery_note_provider.dart';
 import 'package:multimax/app/data/providers/item_provider.dart';
 import 'package:multimax/app/data/providers/job_card_provider.dart';
 import 'package:multimax/app/data/providers/pos_upload_provider.dart';
 import 'package:multimax/app/data/providers/purchase_order_provider.dart';
 import 'package:multimax/app/data/providers/work_order_provider.dart';
+import 'package:multimax/app/modules/crm/deal/form/crm_deal_form_binding.dart';
+import 'package:multimax/app/modules/crm/lead/form/crm_lead_form_binding.dart';
+import 'package:multimax/app/modules/crm/task/form/crm_task_form_binding.dart';
 import 'package:multimax/app/modules/delivery_note/form/delivery_note_form_binding.dart';
 import 'package:multimax/app/modules/delivery_note/form/delivery_note_form_controller.dart';
 import 'package:multimax/app/modules/item/form/item_form_binding.dart';
@@ -62,5 +66,17 @@ void main() {
         reason: 'form route must supply its own JobCardProvider');
     expect(Get.isRegistered<WorkOrderProvider>(), isTrue);
     expect(Get.isRegistered<WorkOrderFormController>(), isTrue);
+  });
+
+  test('each CRM form binding registers CrmProvider', () {
+    for (final binding in <Bindings>[
+      CrmLeadFormBinding(),
+      CrmDealFormBinding(),
+      CrmTaskFormBinding(),
+    ]) {
+      Get.reset();
+      binding.dependencies();
+      expect(Get.isRegistered<CrmProvider>(), isTrue, reason: '$binding');
+    }
   });
 }

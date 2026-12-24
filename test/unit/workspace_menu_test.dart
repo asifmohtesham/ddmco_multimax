@@ -35,6 +35,9 @@ const _docTypeModules = {
   'POS Upload': 'Selling',
   'Sales Order': 'Selling',
   'Pricing Rule': 'Accounts',
+  'CRM Lead': 'FCRM',
+  'CRM Deal': 'FCRM',
+  'CRM Task': 'FCRM',
   'Attendance': 'HR',
   'ToDo': 'Desk',
 };
@@ -56,6 +59,22 @@ const _reportModules = {
 };
 
 void main() {
+  test('the CRM group is titled CRM, whatever its server module is called', () {
+    expect(navGroupLabel('FCRM'), 'CRM');
+    expect(navGroupLabel('Stock'), 'Stock');
+  });
+
+  test('leads, deals and tasks share one group when the server names it', () {
+    final menu = buildWorkspaceMenu(const [], const {
+      'doctype:CRM Lead': 'FCRM',
+      'doctype:CRM Deal': 'FCRM',
+      'doctype:CRM Task': 'FCRM',
+    });
+    final crm = menu.singleWhere((g) => g.title == 'FCRM');
+    expect(_links(crm), ['CRM Lead', 'CRM Deal', 'CRM Task']);
+    expect(crm.icon, Icons.handshake_rounded);
+  });
+
   for (final (type, modules) in const [
     ('DocType', _docTypeModules),
     ('Report', _reportModules),
@@ -90,6 +109,7 @@ void main() {
       'Manufacturing',
       'Selling',
       'Accounts',
+      'FCRM',
       'HR',
     ]);
     final stock = menu.first;
@@ -145,6 +165,7 @@ void main() {
       'Selling',
       'Manufacturing',
       'Accounts',
+      'FCRM',
       'HR',
     ]);
     expect(_links(menu.first), ['Purchase Order', 'Suppliers by Item']);

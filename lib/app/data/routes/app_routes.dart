@@ -18,6 +18,12 @@ abstract class AppRoutes {
   static const POS_UPLOAD            = _Paths.POS_UPLOAD;
   static const POS_UPLOAD_FORM       = _Paths.POS_UPLOAD_FORM;
   static const TODO                  = _Paths.TODO;
+  static const CRM_LEAD              = _Paths.CRM_LEAD;
+  static const CRM_LEAD_FORM         = _Paths.CRM_LEAD_FORM;
+  static const CRM_DEAL              = _Paths.CRM_DEAL;
+  static const CRM_DEAL_FORM         = _Paths.CRM_DEAL_FORM;
+  static const CRM_TASK              = _Paths.CRM_TASK;
+  static const CRM_TASK_FORM         = _Paths.CRM_TASK_FORM;
   static const TODO_FORM             = _Paths.TODO_FORM;
   static const ITEM                  = _Paths.ITEM;
   static const ITEM_FORM             = _Paths.ITEM_FORM;
@@ -82,6 +88,12 @@ abstract class _Paths {
   static const POS_UPLOAD            = '/pos-upload';
   static const POS_UPLOAD_FORM       = '/pos-upload/form';
   static const TODO                  = '/todo';
+  static const CRM_LEAD              = '/crm/lead';
+  static const CRM_LEAD_FORM         = '/crm/lead/form';
+  static const CRM_DEAL              = '/crm/deal';
+  static const CRM_DEAL_FORM         = '/crm/deal/form';
+  static const CRM_TASK              = '/crm/task';
+  static const CRM_TASK_FORM         = '/crm/task/form';
   static const TODO_FORM             = '/todo/form';
   static const ITEM                  = '/item';
   static const ITEM_FORM             = '/item/form';

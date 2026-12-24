@@ -2,6 +2,18 @@ import 'package:multimax/app/modules/bom/bom_binding.dart';
 import 'package:multimax/app/modules/bom/bom_screen.dart';
 import 'package:multimax/app/modules/bom/form/bom_form_binding.dart';
 import 'package:multimax/app/modules/bom/form/bom_form_screen.dart';
+import 'package:multimax/app/modules/crm/lead/crm_lead_binding.dart';
+import 'package:multimax/app/modules/crm/lead/crm_lead_screen.dart';
+import 'package:multimax/app/modules/crm/lead/form/crm_lead_form_binding.dart';
+import 'package:multimax/app/modules/crm/lead/form/crm_lead_form_screen.dart';
+import 'package:multimax/app/modules/crm/deal/crm_deal_binding.dart';
+import 'package:multimax/app/modules/crm/deal/crm_deal_screen.dart';
+import 'package:multimax/app/modules/crm/deal/form/crm_deal_form_binding.dart';
+import 'package:multimax/app/modules/crm/deal/form/crm_deal_form_screen.dart';
+import 'package:multimax/app/modules/crm/task/crm_task_binding.dart';
+import 'package:multimax/app/modules/crm/task/crm_task_screen.dart';
+import 'package:multimax/app/modules/crm/task/form/crm_task_form_binding.dart';
+import 'package:multimax/app/modules/crm/task/form/crm_task_form_screen.dart';
 import 'package:multimax/app/modules/landed_cost_voucher/form/landed_cost_voucher_form_binding.dart';
 import 'package:multimax/app/modules/landed_cost_voucher/form/landed_cost_voucher_form_screen.dart';
 import 'package:multimax/app/modules/landed_cost_voucher/landed_cost_voucher_binding.dart';
@@ -228,6 +240,39 @@ class AppPages {
       name: AppRoutes.POS_UPLOAD_FORM,
       page: () => const PosUploadFormScreen(),
       binding: PosUploadFormBinding(),
+      transition: Transition.rightToLeftWithFade,
+    ),
+    GetPage(
+      name: AppRoutes.CRM_LEAD,
+      page: () => const CrmLeadScreen(),
+      binding: CrmLeadBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.CRM_LEAD_FORM,
+      page: () => const CrmLeadFormScreen(),
+      binding: CrmLeadFormBinding(),
+      transition: Transition.rightToLeftWithFade,
+    ),
+    GetPage(
+      name: AppRoutes.CRM_DEAL,
+      page: () => const CrmDealScreen(),
+      binding: CrmDealBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.CRM_DEAL_FORM,
+      page: () => const CrmDealFormScreen(),
+      binding: CrmDealFormBinding(),
+      transition: Transition.rightToLeftWithFade,
+    ),
+    GetPage(
+      name: AppRoutes.CRM_TASK,
+      page: () => const CrmTaskScreen(),
+      binding: CrmTaskBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.CRM_TASK_FORM,
+      page: () => const CrmTaskFormScreen(),
+      binding: CrmTaskFormBinding(),
       transition: Transition.rightToLeftWithFade,
     ),
     GetPage(

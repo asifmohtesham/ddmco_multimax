@@ -68,6 +68,19 @@ const List<PermEntry> kSellingPermissions = [
   // would probe them with a read-level get_list and wrongly pass Stock Users.
 ];
 
+/// Frappe CRM. A site without that app denies these, which hides the module.
+const List<PermEntry> kCrmPermissions = [
+  (doctype: 'CRM Lead', permType: 'read'),
+  (doctype: 'CRM Lead', permType: 'create'),
+  (doctype: 'CRM Lead', permType: 'write'),
+  (doctype: 'CRM Deal', permType: 'read'),
+  (doctype: 'CRM Deal', permType: 'create'),
+  (doctype: 'CRM Deal', permType: 'write'),
+  (doctype: 'CRM Task', permType: 'read'),
+  (doctype: 'CRM Task', permType: 'create'),
+  (doctype: 'CRM Task', permType: 'write'),
+];
+
 const List<PermEntry> kHrPermissions = [
   (doctype: 'Attendance', permType: 'read'), // Attendance monitor (needs HR User)
   (doctype: 'Attendance', permType: 'report'), // Monthly Attendance Sheet + Shift Attendance reports
@@ -81,5 +94,6 @@ const List<PermEntry> kAppPermissions = [
   ...kBuyingPermissions,
   ...kManufacturingPermissions,
   ...kSellingPermissions,
+  ...kCrmPermissions,
   ...kHrPermissions,
 ];

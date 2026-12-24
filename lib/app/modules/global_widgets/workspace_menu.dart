@@ -157,6 +157,15 @@ final List<NavLink> kNavCatalog = [
   NavLink('Report', 'POS and Delivery Note Item Rate', 'POS & DN Item Rate', Icons.price_change_outlined, AppRoutes.POS_DN_ITEM_RATE, _rep('POS Upload'), 'Stock', 'Reports'),
   NavLink('Report', 'POS Upload by Account Manager', 'POS Upload Dashboard', Icons.leaderboard_outlined, AppRoutes.POS_UPLOAD_DASHBOARD, _rep('POS Upload'), 'Selling', 'Reports'),
 
+  // ── CRM (the Frappe CRM app, whose server module is FCRM) ──
+  NavLink('DocType', 'CRM Lead', 'Lead', Icons.person_add_alt_1_rounded, AppRoutes.CRM_LEAD, _r('CRM Lead'), 'FCRM',
+      null, AppRoutes.CRM_LEAD_FORM, Colors.indigo),
+  NavLink('DocType', 'CRM Deal', 'Deal', Icons.handshake_outlined, AppRoutes.CRM_DEAL, _r('CRM Deal'), 'FCRM',
+      null, AppRoutes.CRM_DEAL_FORM, Colors.teal),
+  // Its name is a bare number, so searching names finds nothing useful.
+  NavLink('DocType', 'CRM Task', 'Follow-up Task', Icons.task_alt_rounded, AppRoutes.CRM_TASK, _r('CRM Task'), 'FCRM',
+      null, AppRoutes.CRM_TASK_FORM, Colors.orange, null, _defaultArgsFor, false),
+
   // ── HR ──
   NavLink('DocType', 'Attendance', 'Attendance', Icons.how_to_reg_rounded, AppRoutes.ATTENDANCE, _r('Attendance'), 'HR'),
   NavLink('Report', 'Monthly Attendance Sheet', 'Monthly Attendance Sheet', Icons.calendar_month_rounded, AppRoutes.MONTHLY_ATTENDANCE_SHEET, _rep('Attendance'), 'HR', 'Reports'),
@@ -174,9 +183,14 @@ const Map<String, IconData> _groupIcons = {
   'Manufacturing': Icons.precision_manufacturing_rounded,
   'Selling': Icons.storefront_rounded,
   'Accounts': Icons.account_balance_rounded,
+  'FCRM': Icons.handshake_rounded,
   'HR': Icons.badge_rounded,
   'Desk': Icons.desktop_windows_rounded,
 };
+
+/// The drawer heading of a group. Groups keep the server's module name inside
+/// the app; only what the user reads differs.
+String navGroupLabel(String title) => title == 'FCRM' ? 'CRM' : title;
 
 IconData _groupIcon(String title) =>
     _groupIcons[title] ?? Icons.workspaces_outlined;

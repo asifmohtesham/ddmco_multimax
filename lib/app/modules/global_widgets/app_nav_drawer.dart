@@ -596,7 +596,7 @@ class _ModuleGroup extends StatelessWidget {
               drawerController.setGroupExpanded(title, v),
           leading: Icon(icon, color: s.textMuted, size: 22),
           title: Text(
-            title,
+            navGroupLabel(title),
             style: TextStyle(
               fontWeight: FontWeight.w600,
               fontSize: 14,
