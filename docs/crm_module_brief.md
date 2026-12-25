@@ -1,6 +1,7 @@
 # CRM module: scope brief
 
-Agreed with the product owner on 2026-12-25. Nothing is built yet. Build plan:
+Agreed with the product owner on 2026-12-25. Built since, not released: how it works and what is left
+before launch is in [`crm_module.md`](crm_module.md). Build plan:
 [`2026-12-25-crm-module-release-1.md`](superpowers/plans/2026-12-25-crm-module-release-1.md).
 
 ## Decisions
@@ -41,7 +42,7 @@ Frappe CRM source on GitHub. Records, settings and any permission changes on the
 
 Every request the module sends was repeated in a script, signed in with a password as two ordinary
 Sales Users and one Sales Manager. All test users and records were removed afterwards. The app itself
-was not run against the site.
+was then tested on a phone, see [`crm_module.md`](crm_module.md#what-was-tested).
 
 - Leads, deals, stages, lost reasons, notes, tasks, call logs, history and Convert all work with only
   the Sales User role. Converting twice returns the same deal.
@@ -69,8 +70,7 @@ was not run against the site.
 - DocTypes: `CRM Lead`, `CRM Deal`, `CRM Task`, `FCRM Note`, `CRM Organization`, `Contact`.
   These are not ERPNext's `Lead` and `Opportunity`.
 - Convert with `crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal`; do not rebuild the logic in the app.
-- `CLAUDE.md` allows only frappe / erpnext / hrms methods. This module adds standard `crm` methods;
-  update that rule when it ships.
+- Besides standard frappe / erpnext / hrms methods, this module may call the CRM app's own `crm` methods.
 - Hide the module where the site has no CRM or the user has no access.
 - The app must not fake visibility rules. The server decides what a user can read.
 

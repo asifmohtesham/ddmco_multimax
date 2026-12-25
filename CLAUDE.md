@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Flutter mobile app ("Multimax") for supply-chain operations against a Frappe/ERPNext backend at `https://erp.domain.com`. Covers stock, purchase orders, delivery notes, work orders, job cards, packing slips, and manufacturing. Primary platform is Android (USB/WiFi device), but configured for iOS, desktop, and web.
+Flutter mobile app ("Multimax") for supply-chain operations against a Frappe/ERPNext backend at `https://erp.domain.com`. Covers stock, purchase orders, delivery notes, work orders, job cards, packing slips, manufacturing, and CRM (Frappe CRM leads, deals and follow-up tasks). Primary platform is Android (USB/WiFi device), but configured for iOS, desktop, and web.
 
 ## Common Commands
 
@@ -54,7 +54,8 @@ The app must work against ERPNext/Frappe **v15 and v16**. Production runs v16
   `ApiProvider.getDeskHtml` (one shared, short-lived download) parsed by
   `deskBootFromHtml` in `workspace_menu.dart`.
 - Call only standard frappe / erpnext / hrms methods, never a site's own
-  Server Script.
+  Server Script. The CRM module also calls the Frappe CRM app's own `crm`
+  methods, all in `CrmProvider`; not every site has that app.
 - A check as an administrator proves little: a System Manager's roles come from
   the User document and bypass the fallbacks. Test as an ordinary user.
 
@@ -165,5 +166,6 @@ The `docs/` folder contains important design and architecture notes:
 - `docs/items_from_photos.md` — Items from Photos (share/drag/choose label photos → reviewed Excel/PDF with stock): every screen, message, rule, platform route (Android, iOS share extension, Mac), code map, release history and open items in one file
 - `docs/packing_slip_overviews_analysis.md` — Packed Qty, draft slips and Cases on the POS Upload and Delivery Note forms (Desk and app): join by `dn_detail`, calculation rules kept in step with the Desk scripts, the one slip request, permissions, app code map (7.1)
 - `docs/document_printing.md` — printing a document (POS Upload first): formats from `getdoctype` `__print_formats` with fallbacks, `has_permission` print check, `download_pdf` parameters and errors, Android/iOS print and share, how to add another DocType
+- `docs/crm_module.md` — CRM module (built, not released): screens, rules for visibility, stages, saving and call logs, `crm` server calls, one open form per kind, what was tested, launch steps; scope decisions in `docs/crm_module_brief.md`
 - `docs/backup_monitor.md` — Dashboard backup card and backup pushes: Backup Log contract, when a result is not trusted, who sees it; the n8n check and ERP records are in `erp-scripts` `backup-monitor/`
 - `docs/batch_age_validation.md` — Oldest stock first: a batch is refused while an older batch of the item has stock (age = earliest Purchase Receipt, `WH-` warehouses under the pick warehouse's parent, drafts netted, no in-app override)

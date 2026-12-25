@@ -1,0 +1,135 @@
+# CRM module
+
+Leads, deals, follow-up tasks and notes for salespeople, on the **Frappe CRM** app installed beside
+ERPNext. Its `CRM Lead` and `CRM Deal` are not ERPNext's `Lead` and `Opportunity`; never mix them.
+
+**Status (25 December 2026): built, not released.** [Before launch](#before-launch) lists what is missing.
+Why the scope is what it is: [`crm_module_brief.md`](crm_module_brief.md).
+
+## Screens
+
+The drawer group is "CRM". It is hidden where the site has no Frappe CRM or the user may not read the DocType.
+
+| Screen | Route | What it does |
+|---|---|---|
+| Leads | `/crm/lead` | Search, stage chips, sort. Converted leads are left out |
+| Lead | `/crm/lead/form` | Tabs Details, Activity, Notes, Tasks. Change stage, Reassign, Call, WhatsApp, Convert to deal; Open deal once converted |
+| Deals | `/crm/deal` | As leads, plus an Open filter (neither won nor lost), value and closing date |
+| Deal | `/crm/deal/form` | As a lead, plus contacts (read-only), next step, value, probability |
+| Follow-up Tasks | `/crm/task` | The user's own open tasks: Overdue, Today, Upcoming, No date. Tick to finish, with Undo |
+| Task | `/crm/task/form` | Title, status, priority, due date and time, assignee, description, and the customer it is about |
+
+Not in this release: board view, organisation and contact screens, quotations, reports, lead import,
+offline use.
+
+## Rules
+
+**Who sees what**
+- The server decides. The lead and deal lists never filter by owner or team, and the app has no role list.
+- A new lead or deal is always sent with its owner. Without one, the person who made it could not see it.
+- If a user can no longer read a record they reassigned, its form closes.
+
+**Stages**
+- Names, order, colour and type come from the server. Test a stage's `type` (`Won`, `Lost`), never its name.
+- A `Lost` stage needs a reason, and the reason "Other" also needs a note.
+- The stored reason stays when the record later leaves the lost stage.
+
+**Saving**
+- Forms send only the changed fields, with the `modified` value that was read. If someone else saved first,
+  the server refuses. The typed text stays, and the user reloads.
+- When that happens to a note, the app shows the other person's version, and saving again replaces it.
+- Finishing a task sends only its status, without `modified`, so it cannot conflict.
+- When a create gets no answer, the message says that it may already be saved. Saving again could make a second one.
+- Notes and task descriptions are HTML on the server and plain text in the app. Unchanged text is not sent.
+  Changed text loses its Desk formatting, and the app warns first.
+
+**Converting a lead**
+- Always the server's `convert_to_deal` with `if_converted: 'Return Existing'`, so repeating it is safe.
+  Older versions otherwise make a second deal.
+- The server refuses a lost lead. Unsaved changes must be saved first.
+
+**Calls and WhatsApp**
+- The phone's own apps open. The app cannot know whether the call was answered, so it asks on return.
+- The outcome goes into a `CRM Call Log`. **Every sales user can read every call log**, so the typed text goes
+  into a note instead.
+- The log keeps one id over retries, so it is not saved twice. Once sent, the outcome is locked.
+- A log needs the caller's own number: from ERP, else the one typed once on that phone.
+- WhatsApp needs a country code. A local UAE number (`05…`) gets 971; one that is too short disables the button.
+
+**Tasks and reminders**
+- A due date needs a time, because Frappe CRM reminds only about tasks with one.
+- `all_day` exists only on newer versions. The app respects it but does not offer it.
+- Reminders come from the server: Frappe CRM (v16.10.0 or later) creates them, an n8n workflow sends the push, and
+  the app opens the task. They use the Android channel `crm`. The workflow and its runbook are in the private
+  `erp-scripts` repository, `crm-reminders/` (branch `crm-reminders`, not merged or switched on yet).
+
+## Server calls
+
+All of them are in `CrmProvider`. Lists, reads and saves are ordinary `/api/resource` requests on `CRM Lead`,
+`CRM Deal`, `CRM Task`, `FCRM Note`, `CRM Call Log`, `CRM Lead Status`, `CRM Deal Status` and `CRM Lost Reason`.
+The user's own number is read from `User`. The methods are:
+
+| Method | Note |
+|---|---|
+| `crm.api.activities.get_activities` | `[activities, calls, notes, tasks, attachments]`. A deal's answer includes its lead's history |
+| `crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal` | Returns the deal's name |
+| `crm.fcrm.doctype.crm_deal.crm_deal.create_deal` | Needs a JSON body. Also makes or finds the organisation and contact |
+| `crm.api.session.get_users` | `[users, crm_users]`; the app uses the second |
+
+Things that surprise:
+- A refused version is 417 `TimestampMismatchError`; a repeated call log id is 409.
+- `CRM Task` names are numbers. Naming `all_day` in a field list fails on older versions, so the task list asks for `*`.
+- A deal made with only a contact name has no `lead_name`; the name is in `first_name` and `last_name`.
+- With forecasting on in Frappe CRM, a deal needs an expected value and closing date. A new deal offers both;
+  converting a lead does not ask for them, so the server can refuse.
+
+## Code
+
+Everything is under `lib/app/modules/crm/` unless a path is given.
+
+| Where | What |
+|---|---|
+| `lib/app/data/providers/crm_provider.dart`, `lib/app/data/models/crm_*.dart` | Requests and models |
+| `crm_logic.dart` | Pure rules: stages, task groups, WhatsApp numbers |
+| `crm_errors.dart` | What the user is told when a request fails |
+| `crm_list_controller.dart`, `crm_list_screen.dart` | Shared by the lead and deal lists |
+| `crm_edit_controller.dart` | Loading, unsaved text, saving, conflicts; shared by all three forms |
+| `crm_record_form_controller.dart`, `crm_record_form_screen.dart` | Adds stage, owner, history, contact; leads and deals |
+| `crm_timeline_controller.dart` | Activity, Notes and Tasks of one record, from one request |
+| `crm_contact_launcher.dart` | Calls, WhatsApp and their outcome |
+| `crm_open.dart` | Opening one CRM form over another |
+| `lead/`, `deal/`, `task/` | What differs per DocType |
+
+When changing it:
+- **At most one form of each kind can be open**, because GetX shares a controller by type. Call `closeCrmForm`
+  (or `openCrmRecord`) before opening one, or the second shows the first one's record.
+- To add a field, add a `CrmField` to the form controller's `fields`. Reading, saving and unsaved-text
+  handling follow from it.
+- Sheets that hold typed text set `enableDrag: false` and ask in a `PopScope` before closing.
+- Tests use `test/support/crm_test_kit.dart`, a fake server that records every request:
+  `flutter test test/unit/crm_*.dart test/widget/crm_*.dart` (in Bash; PowerShell does not expand `*`). When one widget test fails, those after it can
+  fail too; rerun it alone with `--plain-name`.
+
+## What was tested
+
+- **Server calls:** erp-testing, CRM v16.3.0, as ordinary sales users and a manager. Results are in the
+  [brief](crm_module_brief.md#checked-on-erp-testing-2026-12-25-crm-v1630-frappe-16602).
+- **App:** on a Pixel 7 against erp-testing, as an ordinary sales user, in light and dark mode. After that came
+  customer names on tasks and the review fixes (Open deal, note conflicts, closing questions, locked outcome,
+  formatting warning). Those have automated tests only.
+- **Not tested:** iPhone, a real reminder push, CRM v16.10.0, v15, and the live site.
+
+## Before launch
+
+1. **Upgrade Frappe CRM to v16.10.0 or later**, on erp-testing first, then live. On v16.3.0,
+   which erp-testing runs, every sales user can read, change and delete every task and note, and there are no reminders.
+2. After the upgrade, repeat the server check. As salesperson A, opening B's lead, task or note by name must be
+   refused. Tasks and notes attached to a call log stay readable by every sales user.
+3. Fill in Frappe CRM's Sales Hierarchy and switch it on. Without it, every Sales Manager sees everything.
+4. Merge the reminder workflow, import it into n8n and switch it on, following its README.
+5. Test on a phone and an iPhone, including a reminder with the app open, in the background and closed.
+6. Release it as a MINOR version, following [`versioning_conventions.md`](versioning_conventions.md).
+
+Open decisions:
+- A former owner keeps access to a reassigned lead, because Frappe CRM leaves them assigned. Is that wanted?
+- May every sales user see who was called? That is how `CRM Call Log` works.
