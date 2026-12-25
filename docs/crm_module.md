@@ -106,6 +106,7 @@ When changing it:
 - To add a field, add a `CrmField` to the form controller's `fields`. Reading, saving and unsaved-text
   handling follow from it.
 - Sheets that hold typed text set `enableDrag: false` and ask in a `PopScope` before closing.
+- `Get.bottomSheet` already lifts a sheet above the keyboard. Adding `viewInsets` again hides the field being typed in.
 - Tests use `test/support/crm_test_kit.dart`, a fake server that records every request:
   `flutter test test/unit/crm_*.dart test/widget/crm_*.dart` (in Bash; PowerShell does not expand `*`). When one widget test fails, those after it can
   fail too; rerun it alone with `--plain-name`.
@@ -114,9 +115,9 @@ When changing it:
 
 - **Server calls:** erp-testing, CRM v16.3.0, as ordinary sales users and a manager. Results are in the
   [brief](crm_module_brief.md#checked-on-erp-testing-2026-12-25-crm-v1630-frappe-16602).
-- **App:** on a Pixel 7 against erp-testing, as an ordinary sales user, in light and dark mode. After that came
-  customer names on tasks and the review fixes (Open deal, note conflicts, closing questions, locked outcome,
-  formatting warning). Those have automated tests only.
+- **App:** on a Pixel 7 against erp-testing, as an ordinary sales user: the whole module in light and dark mode, then
+  customer names on tasks and the review fixes in light mode. The locked call outcome and the refusal of a record
+  that already exists have automated tests only.
 - **Not tested:** iPhone, a real reminder push, CRM v16.10.0, v15, and the live site.
 
 ## Before launch
