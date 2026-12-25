@@ -59,6 +59,17 @@ void main() {
       expect(deal.title, 'Ali Khan');
     });
 
+    test('titles a deal made from a contact name alone by that name', () {
+      // Frappe CRM leaves lead_name empty on a deal that came from no lead.
+      final deal = CrmDeal.fromJson({
+        'name': 'CRM-DEAL-1',
+        'lead_name': null,
+        'first_name': 'Ali',
+        'last_name': 'Khan',
+      });
+      expect(deal.title, 'Ali Khan');
+    });
+
     test('phones the number on the deal, else the primary contact', () {
       final contacts = [
         {'full_name': 'Main', 'mobile_no': '0501234567', 'is_primary': 1},

@@ -37,7 +37,16 @@ void main() {
     await tester.pump();
     deals.onSearchChanged('acme');
     await tester.pump(const Duration(milliseconds: 510));
-    expect(crmApi.of('list', 'CRM Deal').last.orFilters!.keys,
-        ['organization', 'lead_name', 'mobile_no', 'email']);
+    final request = crmApi.of('list', 'CRM Deal').last;
+    expect(request.orFilters!.keys, [
+      'organization',
+      'lead_name',
+      'first_name',
+      'last_name',
+      'mobile_no',
+      'email',
+    ]);
+    // Without these a deal with only a contact shows as its number.
+    expect(request.fields, containsAll(['first_name', 'last_name']));
   });
 }

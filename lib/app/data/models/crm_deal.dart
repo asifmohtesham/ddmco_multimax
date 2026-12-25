@@ -61,7 +61,11 @@ class CrmDeal {
       organization: crmText(json['organization']),
       organizationName: crmText(json['organization_name']),
       lead: crmText(json['lead']),
-      leadName: crmText(json['lead_name']),
+      // Empty on a deal that came from no lead; its contact is then here.
+      leadName: crmFirst([
+        crmText(json['lead_name']),
+        '${crmText(json['first_name'])} ${crmText(json['last_name'])}'.trim(),
+      ]),
       status: crmText(json['status']),
       dealOwner: crmText(json['deal_owner']),
       dealValue: crmDouble(json['deal_value']),

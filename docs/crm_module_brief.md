@@ -28,7 +28,7 @@ Frappe CRM source on GitHub. Records, settings and any permission changes on the
 
 - The CRM app is installed on both sites, and both gave the same replies.
 - The installed version is older than v16.10.0: `crm.permissions.reference_records` is missing.
-  The exact version is still to be read with a login.
+  erp-testing runs v16.3.0; live is still to be read with a login.
 - `crm.permissions.org_hierarchy` is present. A Sales User sees records they own or are assigned.
   A Sales Manager outside the hierarchy sees everything.
 - In v16.3.0 source, Sales User has read, write and delete on every `CRM Task` and `FCRM Note`.
@@ -36,6 +36,27 @@ Frappe CRM source on GitHub. Records, settings and any permission changes on the
   readable by every sales user even after that.
 - v16.10.0 also creates follow-up reminders itself, up to 15 minutes before a task's due time. n8n only
   has to push them. v16.3.0 and v15.1.3 do not have this.
+
+## Checked on erp-testing (2026-12-25, CRM v16.3.0, Frappe 16.60.2)
+
+Every request the module sends was repeated in a script, signed in with a password as two ordinary
+Sales Users and one Sales Manager. All test users and records were removed afterwards. The app itself
+was not run against the site.
+
+- Leads, deals, stages, lost reasons, notes, tasks, call logs, history and Convert all work with only
+  the Sales User role. Converting twice returns the same deal.
+- An outdated version is refused with 417 `TimestampMismatchError`; a repeated call log id with 409.
+- A call log needs a `from` number. A user can read their own `mobile_no`.
+- A deal made with only a contact name has no `lead_name`; the name is in `first_name`/`last_name`.
+- `CRM Lead` belongs to the server module `FCRM`.
+- The ToDo `not in` filter keeps rows with an empty `reference_type`. Finishing a task leaves its ToDo open.
+- **Reassigning does not take the record away.** The former owner stays assigned, so they can still open
+  it. The v16.10.0 source for leads does the same.
+- With the hierarchy on, the manager sees their own and their team's records, and is refused another
+  team's. Without it, a Sales Manager sees everything.
+- As expected on v16.3.0, a salesperson can open a colleague's task, note and call log by name. Repeat
+  this check after the upgrade; tasks and notes should then be refused.
+- CRM Territory is empty, so that field offers no choices.
 
 ## Launch gates
 
@@ -60,7 +81,7 @@ Frappe CRM source on GitHub. Records, settings and any permission changes on the
 
 ## Still open
 
-- A login or key for erp-testing with a Sales User and a Sales Manager account.
+- Whether a former owner should lose a reassigned lead; Frappe CRM keeps them assigned.
 - Who has bench access and when the CRM upgrade can happen.
 - The reporting lines for the Sales Hierarchy.
 - The lead spreadsheets, and what counts as an "open" lead.

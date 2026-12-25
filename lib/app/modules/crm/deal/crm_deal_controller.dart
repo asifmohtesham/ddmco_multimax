@@ -16,6 +16,8 @@ class CrmDealController extends CrmListController<CrmDeal> {
     'organization',
     'organization_name',
     'lead_name',
+    'first_name',
+    'last_name',
     'status',
     'deal_value',
     'currency',
@@ -28,6 +30,8 @@ class CrmDealController extends CrmListController<CrmDeal> {
   List<String> get searchFields => const [
     'organization',
     'lead_name',
+    'first_name',
+    'last_name',
     'mobile_no',
     'email',
   ];

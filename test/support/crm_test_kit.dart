@@ -24,6 +24,7 @@ class CrmRequest {
     this.data = const {},
     this.filters,
     this.orFilters,
+    this.fields,
     this.start = 0,
     this.orderBy = '',
   });
@@ -37,6 +38,7 @@ class CrmRequest {
   final Map<String, dynamic> data;
   final Map<String, dynamic>? filters;
   final Map<String, dynamic>? orFilters;
+  final List<String>? fields;
   final int start;
   final String orderBy;
 }
@@ -140,6 +142,7 @@ class FakeCrmApi extends ApiProvider {
     CrmRequest('list', doctype,
         filters: filters,
         orFilters: orFilters,
+        fields: fields,
         start: limitStart,
         orderBy: orderBy),
     () => {
