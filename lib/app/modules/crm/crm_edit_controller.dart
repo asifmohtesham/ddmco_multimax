@@ -289,7 +289,8 @@ abstract class CrmEditController<T> extends GetxController
       saveResult.value = SaveResult.success;
       AppNotification.success('Saved');
     } catch (error) {
-      if (handleVersionConflict(error)) return;
+      // A record that is not saved yet has no version to conflict with.
+      if (!isNew && handleVersionConflict(error)) return;
       saveResult.value = SaveResult.error;
       AppNotification.error(
         isNew ? crmCreateErrorText(error) : crmErrorText(error),

@@ -164,6 +164,13 @@ class CrmTaskFormController extends CrmEditController<CrmTask> {
     return null;
   }
 
+  /// Formatting made in Desk that saving the typed description would drop.
+  bool get losesFormatting {
+    final text = value('description').trim();
+    final stored = record.value?.description ?? '';
+    return htmlHasFormatting(stored) && text != htmlToPlainText(stored);
+  }
+
   void clearDue() {
     setValue('due_day', '');
     setValue('due_time', '');

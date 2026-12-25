@@ -108,19 +108,30 @@ class _OutcomeSheetState extends State<_OutcomeSheet> {
                 ),
                 const SizedBox(height: 12),
                 if (isCall) ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final entry in CrmContactOutcome.statuses.entries)
-                        ChoiceChip(
-                          label: Text(entry.value),
-                          selected: _status == entry.key,
-                          onSelected: (_) =>
-                              setState(() => _status = entry.key),
-                        ),
-                    ],
-                  ),
+                  Obx(() {
+                    final isSent = widget.outcome.sentStatus.value != null;
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final entry in CrmContactOutcome.statuses.entries)
+                          ChoiceChip(
+                            label: Text(entry.value),
+                            selected: _status == entry.key,
+                            onSelected: isSent
+                                ? null
+                                : (_) => setState(() => _status = entry.key),
+                          ),
+                        if (isSent)
+                          Text(
+                            'The outcome was sent and can no longer change.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    );
+                  }),
                   const SizedBox(height: 12),
                 ],
                 if (_asksNumber) ...[

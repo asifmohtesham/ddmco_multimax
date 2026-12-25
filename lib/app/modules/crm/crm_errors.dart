@@ -6,6 +6,21 @@ bool crmNoAccess(Object error) =>
     error is DioException &&
     (error.response?.statusCode == 403 || error.response?.statusCode == 404);
 
+/// Whether the record changed on the server since it was read.
+bool crmIsConflict(Object error) {
+  if (error is! DioException) return false;
+  final data = error.response?.data;
+  return error.response?.statusCode == 409 ||
+      (data is Map && '${data['exception']}'.contains('TimestampMismatchError'));
+}
+
+/// Whether the server may have done what was asked although no answer came.
+bool crmMayBeDone(Object error) =>
+    error is DioException &&
+    error.response == null &&
+    error.type != DioExceptionType.connectionError &&
+    error.type != DioExceptionType.connectionTimeout;
+
 /// What to tell the user about [error]: the server's own words when it sent
 /// any, because they name the field or rule at fault.
 String crmErrorText(Object error) {
@@ -26,14 +41,7 @@ String crmErrorText(Object error) {
 
 /// As [crmErrorText], for a new record. Without an answer it may exist, and
 /// sending it again would make a second one.
-String crmCreateErrorText(Object error) {
-  final unanswered =
-      error is DioException &&
-      error.response == null &&
-      error.type != DioExceptionType.connectionError &&
-      error.type != DioExceptionType.connectionTimeout;
-  return unanswered
-      ? 'No answer from the server. This may already be saved: check the '
-            'list before you save again.'
-      : crmErrorText(error);
-}
+String crmCreateErrorText(Object error) => crmMayBeDone(error)
+    ? 'No answer from the server. This may already be saved: check the '
+          'list before you save again.'
+    : crmErrorText(error);

@@ -171,6 +171,18 @@ class CrmProvider {
     ),
   );
 
+  /// The deal [lead] became, or blank when the user cannot see one.
+  Future<String> dealOf(String lead) async {
+    final response = await list(
+      deal,
+      fields: const ['name'],
+      limit: 1,
+      filters: {'lead': lead},
+    );
+    final rows = crmRows(_data(response));
+    return rows.isEmpty ? '' : crmText(rows.first['name']);
+  }
+
   /// Creates a deal with its organisation and contact; returns its name. The
   /// server declares `doc` as a dict, so the body must be JSON.
   Future<String> createDeal(Map<String, dynamic> doc) async => crmText(

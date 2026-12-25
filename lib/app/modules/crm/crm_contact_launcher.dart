@@ -118,6 +118,10 @@ class CrmContactOutcome {
   bool _logSent = false;
   bool _logged = false;
 
+  /// The outcome that is, or may be, in the call log. It stays: saving
+  /// again sends no other log, so a new choice would only reach the note.
+  final sentStatus = RxnString();
+
   String get _me =>
       Get.find<AuthenticationController>().currentUser.value?.id ?? '';
 
@@ -148,12 +152,13 @@ class CrmContactOutcome {
     final note = text.trim();
     if (!isCall && note.isEmpty) return 'Write something first';
     isSaving.value = true;
+    final outcome = sentStatus.value ?? status;
     try {
       if (isCall && !_logged) {
         final typed = typedNumber.trim();
         final from = typed.isNotEmpty ? typed : await ownNumber();
         if (from.isEmpty) return 'Enter your phone number';
-        final error = await _log(status, from);
+        final error = await _log(outcome, from);
         if (error != null) return error;
         _logged = true;
         if (typed.isNotEmpty) {
@@ -165,7 +170,7 @@ class CrmContactOutcome {
         return null;
       }
       return await timeline.saveNote(
-        title: isCall ? 'Call: ${statuses[status] ?? status}' : 'WhatsApp',
+        title: isCall ? 'Call: ${statuses[outcome] ?? outcome}' : 'WhatsApp',
         text: note,
       );
     } finally {
@@ -188,11 +193,14 @@ class CrmContactOutcome {
         'reference_doctype': target.doctype,
         'reference_docname': target.name,
       });
+      sentStatus.value = status;
       return null;
     } catch (error) {
       final duplicate =
           error is DioException && error.response?.statusCode == 409;
-      return isRetry && duplicate ? null : crmErrorText(error);
+      if (isRetry && duplicate) return null;
+      if (crmMayBeDone(error)) sentStatus.value = status;
+      return crmErrorText(error);
     }
   }
 }

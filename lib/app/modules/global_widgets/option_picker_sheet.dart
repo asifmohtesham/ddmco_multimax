@@ -74,7 +74,8 @@ class OptionPickerSheetShell extends StatelessWidget {
             children: [
               Text(title, style: Theme.of(context).textTheme.titleLarge),
               IconButton(
-                onPressed: () => Navigator.of(context).pop(),
+                // Lets a sheet with a PopScope ask first.
+                onPressed: () => Navigator.of(context).maybePop(),
                 icon: const Icon(Icons.close),
               ),
             ],

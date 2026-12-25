@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:multimax/app/core/utils/html_text.dart';
 import 'package:multimax/app/core/widgets/sheet_status_bar_gap.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/crm_note.dart';
 import 'package:multimax/app/modules/crm/crm_timeline_controller.dart';
+import 'package:multimax/app/modules/crm/widgets/crm_formatting_warning.dart';
 import 'package:multimax/app/modules/global_widgets/async_action_buttons.dart';
 import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 
@@ -54,10 +56,7 @@ class _NoteSheetState extends State<_NoteSheet> {
   /// Formatting made in Desk that plain text cannot keep.
   bool get _losesFormatting =>
       _text.text != (widget.note?.plainText ?? '') &&
-      RegExp(
-        r'<(b|strong|em|i|u|s|ul|ol|table|img|a|h[1-6]|blockquote|pre)\b',
-        caseSensitive: false,
-      ).hasMatch(widget.note?.content ?? '');
+      htmlHasFormatting(widget.note?.content ?? '');
 
   @override
   void dispose() {
@@ -150,13 +149,7 @@ class _NoteSheetState extends State<_NoteSheet> {
                 ),
                 if (_losesFormatting) ...[
                   const SizedBox(height: 8),
-                  Text(
-                    'Saving replaces the formatting made in Desk with plain '
-                    'text.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                  const CrmFormattingWarning(),
                 ],
                 if (_error != null) ...[
                   const SizedBox(height: 8),

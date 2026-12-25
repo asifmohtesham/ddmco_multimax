@@ -120,7 +120,8 @@ class CrmLeadFormController extends CrmRecordFormController<CrmLead> {
   final isConverting = false.obs;
 
   @override
-  bool get isBusy => super.isBusy || isConverting.value;
+  bool get isBusy =>
+      super.isBusy || isConverting.value || isOpeningDeal.value;
 
   /// The server refuses a lost lead, and a converted one already has a deal.
   bool get canConvert {
@@ -153,20 +154,51 @@ class CrmLeadFormController extends CrmRecordFormController<CrmLead> {
     isConverting.value = true;
     try {
       final deal = await crm.convertToDeal(name);
-      if (isClosed) return;
-      if (!await closeCrmForm(AppRoutes.CRM_DEAL_FORM)) {
-        await load();
-        return;
-      }
-      if (isClosed) return;
-      Get.offNamed(
-        AppRoutes.CRM_DEAL_FORM,
-        arguments: {'name': deal, 'mode': 'view'},
-      );
+      if (!isClosed && !await _replaceWithDeal(deal)) await load();
     } catch (error) {
       AppNotification.error(crmErrorText(error));
     } finally {
       isConverting.value = false;
+    }
+  }
+
+  /// False when another deal stays open because of text that is not saved.
+  Future<bool> _replaceWithDeal(String deal) async {
+    if (!await closeCrmForm(AppRoutes.CRM_DEAL_FORM)) return false;
+    if (isClosed) return true;
+    Get.offNamed(
+      AppRoutes.CRM_DEAL_FORM,
+      arguments: {'name': deal, 'mode': 'view'},
+    );
+    return true;
+  }
+
+  final isOpeningDeal = false.obs;
+
+  bool get hasDeal => record.value?.converted ?? false;
+
+  /// Opens the deal this lead became.
+  Future<void> openDeal() async {
+    if (isBusy) return;
+    if (isDirty.value) {
+      AppNotification.warning('Save your changes first.');
+      return;
+    }
+    isOpeningDeal.value = true;
+    try {
+      final deal = await crm.dealOf(name);
+      if (isClosed) return;
+      if (deal.isEmpty) {
+        AppNotification.error(
+          'Its deal could not be found. It may belong to someone else.',
+        );
+        return;
+      }
+      await _replaceWithDeal(deal);
+    } catch (error) {
+      AppNotification.error(crmErrorText(error));
+    } finally {
+      isOpeningDeal.value = false;
     }
   }
 }

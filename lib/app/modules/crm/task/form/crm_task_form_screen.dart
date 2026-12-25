@@ -7,6 +7,7 @@ import 'package:multimax/app/modules/crm/task/form/crm_task_form_controller.dart
 import 'package:multimax/app/modules/crm/widgets/crm_edit_scaffold.dart';
 import 'package:multimax/app/modules/crm/widgets/crm_field_input.dart';
 import 'package:multimax/app/modules/crm/widgets/crm_form_tab.dart';
+import 'package:multimax/app/modules/crm/widgets/crm_formatting_warning.dart';
 import 'package:multimax/app/modules/global_widgets/doc_picker_field.dart';
 import 'package:multimax/app/modules/global_widgets/doc_section_card.dart';
 
@@ -86,6 +87,14 @@ class CrmTaskFormScreen extends GetView<CrmTaskFormController> {
     CrmFieldInput(
       controller: controller,
       field: CrmTaskFormController.descriptionField,
+    ),
+    Obx(
+      () => controller.losesFormatting
+          ? const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: CrmFormattingWarning(),
+            )
+          : const SizedBox.shrink(),
     ),
   ];
 

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:multimax/app/core/widgets/sheet_status_bar_gap.dart';
 import 'package:multimax/app/data/models/crm_status.dart';
 import 'package:multimax/app/modules/crm/crm_logic.dart';
+import 'package:multimax/app/modules/crm/widgets/crm_note_sheet.dart';
 import 'package:multimax/app/modules/crm/widgets/crm_stage_pill.dart';
 import 'package:multimax/app/modules/global_widgets/option_picker_sheet.dart';
 
@@ -29,6 +30,8 @@ Future<StageChoice?> showCrmStageSheet({
     ),
   ),
   isScrollControlled: true,
+  // A swipe would close it without asking about typed text.
+  enableDrag: false,
 );
 
 class _StageSheet extends StatefulWidget {
@@ -101,8 +104,21 @@ class _StageSheetState extends State<_StageSheet> {
     );
   }
 
+  Future<void> _close() async {
+    if (_notes.text.trim().isNotEmpty && !await confirmDiscardCrmNote()) return;
+    if (mounted) Navigator.of(context).pop();
+  }
+
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _close();
+    },
+    child: _sheet(context),
+  );
+
+  Widget _sheet(BuildContext context) => SafeArea(
     child: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: OptionPickerSheetShell(

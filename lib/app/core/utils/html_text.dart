@@ -31,6 +31,12 @@ String htmlToPlainText(String html) {
   return s.trim();
 }
 
+/// Whether [html] has formatting that [htmlToPlainText] cannot keep.
+bool htmlHasFormatting(String html) => RegExp(
+  r'<(b|strong|em|i|u|s|ul|ol|table|img|a|h[1-6]|blockquote|pre)\b',
+  caseSensitive: false,
+).hasMatch(html);
+
 /// Flattens rich-text HTML to a single-line plain string — for titles and
 /// card summaries. Same conversion as [htmlToPlainText], then all whitespace
 /// (including newlines) collapses to single spaces.

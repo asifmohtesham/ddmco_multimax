@@ -61,6 +61,23 @@ class CrmTimelineController extends GetxController {
     load();
   }
 
+  CrmNote? _note(String? name) => name == null
+      ? null
+      : timeline.value.notes.firstWhereOrNull((note) => note.name == name);
+
+  /// Reads the note again, so that the next save is made against the version
+  /// described here and replaces it knowingly.
+  Future<String> _conflictText(CrmNote? old, Object error) async {
+    await load(silent: true);
+    final now = _note(old?.name);
+    if (now == null || now.modified == old?.modified) {
+      return crmErrorText(error);
+    }
+    return 'Someone changed this note meanwhile. It now reads:\n'
+        '${now.title}\n${now.plainText}\n'
+        'Save again to replace that with your text.';
+  }
+
   /// Creates a note, or changes the one called [name]. Returns what went
   /// wrong, or null.
   Future<String?> saveNote({
@@ -76,9 +93,7 @@ class CrmTimelineController extends GetxController {
       final firstLine = body.split('\n').first.trim();
       heading = String.fromCharCodes(firstLine.runes.take(60)).trim();
     }
-    final CrmNote? existing = name == null
-        ? null
-        : timeline.value.notes.firstWhereOrNull((note) => note.name == name);
+    final existing = _note(name);
     final values = {
       if (heading != existing?.title) 'title': heading,
       // Unchanged text is left out: Desk may have formatted it.
@@ -103,7 +118,10 @@ class CrmTimelineController extends GetxController {
       await load();
       return null;
     } catch (error) {
-      return name == null ? crmCreateErrorText(error) : crmErrorText(error);
+      if (name == null) return crmCreateErrorText(error);
+      return crmIsConflict(error)
+          ? await _conflictText(existing, error)
+          : crmErrorText(error);
     } finally {
       isSavingNote.value = false;
     }

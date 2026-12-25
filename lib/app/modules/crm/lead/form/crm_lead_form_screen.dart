@@ -26,6 +26,17 @@ class CrmLeadFormScreen extends GetView<CrmLeadFormController> {
             loadingLabel: 'Converting',
           ),
         ),
+      if (controller.hasDeal)
+        DocTypeGuard(
+          doctype: CrmProvider.deal,
+          child: AsyncFilledButton(
+            busy: controller.isOpeningDeal,
+            onPressed: controller.openDeal,
+            icon: const Icon(Icons.handshake_outlined),
+            label: 'Open deal',
+            loadingLabel: 'Opening',
+          ),
+        ),
     ],
   );
 }
