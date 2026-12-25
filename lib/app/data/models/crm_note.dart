@@ -28,4 +28,15 @@ class CrmNote {
   final String modified;
 
   String get plainText => htmlToPlainText(content);
+
+  /// The title and the text below it. A note saved without a title is named
+  /// after its first line, which would otherwise show twice.
+  (String heading, String body) get shown {
+    final text = plainText;
+    final lines = text.split('\n');
+    final first = lines.first.trim();
+    final named =
+        first == title || (title.length > 40 && first.startsWith(title));
+    return named ? (first, lines.skip(1).join('\n').trim()) : (title, text);
+  }
 }

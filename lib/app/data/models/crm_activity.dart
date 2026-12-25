@@ -19,6 +19,10 @@ class CrmActivity {
   final String owner;
   final String text;
 
+  /// The server words it as the end of "Sara created this lead".
+  static String _sentence(String text) =>
+      text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
+
   /// Null for an entry type this app does not know.
   static CrmActivity? tryParse(Map<String, dynamic> json) {
     final data = json['data'];
@@ -26,7 +30,7 @@ class CrmActivity {
     final label = crmText(map['field_label']);
     final value = crmText(map['value']);
     final (String kind, String text)? worded = switch (json['activity_type']) {
-      'creation' => ('creation', crmText(data)),
+      'creation' => ('creation', _sentence(crmText(data))),
       'changed' => (
         'change',
         '$label changed from ${crmText(map['old_value'])} to $value',

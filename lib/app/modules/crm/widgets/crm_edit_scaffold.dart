@@ -95,10 +95,16 @@ class CrmEditScaffold<T> extends StatelessWidget {
                       DocTypeGuard(
                         doctype: controller.doctype,
                         permType: 'write',
-                        child: IconButton(
-                          tooltip: 'Edit',
-                          onPressed: controller.edit,
-                          icon: const Icon(Icons.edit_outlined),
+                        child: Builder(
+                          builder: (context) => IconButton(
+                            tooltip: 'Edit',
+                            onPressed: () {
+                              controller.edit();
+                              // The fields are on Details.
+                              DefaultTabController.of(context).animateTo(0);
+                            },
+                            icon: const Icon(Icons.edit_outlined),
+                          ),
                         ),
                       ),
                   ],

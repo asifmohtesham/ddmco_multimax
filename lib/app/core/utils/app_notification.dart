@@ -75,6 +75,9 @@ abstract class AppNotification {
           ),
           action: action,
           duration: duration,
+          // Without this Flutter keeps a message with a button until it is
+          // dismissed, over every screen that follows.
+          persist: false,
         ),
       );
   }

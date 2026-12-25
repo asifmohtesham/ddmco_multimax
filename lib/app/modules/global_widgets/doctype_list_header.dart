@@ -61,6 +61,10 @@ class DocTypeListHeader extends StatefulWidget {
   // ── Search ────────────────────────────────────────────────────────────
   final String? searchDoctype;
 
+  /// Finds the suggestions of the search page, for a list whose own search
+  /// covers more fields than the DocType's search settings.
+  final SearchListDocuments? searcher;
+
   /// Overrides the doctype or route used to scope recent searches.
   final String? recentSearchKey;
   final String? searchRoute;
@@ -118,6 +122,7 @@ class DocTypeListHeader extends StatefulWidget {
     this.pinnedAppBar = true,
     this.floatingAppBar = false,
     this.searchDoctype,
+    this.searcher,
     this.recentSearchKey,
     this.searchRoute,
     this.searchQuery,
@@ -942,6 +947,7 @@ class _ListHeaderDelegate extends SliverPersistentHeaderDelegate {
         query: query,
         doctype: doctype ?? '',
         targetRoute: header.searchRoute ?? '',
+        searcher: header.searcher,
         recentSearchKey: recentKey,
         onSearchChanged: header.onSearchChanged,
         onSearchClear: header.onSearchClear,
@@ -1005,6 +1011,7 @@ class _ListHeaderDelegate extends SliverPersistentHeaderDelegate {
         header.quickChipsKey != old.header.quickChipsKey ||
         header.searchDoctype != old.header.searchDoctype ||
         header.searchRoute != old.header.searchRoute ||
+        header.searcher != old.header.searcher ||
         !identical(header.searchQuery, old.header.searchQuery) ||
         header.onSearchChanged != old.header.onSearchChanged ||
         header.onSearchClear != old.header.onSearchClear ||

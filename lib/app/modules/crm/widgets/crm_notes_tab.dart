@@ -46,6 +46,7 @@ class CrmNotesTab extends StatelessWidget {
   Widget _card(BuildContext context, CrmNote note) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
+    final (heading, body) = note.shown;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
@@ -60,11 +61,11 @@ class CrmNotesTab extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(note.title, style: theme.textTheme.titleSmall),
-                    if (note.plainText.isNotEmpty) ...[
+                    Text(heading, style: theme.textTheme.titleSmall),
+                    if (body.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
-                        note.plainText,
+                        body,
                         maxLines: 4,
                         overflow: TextOverflow.ellipsis,
                       ),

@@ -257,6 +257,9 @@ void setUpCrm() {
 
 /// Starts the app on an empty page and opens [route] through its real page
 /// and binding, so leaving it has somewhere to go.
+///
+/// Without [ownPadding] the page sees the margins of `tester.view`, which a
+/// real keyboard changes while it opens.
 Future<void> openCrm(
   WidgetTester tester,
   String route, {
@@ -264,6 +267,7 @@ Future<void> openCrm(
   Brightness brightness = Brightness.light,
   double textScale = 1,
   bool settle = true,
+  bool ownPadding = true,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -276,7 +280,7 @@ Future<void> openCrm(
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
           textScaler: TextScaler.linear(textScale),
-          padding: const EdgeInsets.only(bottom: 34),
+          padding: ownPadding ? const EdgeInsets.only(bottom: 34) : null,
         ),
         child: child!,
       ),

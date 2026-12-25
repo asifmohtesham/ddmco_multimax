@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:multimax/app/core/utils/app_notification.dart';
 import 'package:multimax/app/data/models/crm_json.dart';
 import 'package:multimax/app/data/models/crm_status.dart';
+import 'package:multimax/app/data/models/global_search_item.dart';
 import 'package:multimax/app/data/providers/crm_provider.dart';
 import 'package:multimax/app/modules/crm/crm_errors.dart';
 
@@ -29,6 +30,9 @@ abstract class CrmListController<T> extends GetxController {
   String get formRoute;
   T parse(Map<String, dynamic> json);
   String nameOf(T row);
+
+  /// What the search page shows for [row]: its title, then what tells it apart.
+  (String title, List<String> details) summaryOf(T row);
 
   /// Whether [row], read again after its form closed, still belongs here.
   bool belongs(T row) => true;
@@ -111,11 +115,7 @@ abstract class CrmListController<T> extends GetxController {
         limit: _limit,
         limitStart: isLoadMore ? rows.length : 0,
         filters: {...fixedFilters, ...activeFilters},
-        orFilters: query.isEmpty
-            ? null
-            : {
-                for (final field in searchFields) field: ['like', '%$query%'],
-              },
+        orFilters: query.isEmpty ? null : _matching(query),
         orderBy: sortOptions[sort.value]!,
       );
       if (generation != _generation) return;
@@ -145,6 +145,42 @@ abstract class CrmListController<T> extends GetxController {
         isFetchingMore.value = false;
       }
     }
+  }
+
+  Map<String, dynamic> _matching(String query) => {
+    for (final field in searchFields) field: ['like', '%$query%'],
+  };
+
+  /// The search page's suggestions. They look in the same fields as the list,
+  /// so that a phone number or company it finds is not called missing.
+  Future<List<GlobalSearchItem>> suggest(String _, String query) async {
+    final response = await crm.list(
+      doctype,
+      fields: listFields,
+      limit: _limit,
+      limitStart: 0,
+      filters: fixedFilters,
+      orFilters: _matching(query.trim()),
+      orderBy: sortOptions.values.first,
+    );
+    return [
+      for (final json in crmRows(
+        response.data is Map ? response.data['data'] : null,
+      ))
+        _suggestion(json),
+    ];
+  }
+
+  GlobalSearchItem _suggestion(Map<String, dynamic> json) {
+    final row = parse(json);
+    final (title, details) = summaryOf(row);
+    final shown = {...details.where((text) => text.isNotEmpty)}..remove(title);
+    return GlobalSearchItem(
+      id: nameOf(row),
+      title: title,
+      subtitle: shown.isEmpty ? null : shown.join(' · '),
+      rawData: json,
+    );
   }
 
   void onSearchChanged(String value) {

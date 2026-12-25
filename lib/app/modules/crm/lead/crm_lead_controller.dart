@@ -52,4 +52,8 @@ class CrmLeadController extends CrmListController<CrmLead> {
 
   @override
   String nameOf(CrmLead row) => row.name;
+
+  @override
+  (String, List<String>) summaryOf(CrmLead row) =>
+      (row.title, [row.organization, row.phoneNumber, row.status]);
 }

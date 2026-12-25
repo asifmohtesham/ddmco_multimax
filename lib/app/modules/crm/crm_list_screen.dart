@@ -97,6 +97,7 @@ class _CrmListScreenState<T> extends State<CrmListScreen<T>> {
                 automaticallyImplyLeading: false,
                 searchDoctype: controller.doctype,
                 searchRoute: controller.formRoute,
+                searcher: controller.suggest,
                 searchQuery: controller.searchQuery,
                 onSearchChanged: controller.onSearchChanged,
                 onSearchClear: controller.clearSearch,

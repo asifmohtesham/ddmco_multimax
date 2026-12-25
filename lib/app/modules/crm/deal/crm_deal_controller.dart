@@ -68,4 +68,8 @@ class CrmDealController extends CrmListController<CrmDeal> {
 
   @override
   String nameOf(CrmDeal row) => row.name;
+
+  @override
+  (String, List<String>) summaryOf(CrmDeal row) =>
+      (row.title, [row.leadName, row.phoneNumber, row.status]);
 }
