@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -45,6 +47,10 @@ class CrmTaskFormController extends CrmEditController<CrmTask> {
 
   final isLoadingUsers = false.obs;
 
+  /// The customer the task is about, or the record code when the name cannot
+  /// be read.
+  final customer = ''.obs;
+
   String _referenceDoctype = '';
   String _referenceDocname = '';
 
@@ -60,6 +66,23 @@ class CrmTaskFormController extends CrmEditController<CrmTask> {
       _fromRecord = args['from_record'] == true;
     }
     super.onInit();
+  }
+
+  @override
+  Future<bool> load() async {
+    final loaded = await super.load();
+    if (loaded) unawaited(_loadCustomer());
+    return loaded;
+  }
+
+  Future<void> _loadCustomer() async {
+    final task = record.value;
+    if (task == null || !task.hasReference) return;
+    if (customer.value.isEmpty) customer.value = '…';
+    final names = await crm.customerNames([task]);
+    if (isClosed) return;
+    final code = task.referenceDocname;
+    customer.value = names[code] ?? code;
   }
 
   @override

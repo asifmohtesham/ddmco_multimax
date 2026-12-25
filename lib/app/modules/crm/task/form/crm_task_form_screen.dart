@@ -35,7 +35,7 @@ class CrmTaskFormScreen extends GetView<CrmTaskFormController> {
         ('Assigned to', controller.ownerLabel(task.assignedTo)),
         ('Due', due == null ? '' : crmTimeLabel(due, dateOnly: task.allDay)),
         ('Description', controller.value('description')),
-        ('About', task.referenceDocname),
+        ('About', controller.customer.value),
       ])
         if (value.isNotEmpty) CrmDetailRow(label: label, value: value),
       if (kind != null)

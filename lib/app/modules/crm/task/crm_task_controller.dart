@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 import 'package:multimax/app/core/utils/app_notification.dart';
 import 'package:multimax/app/data/models/crm_json.dart';
@@ -15,6 +17,8 @@ class CrmTaskController extends GetxController {
   final rows = <CrmTask>[].obs;
   final isLoading = true.obs;
   final loadError = RxnString();
+  final _customers = <String, String>{}.obs;
+  final _isNaming = false.obs;
   int _generation = 0;
 
   @override
@@ -37,6 +41,20 @@ class CrmTaskController extends GetxController {
             ),
           ),
     ];
+  }
+
+  /// The customer [task] is about. Its record code only stands in for a name
+  /// that could not be read.
+  String customerOf(CrmTask task) =>
+      _customers[task.referenceDocname] ??
+      (_isNaming.value && task.hasReference ? '…' : task.referenceDocname);
+
+  Future<void> _loadCustomers() async {
+    _isNaming.value = true;
+    final names = await crm.customerNames(rows.toList());
+    if (isClosed) return;
+    _customers.addAll(names);
+    _isNaming.value = false;
   }
 
   Future<void> load() async {
@@ -63,6 +81,7 @@ class CrmTaskController extends GetxController {
           response.data is Map ? response.data['data'] : null,
         ).map(CrmTask.fromJson),
       );
+      unawaited(_loadCustomers());
     } catch (error) {
       if (generation != _generation) return;
       if (rows.isEmpty) {

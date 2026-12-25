@@ -114,7 +114,7 @@ class _CrmTaskScreenState extends State<CrmTaskScreen> {
               CrmTaskTile(
                 key: ValueKey(task.name),
                 task: task,
-                detail: task.referenceDocname,
+                detail: controller.customerOf(task),
                 onTap: () => controller.open(task),
                 onToggle: () => controller.setDone(task, true),
               ),

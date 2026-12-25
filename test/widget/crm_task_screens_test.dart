@@ -1,9 +1,12 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/modules/crm/lead/form/crm_lead_form_controller.dart';
+import 'package:multimax/app/modules/crm/task/crm_task_controller.dart';
 
 import '../support/crm_test_kit.dart';
 
@@ -50,6 +53,80 @@ void main() {
     expect(find.text('5 Jan 2026, 10:30'), findsOneWidget);
     expect(find.text('6 Jan 2026'), findsOneWidget);
     expect(find.text('End of list'), findsOneWidget);
+  });
+
+  group('the customer a task is about', () {
+    setUp(() {
+      crmApi.docs['CRM Deal'] = [
+        {'name': 'D1', 'organization': 'Acme Trading', 'modified': '1'},
+      ];
+      crmApi.docs['CRM Task']!.add({
+        'name': 3,
+        'title': 'Send the quote',
+        'status': 'Todo',
+        'reference_doctype': 'CRM Deal',
+        'reference_docname': 'D1',
+        'modified': '1',
+      });
+    });
+
+    testWidgets('is named in the list, not given as a code', (tester) async {
+      await openCrm(tester, AppRoutes.CRM_TASK);
+      expect(find.text('High priority · Ali'), findsOneWidget);
+      expect(find.text('Acme Trading'), findsOneWidget);
+      expect(find.textContaining('L1'), findsNothing);
+      expect(find.text('D1'), findsNothing);
+      // One request for each kind of record, however many tasks there are.
+      expect(crmApi.of('list', 'CRM Lead').single.filters, {
+        'name': ['in', ['L1']],
+      });
+      expect(crmApi.of('list', 'CRM Deal').single.filters, {
+        'name': ['in', ['D1']],
+      });
+    });
+
+    testWidgets('is named on the task itself', (tester) async {
+      await openCrm(tester, AppRoutes.CRM_TASK_FORM, arguments: task);
+      expect(find.text('Ali'), findsOneWidget);
+      expect(find.text('L1'), findsNothing);
+    });
+
+    testWidgets('stays a code when the name cannot be read', (tester) async {
+      crmApi.docs['CRM Lead'] = [];
+      crmApi.before = (r) async {
+        if (r.target == 'CRM Deal') throw crmError(403);
+      };
+      await openCrm(tester, AppRoutes.CRM_TASK);
+      expect(find.text('High priority · L1'), findsOneWidget);
+      expect(find.text('D1'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('still arrives when a refresh fails meanwhile', (tester) async {
+      final answer = Completer<void>();
+      crmApi.before = (r) async {
+        if (r.target == 'CRM Lead') await answer.future;
+      };
+      await openCrm(tester, AppRoutes.CRM_TASK, settle: false);
+      crmApi.before = (r) async => throw crmError(500);
+      await Get.find<CrmTaskController>().load();
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('High priority · Ali'), findsOneWidget);
+    });
+
+    testWidgets('does not hold back the tasks', (tester) async {
+      final answer = Completer<void>();
+      crmApi.before = (r) async {
+        if (r.target == 'CRM Lead') await answer.future;
+      };
+      await openCrm(tester, AppRoutes.CRM_TASK, settle: false);
+      expect(find.text('Send the samples to the customer'), findsOneWidget);
+      expect(find.textContaining('L1'), findsNothing);
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('High priority · Ali'), findsOneWidget);
+    });
   });
 
   testWidgets('ticking offers to undo', (tester) async {
