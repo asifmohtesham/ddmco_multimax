@@ -118,18 +118,16 @@ class _StageSheetState extends State<_StageSheet> {
     child: _sheet(context),
   );
 
+  // Get.bottomSheet itself keeps it above the keyboard.
   Widget _sheet(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: OptionPickerSheetShell(
-        title: _lost == null ? 'Change stage' : 'Why ${_lost!.name}?',
-        mainAxisSize: MainAxisSize.min,
-        child: Flexible(
-          child: SingleChildScrollView(
-            child: Material(
-              type: MaterialType.transparency,
-              child: _lost == null ? _stageList() : _whyLost(context),
-            ),
+    child: OptionPickerSheetShell(
+      title: _lost == null ? 'Change stage' : 'Why ${_lost!.name}?',
+      mainAxisSize: MainAxisSize.min,
+      child: Flexible(
+        child: SingleChildScrollView(
+          child: Material(
+            type: MaterialType.transparency,
+            child: _lost == null ? _stageList() : _whyLost(context),
           ),
         ),
       ),

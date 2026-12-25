@@ -101,12 +101,8 @@ class _NoteSheetState extends State<_NoteSheet> {
         clipBehavior: Clip.antiAlias,
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              16,
-              16,
-              16 + MediaQuery.viewInsetsOf(context).bottom,
-            ),
+            // Get.bottomSheet itself keeps it above the keyboard.
+            padding: const EdgeInsets.all(16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

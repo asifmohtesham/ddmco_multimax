@@ -9,6 +9,7 @@ import 'package:multimax/app/modules/crm/crm_timeline_controller.dart';
 import 'package:multimax/app/modules/crm/deal/form/crm_deal_form_controller.dart';
 import 'package:multimax/app/modules/crm/lead/form/crm_lead_form_controller.dart';
 import 'package:multimax/app/modules/crm/widgets/crm_call_outcome_sheet.dart';
+import 'package:multimax/app/modules/crm/widgets/crm_note_sheet.dart';
 
 import '../support/crm_test_kit.dart';
 
@@ -173,6 +174,70 @@ void main() {
       expect(find.text('Moved away'), findsOneWidget);
     });
   }
+
+  group('with the keyboard open, a sheet ends just above it:', () {
+    const height = 844.0;
+    const keyboard = 350.0;
+
+    Future<void> openLead(WidgetTester tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(390, height);
+      addTearDown(tester.view.reset);
+      await openCrm(tester, AppRoutes.CRM_LEAD_FORM, arguments: lead);
+    }
+
+    Future<void> check(WidgetTester tester, String button) async {
+      await tester.showKeyboard(find.byType(TextField).last);
+      tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byType(TextField).last.hitTestable(),
+        findsOneWidget,
+        reason: 'the field being typed in',
+      );
+      await tester.ensureVisible(find.text(button));
+      await tester.pumpAndSettle();
+      final gap =
+          height - keyboard - tester.getBottomLeft(find.text(button)).dy;
+      expect(gap, inInclusiveRange(0, 90));
+    }
+
+    testWidgets('why a lead was lost', (tester) async {
+      await openLead(tester);
+      await tester.tap(find.text('Change stage'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Junk'));
+      await tester.pumpAndSettle();
+      await check(tester, 'Set to Junk');
+    });
+
+    testWidgets('a note', (tester) async {
+      await openLead(tester);
+      showCrmNoteSheet(CrmTimelineController(doctype: 'CRM Lead', name: 'L1'));
+      await tester.pumpAndSettle();
+      await check(tester, 'Save note');
+    });
+
+    testWidgets('a call outcome', (tester) async {
+      await openLead(tester);
+      showCrmCallOutcomeSheet(
+        CrmContactOutcome(
+          target: const ContactTarget(
+            doctype: 'CRM Lead',
+            name: 'L1',
+            number: '+12025550143',
+          ),
+          isCall: true,
+          startedAt: DateTime(2026, 12, 25, 9),
+        ),
+        CrmTimelineController(doctype: 'CRM Lead', name: 'L1'),
+      );
+      await tester.pumpAndSettle();
+      await check(tester, "Don't log");
+    });
+  });
 
   group('the outcome of a call', () {
     Future<void> save(WidgetTester tester) async {
