@@ -61,7 +61,7 @@ was then tested on a phone, see [`crm_module.md`](crm_module.md#what-was-tested)
 
 ## Launch gates
 
-1. Frappe CRM upgraded to v16.10.0 or later on erp-testing, tested, then live.
+1. Frappe CRM upgraded to v16.10.0 or later: rehearsed on a separate copy, then erp-testing and live together.
 2. Sales Hierarchy turned on and filled in; roles checked, so that only real managers have Sales Manager.
 3. Smoke test as an ordinary salesperson and as a manager, never only as an administrator.
 

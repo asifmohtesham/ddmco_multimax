@@ -122,8 +122,9 @@ When changing it:
 
 ## Before launch
 
-1. **Upgrade Frappe CRM to v16.10.0 or later**, on erp-testing first, then live. On v16.3.0,
-   which erp-testing runs, every sales user can read, change and delete every task and note, and there are no reminders.
+1. **Upgrade Frappe CRM to v16.10.0 or later.** Live and erp-testing share one server image, so they change
+   together: rehearse on a separate copy first (plan: `erp-scripts` `crm-upgrade/PLAN.md`). On v16.3.0,
+   which both run, every sales user can read, change and delete every task and note, and there are no reminders.
 2. After the upgrade, repeat the server check. As salesperson A, opening B's lead, task or note by name must be
    refused. Tasks and notes attached to a call log stay readable by every sales user.
 3. Fill in Frappe CRM's Sales Hierarchy and switch it on. Without it, every Sales Manager sees everything.
