@@ -118,15 +118,18 @@ When changing it:
 - **App:** on a Pixel 7 against erp-testing, as an ordinary sales user: the whole module in light and dark mode, then
   customer names on tasks and the review fixes in light mode. The locked call outcome and the refusal of a record
   that already exists have automated tests only.
-- **Not tested:** iPhone, a real reminder push, CRM v16.10.0, v15, and the live site.
+- **CRM v16.10.0, 2026-12-27, erp-testing:** all 67 server checks as two salespeople and a manager: another
+  salesperson's leads, deals, tasks and notes can't be listed, opened, changed or deleted, and the server's own
+  schedule creates one reminder per due task. On the Pixel 7 in light mode: lead list, new lead, edit, stage, lost
+  reason, note, task, convert, deal list, task list.
+- **Not tested:** iPhone, a real reminder push, v15, and CRM records on the live site.
 
 ## Before launch
 
-1. **Upgrade Frappe CRM to v16.10.0 or later.** Live and erp-testing share one server image, so they change
-   together: rehearse on a separate copy first (plan: `erp-scripts` `crm-upgrade/PLAN.md`). On v16.3.0,
-   which both run, every sales user can read, change and delete every task and note, and there are no reminders.
-2. After the upgrade, repeat the server check. As salesperson A, opening B's lead, task or note by name must be
-   refused. Tasks and notes attached to a call log stay readable by every sales user.
+1. Done 2026-12-27: Frappe CRM v16.10.0 on live and erp-testing (`erp-scripts` `crm-upgrade/PLAN.md`). A site on an
+   older version lets every sales user read, change and delete every task and note, and creates no reminders.
+2. Done 2026-12-27: the server check was repeated on v16.10.0. Call logs, and tasks and notes attached to one, stay
+   readable by every sales user.
 3. Fill in Frappe CRM's Sales Hierarchy and switch it on. Without it, every Sales Manager sees everything.
 4. Merge the reminder workflow, import it into n8n and switch it on, following its README.
 5. Test on a phone and an iPhone, including a reminder with the app open, in the background and closed.
