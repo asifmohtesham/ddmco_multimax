@@ -40,12 +40,19 @@ bool isSerialStrapBuckleUnbalanced(
   return (q.strap - q.buckle).abs() > _kQtyEpsilon;
 }
 
-/// What the Delivery Note shows on line [serial] while packing its straps and
-/// buckles would be blocked, or null when they match or one is absent.
+/// What the Delivery Note shows on line [serial] when its straps do not have
+/// as many buckles, or null when they do or the line has no straps.
+///
+/// Wider than [isSerialStrapBuckleUnbalanced]: straps without any buckles are
+/// named here, but packing them is not blocked.
 String? strapBuckleWarning(List<DeliveryNoteItem> items, String serial) {
-  if (!isSerialStrapBuckleUnbalanced(items, serial)) return null;
   final q = strapBuckleQtyFor(items, serial);
   const qty = PackingOverview.formatQty;
+  if (q.strap > 0 && q.buckle <= 0) {
+    return 'Straps ${qty(q.strap)}, no buckles. '
+        'Add the same quantity of buckles.';
+  }
+  if (!isSerialStrapBuckleUnbalanced(items, serial)) return null;
   return 'Straps ${qty(q.strap)}, buckles ${qty(q.buckle)}. '
       'They must match before packing.';
 }

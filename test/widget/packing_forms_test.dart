@@ -456,6 +456,61 @@ void main() {
       });
     }
 
+    testWidgets('warns about straps without buckles until they are added', (
+      tester,
+    ) async {
+      const missing = 'Straps 240, no buckles. Add the same quantity of buckles.';
+      final full = strapsNote(buckles: 240);
+      api.existingNote = {
+        ...full,
+        'items': [
+          for (final row in full['items'] as List)
+            if ((row as Map)['item_group'] != 'Buckles') row,
+        ],
+      };
+      await openForm(tester, size: const Size(320, 1400), textScale: 1.6);
+      expect(find.text(missing), findsOneWidget);
+      expect(find.text('Check Buckles'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final form = Get.find<DeliveryNoteFormController>();
+      final note = form.deliveryNote.value!;
+      final completed = form.completedCount;
+      final pending = form.pendingCount;
+      expect(completed + pending, form.allCount);
+      expect(form.completedLines, isNot(contains(2)));
+
+      // The line is listed under Pending, not under Completed.
+      form.setFilter('Completed');
+      await tester.pumpAndSettle();
+      expect(find.text('Check Buckles'), findsNothing);
+      form.setFilter('Pending');
+      await tester.pumpAndSettle();
+      expect(find.text('Check Buckles'), findsOneWidget);
+      form.setFilter('All');
+      await tester.pumpAndSettle();
+      final straps = note.items.firstWhere((row) => row.itemGroup == 'Straps');
+      form.deliveryNote.value = note.copyWith(
+        items: [
+          ...note.items,
+          straps.copyWith(name: 'DNI-B', itemGroup: 'Buckles'),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(missing), findsNothing);
+      expect(find.text('Check Buckles'), findsNothing);
+      expect(form.completedLines, contains(2));
+      expect(form.completedCount, completed + 1);
+      expect(form.pendingCount, pending - 1);
+    });
+
+    testWidgets('a submitted note names the open line too', (tester) async {
+      api.existingNote = strapsNote(docstatus: 1);
+      await openForm(tester);
+      expect(find.text('Check Buckles'), findsOneWidget);
+      expect(find.text(mismatch), findsNothing);
+    });
+
     testWidgets('the warning follows an edit of the note', (tester) async {
       api.existingNote = strapsNote();
       await openForm(tester);

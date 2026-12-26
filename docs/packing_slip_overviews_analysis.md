@@ -368,6 +368,8 @@ ignore them. ERPNext still refuses over-packing against submitted slips. **[Code
   again; on a Delivery Note with unsaved rows it reads only the slips.
 - **DN Qty on the Delivery Note form** now follows Desk: in the line's stock UOM and
   without Buckles, Loops and Tags. The Pending and Completed filters use it too.
+  A straps line with missing or different buckles is not Completed: its card says
+  "Check Buckles" in orange and it counts as Pending, as Desk counts it as Missing.
 - **The POS Upload export** takes its rows by `dn_detail` as well, so slips without
   `custom_po_no` are included, and stranded drafts are not.
 - Returns, and MX-/KX- uploads (Stock Entry), show no packing.
@@ -433,10 +435,16 @@ Tests: `test/unit/delivery_note_line_limit_test.dart`,
 ### 7.3 Straps and buckles that do not match
 
 A draft Delivery Note shows "Straps 240, buckles 200. They must match before packing."
-on the card of a line that has both, in different quantities. It only informs: the row
-can still be saved and the note submitted. The rule is the one that blocks packing
-(`ps_serial_balance.dart`), so a line with only straps or only buckles gets no warning,
-and quantities are compared as entered, without converting units.
+on the card of a line that has both, in different quantities, and "Straps 600, no buckles.
+Add the same quantity of buckles." on a line with straps and no buckles at all. A line
+with belts needs no buckles and gets no warning. It only informs: the row can still be
+saved and the note submitted. Quantities are compared as entered, without converting units.
+
+Only the first case also blocks packing (`isSerialStrapBuckleUnbalanced` in
+`ps_serial_balance.dart`). Straps without buckles can still be packed: 134 of the 911
+submitted straps lines from 1 September to 26 December 2026 had none. The Desk Validate
+dialog follows the same rule since 26 December 2026: such a line says Check Buckles, not
+Matched (`erp-scripts` `delivery-note-pos-check/`).
 
 ## 8. Decisions (23 December 2026)
 
