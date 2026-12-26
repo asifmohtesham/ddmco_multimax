@@ -122,7 +122,9 @@ When changing it:
   salesperson's leads, deals, tasks and notes can't be listed, opened, changed or deleted, and the server's own
   schedule creates one reminder per due task. On the Pixel 7 in light mode: lead list, new lead, edit, stage, lost
   reason, note, task, convert, deal list, task list.
-- **Not tested:** iPhone, a real reminder push, v15, and CRM records on the live site.
+- **Reminder pushes, 2026-12-27:** real pushes from a temporary n8n workflow on erp-testing to the Pixel 7, with the
+  app open, in the background and closed. Tapping each opened its task.
+- **Not tested:** iPhone, v15, and CRM records on the live site.
 
 ## Before launch
 
@@ -132,7 +134,7 @@ When changing it:
    readable by every sales user.
 3. Fill in Frappe CRM's Sales Hierarchy and switch it on. Without it, every Sales Manager sees everything.
 4. Merge the reminder workflow, import it into n8n and switch it on, following its README.
-5. Test on a phone and an iPhone, including a reminder with the app open, in the background and closed.
+5. Test on an iPhone, including a reminder with the app open, in the background and closed. Android: done 2026-12-27.
 6. Release it as a MINOR version, following [`versioning_conventions.md`](versioning_conventions.md).
 
 Open decisions:
