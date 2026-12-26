@@ -132,7 +132,8 @@ When changing it:
    older version lets every sales user read, change and delete every task and note, and creates no reminders.
 2. Done 2026-12-27: the server check was repeated on v16.10.0. Call logs, and tasks and notes attached to one, stay
    readable by every sales user.
-3. Fill in Frappe CRM's Sales Hierarchy and switch it on. Without it, every Sales Manager sees everything.
+3. ~~Fill in Frappe CRM's Sales Hierarchy and switch it on.~~ Done 2026-12-27 (`erp-scripts` `crm-sales-teams/`). A new Sales Manager sees
+   everything until they get a row there.
 4. Merge the reminder workflow, import it into n8n and switch it on, following its README.
 5. Test on an iPhone, including a reminder with the app open, in the background and closed. Android: done 2026-12-27.
 6. Release it as a MINOR version, following [`versioning_conventions.md`](versioning_conventions.md).
