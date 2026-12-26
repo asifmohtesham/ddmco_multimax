@@ -94,25 +94,26 @@ List<Map<String, dynamic>> _slips() => [
 ];
 
 /// What the Packing card says of [_slips].
-void _expectSummary({
-  String packed = '24 Packed',
-  String? draft = '120 in Draft Packing Slips',
-  String total = 'of 264 on the Delivery Note · 2 Cases',
-}) {
-  Finder inCard(String text) => find.descendant(
-    of: find.byType(PackingSummaryBanner),
-    matching: find.text(text),
-  );
-  expect(inCard(packed), findsOneWidget);
-  expect(
-    find.descendant(
-      of: find.byType(PackingSummaryBanner),
-      matching: find.textContaining('in Draft Packing Slips'),
+void _expectSummary([
+  List<String> says = const [
+    '120 in draft',
+    '24 of 264 packed',
+    '120 not started',
+    '2 Cases',
+  ],
+]) {
+  final card = find.byType(PackingSummaryBanner);
+  Finder inCard(Finder text) => find.descendant(of: card, matching: text);
+  for (final text in says) {
+    expect(inCard(find.text(text)), findsOneWidget, reason: text);
+  }
+  // And nothing else of the kind.
+  final figures = inCard(
+    find.textContaining(
+      RegExp(r'^\d.* (in draft|packed|not started|Cases?)$|^Over DN Qty$'),
     ),
-    draft == null ? findsNothing : findsOneWidget,
   );
-  if (draft != null) expect(inCard(draft), findsOneWidget);
-  expect(inCard(total), findsOneWidget);
+  expect(figures, findsNWidgets(says.length));
 }
 
 class _PosApi extends FakeApiProvider {
@@ -266,7 +267,6 @@ void main() {
       testWidgets('summary and lines, ${brightness.name}', (tester) async {
         await openForm(tester, brightness: brightness);
         _expectSummary();
-        expect(find.text('Packing in Draft'), findsOneWidget);
         expect(find.textContaining('items packed'), findsNothing);
 
         await openItems(tester);
@@ -293,8 +293,7 @@ void main() {
       ];
       PackingSlipProvider.notifyChanged('DN-1');
       await tester.pumpAndSettle();
-      _expectSummary(packed: '264 Packed', draft: '0 in Draft Packing Slips');
-      expect(find.text('Packed'), findsOneWidget);
+      _expectSummary(['264 of 264 packed', '2 Cases']);
       expect(api.slipReads, 2);
     });
 
@@ -303,7 +302,7 @@ void main() {
     ) async {
       api.slips = null;
       await openForm(tester);
-      _expectSummary(draft: null, total: 'of 264 on the Delivery Note');
+      _expectSummary(['24 of 264 packed', '240 not packed']);
       expect(find.textContaining('could not be read'), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
       await openItems(tester);
@@ -459,7 +458,8 @@ void main() {
     testWidgets('warns about straps without buckles until they are added', (
       tester,
     ) async {
-      const missing = 'Straps 240, no buckles. Add the same quantity of buckles.';
+      const missing =
+          'Straps 240, no buckles. Add the same quantity of buckles.';
       final full = strapsNote(buckles: 240);
       api.existingNote = {
         ...full,
@@ -558,10 +558,7 @@ void main() {
         1500,
       );
       await tester.pumpAndSettle();
-      _expectSummary(
-        draft: '0 in Draft Packing Slips',
-        total: 'of 264 on the Delivery Note · 1 Case',
-      );
+      _expectSummary(['24 of 264 packed', '240 not started', '1 Case']);
     });
 
     testWidgets('without access to slips: packed_qty and no error', (
@@ -569,7 +566,7 @@ void main() {
     ) async {
       api.slipRows = null;
       await openForm(tester);
-      _expectSummary(draft: null, total: 'of 264 on the Delivery Note');
+      _expectSummary(['24 of 264 packed', '240 not packed']);
       expect(find.text('Case'), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
     });
@@ -579,10 +576,7 @@ void main() {
     ) async {
       api.existingNote = _note(docstatus: 1);
       await openForm(tester);
-      _expectSummary(
-        draft: '0 in Draft Packing Slips',
-        total: 'of 264 on the Delivery Note · 1 Case',
-      );
+      _expectSummary(['24 of 264 packed', '240 not started', '1 Case']);
       expect(find.text('Draft Packed Qty'), findsNothing);
     });
 

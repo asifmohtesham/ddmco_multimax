@@ -31,28 +31,6 @@ Color packedQtyInk(BuildContext context, double qty) => packingInk(
   qty == 0 ? PackingStatus.notPacked : PackingStatus.packed,
 );
 
-/// A [StatusPill] status that has the colour of [status].
-String _pillColour(PackingStatus status) => switch (status) {
-  PackingStatus.notPacked => 'Disabled',
-  PackingStatus.packing || PackingStatus.over => 'Draft',
-  PackingStatus.partPacked => 'Pending',
-  PackingStatus.packed => 'Submitted',
-};
-
-/// The pill of a packing status: "Packing in Draft" in red, and so on.
-class PackingStatusPill extends StatelessWidget {
-  const PackingStatusPill(this.status, {super.key});
-
-  final PackingStatus status;
-
-  @override
-  Widget build(BuildContext context) => StatusPill(
-    status: status.label,
-    colorStatus: _pillColour(status),
-    wrapLabel: true,
-  );
-}
-
 /// Submitted slips blue, draft slips red, the rest of [total] grey.
 class _PackingBar extends StatelessWidget {
   const _PackingBar({
@@ -109,9 +87,10 @@ class _PackingBar extends StatelessWidget {
   }
 }
 
-/// The Packing card: status pill, a bar in three parts and what it counts,
-/// with what the reader has to know about the figures. Used by the POS Upload
-/// and the Delivery Note form.
+/// The Packing card: the quantities as pills, a bar in three parts, and what the
+/// reader has to know about the figures. The pills are those of the Desk forms: in
+/// draft slips red, packed blue, in no slip grey. Used by the POS Upload and the
+/// Delivery Note form.
 class PackingSummaryBanner extends StatelessWidget {
   const PackingSummaryBanner({
     super.key,
@@ -137,18 +116,12 @@ class PackingSummaryBanner extends StatelessWidget {
       ...?packing?.notes,
     ];
 
-    Widget figure(String number, String words, Color ink) => Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: number,
-            style: TextStyle(color: ink, fontWeight: FontWeight.w600),
-          ),
-          TextSpan(text: ' $words'),
-        ],
-      ),
-      style: small,
-    );
+    // A remainder too small to be shown, as of 8 pieces counted in dozens, is none.
+    bool shows(double value) => value > 0 && qty(value) != qty(0);
+
+    // [colour] is a status that has the colour wanted.
+    Widget pill(String text, String colour) =>
+        StatusPill(status: text, colorStatus: colour, wrapLabel: true);
 
     return Container(
       width: double.infinity,
@@ -179,45 +152,46 @@ class PackingSummaryBanner extends StatelessWidget {
                     strokeWidth: 2,
                     color: muted,
                   ),
-                )
-              else if (!packing.hasNoSlips)
-                Flexible(child: PackingStatusPill(packing.status)),
+                ),
             ],
           ),
           const SizedBox(height: 6),
           if (packing == null)
             Text('Loading Packing Slips…', style: small)
           else if (packing.hasNoSlips)
-            Text('No Packing Slips', style: small)
+            pill('No Packing Slips', 'Disabled')
           else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (packing.status == PackingStatus.over)
+                  pill('Over DN Qty', 'Draft'),
+                if (shows(packing.draft))
+                  pill('${qty(packing.draft)} in draft', 'Draft'),
+                pill(
+                  '${qty(packing.packed)} of ${qty(packing.total)} packed',
+                  'Submitted',
+                ),
+                // Slips that could not be read may hold drafts, so the rest is
+                // then not packed rather than not started.
+                if (shows(packing.notStarted))
+                  pill(
+                    '${qty(packing.notStarted)} '
+                        '${packing.slipsRead ? 'not started' : 'not packed'}',
+                    'Disabled',
+                  ),
+                if (packing.cases.isNotEmpty)
+                  Text(packing.casesCount, style: small),
+              ],
+            ),
+            const SizedBox(height: 8),
             _PackingBar(
               packed: packing.packed,
               draft: packing.draft,
-              total: packing.total,
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 12,
-              runSpacing: 2,
-              children: [
-                figure(
-                  qty(packing.packed),
-                  'Packed',
-                  packedQtyInk(context, packing.packed),
-                ),
-                if (packing.slipsRead)
-                  figure(
-                    qty(packing.draft),
-                    'in Draft Packing Slips',
-                    draftQtyInk(context, packing.draft),
-                  ),
-                figure(qty(packing.notStarted), 'Not Started', muted),
-                Text(
-                  'of ${qty(packing.total)} on the Delivery Note'
-                  '${packing.slipsRead ? ' · ${packing.casesCount}' : ''}',
-                  style: small,
-                ),
-              ],
+              // More than the DN total when a line is over its DN Qty.
+              total: packing.packed + packing.draft + packing.notStarted,
             ),
           ],
           for (final note in notes)

@@ -163,9 +163,9 @@ Write these once as a pure function with no Desk calls, like the dialog's
 
 | Status | Shown as | When | Colour |
 |---|---|---|---|
-| Not packed | Not Started | Nothing in any slip | grey |
-| Packing | Packing in Draft | Not fully packed, but something is in draft slips | red |
-| Part packed | Partly Packed | 0 < Packed < DN Qty, nothing in drafts | orange |
+| Not packed | not started | Nothing in any slip | grey |
+| Packing | in draft | Not fully packed, but something is in draft slips | red |
+| Part packed | packed (of the DN Qty) | 0 < Packed < DN Qty, nothing in drafts | blue |
 | Packed | Packed | Packed = DN Qty | blue |
 | Over | Over DN Qty | Packed + In draft slips > DN Qty | red |
 
@@ -380,10 +380,13 @@ ignore them. ERPNext still refuses over-packing against submitted slips. **[Code
 
 The app follows the Desk section's redesign. The calculation did not change.
 
-- **Packing card** (`PackingSummaryBanner`, both forms): "Packing", the status
-  pill, a bar in three parts (packed blue, draft red, the rest grey) and
-  "24 Packed", "120 in Draft Packing Slips", "120 Not Started", "of 264 on the
-  Delivery Note · 2 Cases".
+- **Packing card** (`PackingSummaryBanner`, both forms), since 26 December 2026
+  with the pills of the Desk forms in place of one status pill: "120 in draft" red,
+  "24 of 264 packed" blue, "120 not started" grey, then "2 Cases" and the bar in
+  three parts. "Over DN Qty" (red) comes first when a line is over. "Not started" is
+  counted line by line, so a line that is over does not hide one that is short.
+  When the slips cannot be read it says "not packed", as they may hold drafts.
+  Without slips the card says only "No Packing Slips".
 - **POS Upload line** (`PackingLineProgress`): DN Qty, Draft Packed Qty and
   Packed Qty as three figures, the same bar, and one pill per Packing Slip holding
   the line: "Case 1 · 80", or "Cases 3–6 · 240" for a slip of several cases. The

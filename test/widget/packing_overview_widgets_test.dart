@@ -153,7 +153,32 @@ void main() {
               );
             }
           }
-          expect(find.text(status.label), findsOneWidget);
+          expect(
+            [
+              for (final pill in tester.widgetList<StatusPill>(pill))
+                (pill.status, pill.colorStatus),
+            ],
+            switch (status) {
+              PackingStatus.notPacked => [
+                ('0 of 1,560 packed', 'Submitted'),
+                ('1,560 not started', 'Disabled'),
+              ],
+              PackingStatus.packing => [
+                ('120 in draft', 'Draft'),
+                ('480 of 1,560 packed', 'Submitted'),
+                ('960 not started', 'Disabled'),
+              ],
+              PackingStatus.partPacked => [
+                ('480 of 1,560 packed', 'Submitted'),
+                ('1,080 not started', 'Disabled'),
+              ],
+              PackingStatus.packed => [('1,560 of 1,560 packed', 'Submitted')],
+              PackingStatus.over => [
+                ('Over DN Qty', 'Draft'),
+                ('1,600 of 1,560 packed', 'Submitted'),
+              ],
+            },
+          );
           expect(
             _contrast(
               packingInk(context, status),
@@ -207,19 +232,95 @@ void main() {
       tester,
       PackingSummaryBanner(packing: _overview(PackingStatus.packing)),
     );
-    expect(find.text('Packing in Draft'), findsOneWidget);
-    expect(find.text('480 Packed'), findsOneWidget);
-    expect(find.text('120 in Draft Packing Slips'), findsOneWidget);
-    expect(find.text('960 Not Started'), findsOneWidget);
-    expect(
-      find.text('of 1,560 on the Delivery Note · 3 Cases'),
-      findsOneWidget,
-    );
+    for (final text in [
+      '120 in draft',
+      '480 of 1,560 packed',
+      '960 not started',
+      '3 Cases',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
     expect(find.text('On more than one Packing Slip: case 2.'), findsOneWidget);
 
     await _pump(tester, const PackingSummaryBanner(packing: null));
     expect(find.text('Loading Packing Slips…'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  /// The Packing card of a note of whole rows, each `(line, DN Qty, slip qty)`.
+  Future<void> pumpCard(
+    WidgetTester tester,
+    List<(int, double, double)> rows,
+  ) => _pump(
+    tester,
+    PackingSummaryBanner(
+      packing: PackingOverview.compute(
+        posItems: [
+          for (final (line, dnQty, _) in rows)
+            PosUploadItem.fromJson({
+              'idx': line,
+              'stock_qty': dnQty,
+              'stock_uom': 'Nos',
+            }),
+        ],
+        noteItems: [
+          for (final (line, dnQty, _) in rows)
+            DeliveryNoteItem.fromJson({
+              'name': 'row-$line',
+              'item_code': 'A',
+              'custom_invoice_serial_number': '$line',
+              'qty': dnQty,
+              'uom': 'Nos',
+              'stock_uom': 'Nos',
+              'stock_qty': dnQty,
+              'conversion_factor': 1,
+            }),
+        ],
+        slips: [
+          for (final (line, _, slipQty) in rows)
+            if (slipQty > 0)
+              PackingSlipRow.fromJson({
+                'name': 'S$line',
+                'docstatus': 1,
+                'from_case_no': line,
+                'to_case_no': line,
+                'dn_detail': 'row-$line',
+                'qty': slipQty,
+              }),
+        ],
+        noteDocstatus: 0,
+      ),
+    ),
+  );
+
+  testWidgets('a line over its DN Qty leaves the short one in the bar', (
+    tester,
+  ) async {
+    await pumpCard(tester, [(1, 24, 36), (2, 24, 0)]);
+    expect(find.text('Over DN Qty'), findsOneWidget);
+    expect(find.text('36 of 48 packed'), findsOneWidget);
+    expect(find.text('24 not started'), findsOneWidget);
+    expect(
+      [
+        for (final part in tester.widgetList<Expanded>(
+          find.ancestor(
+            of: find.byType(ColoredBox),
+            matching: find.descendant(
+              of: find.byType(ClipRRect),
+              matching: find.byType(Expanded),
+            ),
+          ),
+        ))
+          part.flex,
+      ],
+      [600, 400],
+    );
+  });
+
+  testWidgets('no pill for a remainder that would read 0', (tester) async {
+    await pumpCard(tester, [(1, 1, 0.996)]);
+    expect(find.text('1 of 1 packed'), findsOneWidget);
+    expect(find.textContaining('not started'), findsNothing);
   });
 
   testWidgets('line progress', (tester) async {
@@ -230,7 +331,8 @@ void main() {
       }
     }
 
-    Color ink(String text) => tester.widget<Text>(find.text(text)).style!.color!;
+    Color ink(String text) =>
+        tester.widget<Text>(find.text(text)).style!.color!;
 
     await shows(_line(packed: 240, status: PackingStatus.packed), [
       '240 Nos',

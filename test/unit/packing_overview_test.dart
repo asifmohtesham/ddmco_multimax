@@ -276,7 +276,17 @@ void main() {
       ['Case 2 · 60', 'Cases 3–6 · 0'],
     );
     expect(p.notStarted, 0);
-    expect(PackingStatus.packing.label, 'Packing in Draft');
+  });
+
+  test('a line over its DN Qty does not hide one that is short', () {
+    final p = _pack(
+      [_pos(1, 24), _pos(2, 24)],
+      [_row('a', 1, 24), _row('b', 2, 24)],
+      [_slip('S1', 1, 1, 'a', 36)],
+      0,
+    );
+    expect(p.status, PackingStatus.over);
+    expect((p.packed, p.draft, p.total, p.notStarted), (36, 0, 48, 24));
   });
 
   test('a row reports its own packed and draft quantity', () {
