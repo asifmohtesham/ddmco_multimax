@@ -37,6 +37,7 @@ import 'package:multimax/app/shared/item_sheet/rack_warehouse_resolver.dart';
 import 'package:multimax/app/shared/item_sheet/rack_warehouse_rule.dart';
 import 'package:multimax/app/shared/item_sheet/widgets/rack_warehouse_controls.dart';
 import 'package:multimax/app/shared/pos_upload/packing_slip_loader.dart';
+import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
 
 // Child sheet controller
 import 'delivery_note_item_form_controller.dart';
@@ -1452,20 +1453,26 @@ class DeliveryNoteFormController extends GetxController
       final p = soProgress;
       return p.totalLines - p.completeLines;
     }
-    if (posUpload.value == null) return 0;
-    final dnQty = dnQtyByLine;
-    return posUpload.value!.items
-        .where((posItem) => (dnQty[posItem.idx] ?? 0) < posItem.quantity)
-        .length;
+    return (posUpload.value?.items.length ?? 0) - completedLines.length;
   }
 
   int get completedCount {
     if (isSoMode) return soProgress.completeLines;
-    if (posUpload.value == null) return 0;
+    return completedLines.length;
+  }
+
+  /// The POS Upload lines that need nothing more: their DN Qty is reached and
+  /// their straps, if any, have as many buckles. The others are Pending. Desk
+  /// counts a line short of buckles as Missing in the same way.
+  Set<int> get completedLines {
+    final rows = deliveryNote.value?.items ?? const <DeliveryNoteItem>[];
     final dnQty = dnQtyByLine;
-    return posUpload.value!.items
-        .where((posItem) => (dnQty[posItem.idx] ?? 0) >= posItem.quantity)
-        .length;
+    return {
+      for (final pos in posUpload.value?.items ?? const <PosUploadItem>[])
+        if ((dnQty[pos.idx] ?? 0) >= pos.quantity &&
+            strapBuckleWarning(rows, '${pos.idx}') == null)
+          pos.idx,
+    };
   }
 
   Map<String, List<DeliveryNoteItem>> get groupedItems {

@@ -57,10 +57,31 @@ void main() {
       );
     });
 
-    test('nothing when they match, one is absent or it is another line', () {
+    test('straps without buckles are named, but packing is not blocked', () {
+      const message =
+          'Straps 1,200, no buckles. Add the same quantity of buckles.';
+      final strapsOnly = [
+        _dn(name: 'a', itemCode: 'S1', itemGroup: 'Straps', qty: 700),
+        _dn(name: 'b', itemCode: 'S2', itemGroup: 'Straps', qty: 500),
+        // Buckles of another line do not count.
+        _dn(name: 'c', itemCode: 'B', itemGroup: 'Buckles', serial: '2'),
+      ];
+      expect(strapBuckleWarning(strapsOnly, '1'), message);
+      expect(strapBuckleWarning(line(1200, 0), '1'), message);
+      expect(isPackBlockedByBalance(strapsOnly, 'Straps', '1'), isFalse);
+    });
+
+    test('nothing when they match, without straps or on another line', () {
       expect(strapBuckleWarning(line(10, 10), '1'), isNull);
-      expect(strapBuckleWarning(line(10, 0), '1'), isNull);
+      expect(strapBuckleWarning(line(0, 10), '1'), isNull);
       expect(strapBuckleWarning(line(10, 8), '2'), isNull);
+    });
+
+    test('belts need no buckles', () {
+      final belts = _dn(name: 'a', itemCode: 'G', itemGroup: 'Belts');
+      final buckles = _dn(name: 'b', itemCode: 'B', itemGroup: 'Buckles', qty: 4);
+      expect(strapBuckleWarning([belts], '1'), isNull);
+      expect(strapBuckleWarning([belts, buckles], '1'), isNull);
     });
   });
 

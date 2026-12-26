@@ -497,13 +497,13 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
               final packing =
                   overview == null || overview.hasNoSlips ? null : overview;
 
-              final filteredItems = posItems.where((posItem) {
-                final cumulativeQty = dnQtyByLine[posItem.idx] ?? 0;
+              final completed      = controller.completedLines;
 
+              final filteredItems = posItems.where((posItem) {
                 if (controller.itemFilter.value == 'Completed') {
-                  return cumulativeQty >= posItem.quantity;
+                  return completed.contains(posItem.idx);
                 } else if (controller.itemFilter.value == 'Pending') {
-                  return cumulativeQty < posItem.quantity;
+                  return !completed.contains(posItem.idx);
                 }
                 return true;
               }).toList();
@@ -535,6 +535,8 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                   }
 
                   final line = packing?.lines[posItem.idx];
+                  final buckleWarning = strapBuckleWarning(
+                      dnItemsForThisPosItem, serialNumber);
 
                   return Container(
                     key: controller.itemKeys[expansionKey],
@@ -553,10 +555,9 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                       packing:         line?.onNote == true ? line : null,
                       onCasesTap:      controller.openPackingSlips,
                       // A submitted note can no longer be put right.
-                      warning: isEditable
-                          ? strapBuckleWarning(
-                              dnItemsForThisPosItem, serialNumber)
-                          : null,
+                      warning: isEditable ? buckleWarning : null,
+                      openStatus:
+                          buckleWarning == null ? null : 'Check Buckles',
                       onToggle: () =>
                           controller.toggleInvoiceExpand(expansionKey),
                       children: dnItemsForThisPosItem

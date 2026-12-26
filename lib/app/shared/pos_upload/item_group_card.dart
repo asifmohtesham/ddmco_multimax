@@ -60,6 +60,10 @@ class ItemGroupCard extends StatelessWidget {
   /// Something the user should put right on this line; shown below the figures.
   final String? warning;
 
+  /// Why the line is not complete although its quantity is reached, such as
+  /// 'Check Buckles'. Shown in place of 'Completed', in orange.
+  final String? openStatus;
+
   const ItemGroupCard({
     super.key,
     required this.isExpanded,
@@ -81,6 +85,7 @@ class ItemGroupCard extends StatelessWidget {
     this.unit = 'pcs',
     this.rateUnit,
     this.warning,
+    this.openStatus,
   });
 
   /// Returns a short display symbol for common ISO codes;
@@ -104,7 +109,8 @@ class ItemGroupCard extends StatelessWidget {
 
     final percent =
         (totalQty > 0) ? (scannedQty / totalQty).clamp(0.0, 1.0) : 0.0;
-    final isCompleted = percent >= 1.0;
+    final isFull = percent >= 1.0;
+    final isCompleted = isFull && openStatus == null;
 
     // Status ramp inks: x700 on light surfaces, x300 on dark, so labels and
     // stat values stay ≥4.5:1 on the card in both themes.
@@ -114,7 +120,11 @@ class ItemGroupCard extends StatelessWidget {
 
     // Semantic colour alias — resolved once, used for rail, border,
     // status label, progress ring, and Scanned stat chip.
-    final completionColor = isCompleted ? greenInk : cs.primary;
+    final completionColor = isCompleted
+        ? greenInk
+        : isFull
+        ? orangeInk
+        : cs.primary;
 
     final currSymbol  = _currencySymbol(currency);
     final rateAmount = currSymbol.isEmpty
@@ -207,7 +217,11 @@ class ItemGroupCard extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  isCompleted ? 'Completed' : 'Pending',
+                                  isCompleted
+                                      ? 'Completed'
+                                      : isFull
+                                      ? openStatus!
+                                      : 'Pending',
                                   style: TextStyle(
                                     color: completionColor,
                                     fontWeight: FontWeight.w500,

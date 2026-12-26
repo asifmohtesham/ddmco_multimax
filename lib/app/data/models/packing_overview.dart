@@ -66,18 +66,7 @@ class PackingSlipRow {
   static int _int(Object? value) => _double(value).toInt();
 }
 
-enum PackingStatus {
-  notPacked('Not Started'),
-  packing('Packing in Draft'),
-  partPacked('Partly Packed'),
-  packed('Packed'),
-  over('Over DN Qty');
-
-  const PackingStatus(this.label);
-
-  /// As the pill shows it, in Desk and in the app.
-  final String label;
-}
+enum PackingStatus { notPacked, packing, partPacked, packed, over }
 
 /// What one Packing Slip holds of a POS Upload line.
 class PackingLineSlip {
@@ -408,8 +397,14 @@ class PackingOverview {
     );
   }
 
-  /// Of [total], in no slip at all.
-  double get notStarted => _round(math.max(0, total - packed - draft));
+  /// In no slip at all, line by line as Desk counts it, so that a line over its
+  /// DN Qty never hides one that is short.
+  double get notStarted => _round(
+    lines.values.fold(
+      0,
+      (sum, line) => sum + math.max(0, line.dnQty - line.packed - line.draft),
+    ),
+  );
 
   /// "3 Cases".
   String get casesCount =>

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/shared/pos_upload/item_group_card.dart';
 
 /// Pumps an [ItemGroupCard] inside a minimal MaterialApp scaffold so the
@@ -14,9 +15,12 @@ Future<void> _pumpCard(
   String posUploadQtyLabel = 'POS Upload Qty',
   String unit = 'pcs',
   String? rateUnit,
+  String? openStatus,
+  Brightness brightness = Brightness.light,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: ThemeData(brightness: brightness),
       home: Scaffold(
         body: SingleChildScrollView(
           child: ItemGroupCard(
@@ -32,6 +36,7 @@ Future<void> _pumpCard(
             scannedQtyLabel: scannedQtyLabel,
             unit: unit,
             rateUnit: rateUnit,
+            openStatus: openStatus,
             onToggle: () {},
             children: const [],
           ),
@@ -42,6 +47,39 @@ Future<void> _pumpCard(
 }
 
 void main() {
+  group('ItemGroupCard status', () {
+    for (final (brightness, ink) in [
+      (Brightness.light, AppColors.orange700),
+      (Brightness.dark, AppColors.orange300),
+    ]) {
+      testWidgets('a full line with something open, ${brightness.name}', (
+        tester,
+      ) async {
+        await _pumpCard(
+          tester,
+          scannedQty: 360,
+          openStatus: 'Check Buckles',
+          brightness: brightness,
+        );
+        expect(find.text('Completed'), findsNothing);
+        expect(find.text('100%'), findsOneWidget);
+        final label = tester.widget<Text>(find.text('Check Buckles'));
+        expect(label.style?.color, ink);
+      });
+    }
+
+    testWidgets('a short line stays Pending', (tester) async {
+      await _pumpCard(tester, scannedQty: 100, openStatus: 'Check Buckles');
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('Check Buckles'), findsNothing);
+    });
+
+    testWidgets('a full line with nothing open is Completed', (tester) async {
+      await _pumpCard(tester, scannedQty: 360);
+      expect(find.text('Completed'), findsOneWidget);
+    });
+  });
+
   group('ItemGroupCard POS Upload Qty chip', () {
     testWidgets('renders the POS Upload Qty chip with value when provided',
         (tester) async {
