@@ -1,6 +1,6 @@
 # CRM module: scope brief
 
-Agreed with the product owner on 2026-12-25. Built since, not released: how it works and what is left
+Agreed with the product owner on 2026-12-25. Built since, in the app from 2.90.0: how it works and what is left
 before launch is in [`crm_module.md`](crm_module.md). Build plan:
 [`2026-12-25-crm-module-release-1.md`](superpowers/plans/2026-12-25-crm-module-release-1.md).
 

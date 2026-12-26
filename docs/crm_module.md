@@ -3,7 +3,7 @@
 Leads, deals, follow-up tasks and notes for salespeople, on the **Frappe CRM** app installed beside
 ERPNext. Its `CRM Lead` and `CRM Deal` are not ERPNext's `Lead` and `Opportunity`; never mix them.
 
-**Status (25 December 2026): built, not released.** [Before launch](#before-launch) lists what is missing.
+**Status (27 December 2026): in 2.90.0 for Android.** [Before launch](#before-launch) lists what is still open.
 Why the scope is what it is: [`crm_module_brief.md`](crm_module_brief.md).
 
 ## Screens
@@ -136,7 +136,7 @@ When changing it:
    everything until they get a row there.
 4. Merge the reminder workflow, import it into n8n and switch it on, following its README.
 5. Test on an iPhone, including a reminder with the app open, in the background and closed. Android: done 2026-12-27.
-6. Release it as a MINOR version, following [`versioning_conventions.md`](versioning_conventions.md).
+6. Android: 2.90.0+203, Play closed testing, 2026-12-27. iPhone: after step 5.
 
 Open decisions:
 - A former owner keeps access to a reassigned lead, because Frappe CRM leaves them assigned. Is that wanted?
