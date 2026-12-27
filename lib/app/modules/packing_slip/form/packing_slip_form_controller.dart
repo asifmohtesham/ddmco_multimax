@@ -19,6 +19,7 @@ import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 import 'package:multimax/app/data/services/data_wedge_service.dart';
 import 'package:multimax/app/data/mixins/optimistic_locking_mixin.dart';
 import 'package:multimax/app/data/mixins/realtime_sync_mixin.dart';
+import 'package:multimax/app/shared/item_sheet/serial_field_mixin.dart';
 import 'package:multimax/app/shared/item_sheet/universal_item_form_sheet.dart';
 import 'package:multimax/app/shared/item_sheet/widgets/shared_invoice_serial_number_field.dart';
 import 'package:multimax/app/modules/packing_slip/form/dn_scan_item_matcher.dart';
@@ -67,8 +68,9 @@ class PackingSlipFormController extends GetxController
   // ── EAN scan context ──────────────────────────────────────────────────────
   String currentScannedEan = '';
 
-  // bsQtyController and bsMaxQty kept as shims until step-6.
-  var bsMaxQty  = 0.0.obs;
+  /// What the open sheet may still pack on its DN row. Null means no DN row is
+  /// linked, so there is no limit; 0 means the row is fully packed.
+  final bsMaxQty = Rxn<double>();
   // isSheetValid shim kept until step-6.
   var isSheetValid = false.obs;
 
@@ -1122,6 +1124,15 @@ class PackingSlipFormController extends GetxController
     isAddingItem.value = false;
   }
 
+  /// Why [item] cannot be added: its DN row has nothing left to pack.
+  String _fullyPackedMessage(DeliveryNoteItem item) {
+    final serial = item.customInvoiceSerialNumber ?? '';
+    final row = serial.isEmpty || serial == '0'
+        ? item.itemCode
+        : '${item.itemCode} (Serial #$serial)';
+    return '$row: all ${SerialFieldMixin.fmtQty(item.qty)} are already packed.';
+  }
+
   // ── Orchestrator ───────────────────────────────────────────────────────────
 
   void prepareSheetForAdd(DeliveryNoteItem item, {String? scannedBatch}) {
@@ -1135,9 +1146,16 @@ class PackingSlipFormController extends GetxController
       GlobalSnackbar.error(message: strapBuckleBlockMessage(serial));
       return;
     }
+    // A scan lands here only when every matching row is full (see
+    // findScannedDnItem); a tap can also pick a row other slips have packed.
+    final remaining = _calcRemainingQtyForDnItem(item);
+    if (remaining <= 0) {
+      shakeTrigger.value++;
+      GlobalSnackbar.error(message: _fullyPackedMessage(item));
+      return;
+    }
     currentScannedBatch = scannedBatch;
     _resetSessionForAdd(item);
-    final remaining = _calcRemainingQtyForDnItem(item);
     _seedSheetQty(maxQty: remaining);
     final child = _wireChildForAdd(item);
     _openItemSheet(child);

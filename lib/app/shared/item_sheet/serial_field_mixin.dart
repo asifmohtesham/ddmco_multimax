@@ -131,9 +131,9 @@ mixin SerialFieldMixin implements SerialNumberFieldDelegate {
   /// Whether [SharedInvoiceSerialNumberField] should offer the "Allow Full"
   /// override toggle when a Full serial exists.
   ///
-  /// DN/SE keep the default (true). Packing Slip overrides to false: its qty
-  /// cap treats 0 remaining as "uncapped", so selecting a Full serial could
-  /// over-pack the DN row. Full rows stay hard-disabled there.
+  /// DN/SE keep the default (true). Packing Slip overrides to false: a DN row
+  /// can never be packed beyond its quantity, so a Full serial has nothing to
+  /// offer. Full rows stay hard-disabled there.
   bool get supportsAllowFullToggle => true;
 
   // ── Abstract hooks (concrete controller must provide) ────────────────────

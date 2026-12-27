@@ -57,8 +57,7 @@ class PackingSlipItemFormController extends ItemSheetControllerBase
   @override
   String get qtyInfoText {
     final max = _parent.bsMaxQty.value;
-    if (max > 0) return 'Remaining: ${max.toStringAsFixed(2)}';
-    return '';
+    return max == null ? '' : 'Remaining: ${max.toStringAsFixed(2)}';
   }
 
   @override
@@ -82,13 +81,9 @@ class PackingSlipItemFormController extends ItemSheetControllerBase
 
   /// (2) Resolves the effective upper bound for qty stepper adjustments.
   ///
-  /// [bsMaxQty] > 0 means a DN item is linked and imposes a hard cap.
-  /// A zero value means uncapped → [double.infinity] so [clamp] is a no-op
-  /// on the upper bound.
-  double _resolveQtyCeiling() {
-    final cap = _parent.bsMaxQty.value;
-    return cap > 0 ? cap : double.infinity;
-  }
+  /// A null [PackingSlipFormController.bsMaxQty] means no DN row is linked,
+  /// so there is no upper bound. Zero is a real cap: nothing is left to pack.
+  double _resolveQtyCeiling() => _parent.bsMaxQty.value ?? double.infinity;
 
   /// (3) Clamps [rawNext] into the valid range [0.0, ceiling].
   double _clampNextQty(double rawNext, double ceiling) =>
@@ -169,7 +164,7 @@ class PackingSlipItemFormController extends ItemSheetControllerBase
   /// Pre-fills qty with the parent's current remaining cap (same formatting
   /// as _populateAddFields).
   void _prefillQtyFromRemaining() {
-    final remaining = _parent.bsMaxQty.value;
+    final remaining = _parent.bsMaxQty.value ?? 0.0;
     qtyController.text = remaining > 0
         ? (remaining % 1 == 0
             ? remaining.toInt().toString()
@@ -210,6 +205,7 @@ class PackingSlipItemFormController extends ItemSheetControllerBase
   @override
   void validateSheet() {
     final qty = double.tryParse(qtyController.text);
+    qtyError.value = _qtyCapError(qty);
 
     if (!_isQtyPresent(qty) ||
         !_isQtyWithinCap(qty!) ||
@@ -227,14 +223,16 @@ class PackingSlipItemFormController extends ItemSheetControllerBase
   /// (1) True when [qty] was successfully parsed and is strictly positive.
   bool _isQtyPresent(double? qty) => qty != null && qty > 0;
 
-  /// (2) True when the parent's balance cap is not exceeded.
-  ///
-  /// The cap is only active when [bsMaxQty] > 0; a zero value means
-  /// "uncapped" (no DN item linked), so the check is unconditionally
-  /// satisfied in that case.
-  bool _isQtyWithinCap(double qty) {
-    final cap = _parent.bsMaxQty.value;
-    return cap <= 0 || qty <= cap;
+  /// (2) True when [qty] is within what is left to pack.
+  bool _isQtyWithinCap(double qty) => qty <= _resolveQtyCeiling();
+
+  /// Text under the qty field when [qty] is over the cap, else ''.
+  String _qtyCapError(double? qty) {
+    if (qty == null || _isQtyWithinCap(qty)) return '';
+    final cap = _resolveQtyCeiling();
+    return cap <= 0
+        ? 'Nothing left to pack on this Delivery Note row'
+        : 'Qty cannot exceed ${SerialFieldMixin.fmtQty(cap)}';
   }
 
   /// (3) True when the edit-mode dirty requirement is satisfied.

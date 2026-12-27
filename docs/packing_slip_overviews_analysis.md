@@ -449,6 +449,21 @@ submitted straps lines from 1 September to 26 December 2026 had none. The Desk V
 dialog follows the same rule since 26 December 2026: such a line says Check Buckles, not
 Matched (`erp-scripts` `delivery-note-pos-check/`).
 
+### 7.4 The limit in the Packing Slip form
+
+The item sheet takes no more than what is left of its Delivery Note row
+(`PackingSlipFormController.bsMaxQty`). **Null means no row is linked, so no limit; 0
+means nothing is left.** Until 2.90.0 both were 0, so scanning a fully packed item opened
+a sheet that took any quantity.
+
+- Scanning or tapping a fully packed row opens no sheet: "BELT (Serial #1): all 6 are
+  already packed." A scan first moves on to another serial that has room.
+- When a row is edited, its own quantity does not count as packed.
+- A quantity over the limit is refused with the reason under the field.
+- What other slips hold is still not counted (see "Found on the way" in section 7).
+
+Tests: `test/unit/packing_slip_fully_packed_test.dart`.
+
 ## 8. Decisions (23 December 2026)
 
 | # | Question | Decision |
