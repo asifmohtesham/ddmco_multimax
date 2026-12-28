@@ -344,6 +344,7 @@ harmless today only because every `weight_uom` is empty. **[Code]**
 `fetchRelatedPackingSlips` in the app's Packing Slip form loads the note's other
 slips without their rows, so the form's "Remaining" and "Packed" figures appear to
 ignore them. ERPNext still refuses over-packing against submitted slips. **[Code]**
+Fixed after 2.90.0: see 7.4.
 
 ### 7.1 Phase 3 in the app
 
@@ -460,9 +461,35 @@ a sheet that took any quantity.
   already packed." A scan first moves on to another serial that has room.
 - When a row is edited, its own quantity does not count as packed.
 - A quantity over the limit is refused with the reason under the field.
-- What other slips hold is still not counted (see "Found on the way" in section 7).
 
-Tests: `test/unit/packing_slip_fully_packed_test.dart`.
+**Remaining = DN Qty − the note's other slips − this slip**, matched by `dn_detail`. Other
+slips are drafts and submitted ones, never cancelled ones. Until 2.90.0 they were loaded
+without rows and counted as 0, so two drafts could each take the same goods.
+
+- The rows come from `PackingSlipProvider.getSlipRows` through `PackingSlipLoader`, as on
+  the other two forms. This slip is left out of them by name: its own rows come from the
+  form, which may be ahead of the server.
+- Scan, tap, edit, the serial choices, PS Qty, the row's "156 / 312", Pending and Completed
+  and the sheet's Used / Pending all use that number. PS Qty takes other slips by the Delivery
+  Note row they pack, as their rows are read without a serial.
+- The message names them: "all 312 are already packed, 156 of them in other Packing Slips."
+- **Read again** when the form opens or reloads and after a slip of the note is saved in this
+  app. There is no polling, so two people packing at the same moment can still overlap. A sheet
+  that is open takes over the new limit; the quantity typed is kept and refused if too high.
+
+| Other slips | What the user gets |
+|---|---|
+| Loading | A line says they are being checked. A scan or tap waits, 8 seconds at most, then opens the sheet with "Remaining: up to …" |
+| No permission (403) | A line says that drafts are not counted. Packing goes on with "up to" |
+| Failed | The same, with Retry |
+| Refresh failed | The last figures stay, with "may be out of date" and Retry |
+
+Without the rows, the Delivery Note row's own `packed_qty` stands in: it counts submitted slips
+only. Packing is never blocked, because ERPNext still refuses more than the submitted slips
+leave; only an overlap with another draft can then slip through.
+
+Tests: `test/unit/packing_slip_fully_packed_test.dart`,
+`test/unit/packing_slip_other_slips_test.dart`.
 
 ## 8. Decisions (23 December 2026)
 

@@ -18,8 +18,8 @@ import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
 ///     [PackingSlipFormController.currentSerial] when a POS Upload is loaded,
 ///     otherwise [] (widget hidden).
 ///   • [posItemQtyForSerial] delegates to [PackingSlipFormController.posQtyCapForSerial].
-///   • [sumQtyUsedForSerial] sums qty for the serial across the current slip's
-///     in-memory items list.
+///   • [sumQtyUsedForSerial] sums qty for the serial across this slip and the
+///     note's other slips.
 ///   • [selectedSerial] is seeded in [initialise] so the dropdown is
 ///     pre-selected (read-only) on sheet open.
 ///   • [computeLiveRemaining] wired into [validateSheet] — cap badge reacts
@@ -57,11 +57,27 @@ class PackingSlipItemFormController extends ItemSheetControllerBase
   @override
   String get qtyInfoText {
     final max = _parent.bsMaxQty.value;
-    return max == null ? '' : 'Remaining: ${max.toStringAsFixed(2)}';
+    if (max == null) return '';
+    final upTo = _otherSlipsNote == null ? '' : 'up to ';
+    return 'Remaining: $upTo${max.toStringAsFixed(2)}';
   }
 
+  /// Opened by a tap on the "Remaining: up to …" chip.
   @override
-  RxnString get qtyInfoTooltip => RxnString(null);
+  RxnString get qtyInfoTooltip => RxnString(_otherSlipsNote);
+
+  /// Why the remaining quantity may be too high; null when it is right.
+  String? get _otherSlipsNote => switch (_parent.otherSlips.value) {
+    OtherSlipsState.none || OtherSlipsState.counted => null,
+    OtherSlipsState.stale =>
+      'The other Packing Slips of this Delivery Note could not be read again. '
+          'They may hold more by now.',
+    OtherSlipsState.loading ||
+    OtherSlipsState.denied ||
+    OtherSlipsState.failed =>
+      'What the other Packing Slips of this Delivery Note hold in draft is '
+          'not counted.',
+  };
 
   @override
   void adjustQty(int delta) {
@@ -188,17 +204,11 @@ class PackingSlipItemFormController extends ItemSheetControllerBase
 
   // ── SerialFieldMixin: sum of all committed rows for this serial ────────────
   //
-  // Walks the current slip's in-memory items list — no API call.
-  // PS items carry customInvoiceSerialNumber so we match on that field.
+  // This slip's rows and what the note's other slips hold, as the PS Qty of
+  // the Items tab — no API call.
   @override
-  double sumQtyUsedForSerial(String serial, {String? excludeRowId}) {
-    return _parent.packingSlip.value?.items
-        .where((i) =>
-          i.customInvoiceSerialNumber == serial &&
-          i.name != excludeRowId)
-        .fold(0.0, (sum, i) => sum! + i.qty) ??
-        0.0;
-  }
+  double sumQtyUsedForSerial(String serial, {String? excludeRowId}) =>
+      _parent.getGlobalPackedQty(serial, excludeSlipItemName: excludeRowId);
 
   // ── Sheet validation ───────────────────────────────────────────────────────
 

@@ -48,8 +48,9 @@ Future<PackingSlipFormController> _open(
   WidgetTester tester,
   List<PackingSlipItem> packed, {
   int serials = 1,
+  List<Map<String, dynamic>> otherSlips = const [],
 }) async {
-  final api = registerDeliveryNoteTestServices();
+  final api = registerDeliveryNoteTestServices()..slipRows = otherSlips;
   Get.replace<ScanService>(_FakeScan());
   api.existingNote = {
     'name': 'DN-1',
@@ -128,11 +129,13 @@ void main() {
   testWidgets('tapping a row that another slip has packed opens no sheet', (
     tester,
   ) async {
-    final form = await _open(tester, []);
-    form.relatedPackingSlips.value = [
-      PackingSlip.fromJson({'name': 'OTHER', 'delivery_note': 'DN-1'})
-          .copyWith(items: [_packed('a', 'row-1', 6)]),
-    ];
+    final form = await _open(
+      tester,
+      [],
+      otherSlips: [
+        {'name': 'OTHER', 'docstatus': 0, 'dn_detail': 'row-1', 'qty': 6},
+      ],
+    );
     form.prepareSheetForAdd(form.linkedDeliveryNote.value!.items.first);
     await tester.pump();
 

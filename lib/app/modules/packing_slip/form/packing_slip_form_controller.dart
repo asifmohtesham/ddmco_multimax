@@ -22,6 +22,7 @@ import 'package:multimax/app/data/mixins/realtime_sync_mixin.dart';
 import 'package:multimax/app/shared/item_sheet/serial_field_mixin.dart';
 import 'package:multimax/app/shared/item_sheet/universal_item_form_sheet.dart';
 import 'package:multimax/app/shared/item_sheet/widgets/shared_invoice_serial_number_field.dart';
+import 'package:multimax/app/shared/pos_upload/packing_slip_loader.dart';
 import 'package:multimax/app/modules/packing_slip/form/dn_scan_item_matcher.dart';
 import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
 import 'package:multimax/app/modules/packing_slip/form/ps_serial_options.dart';
@@ -30,6 +31,16 @@ import 'package:multimax/app/modules/packing_slip/form/packing_slip_item_form_co
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_item_form_sheet.dart'
     show BatchDisplayTile;
 import 'package:multimax/app/modules/global_widgets/save_icon_button.dart';
+
+/// What the form knows of the Delivery Note's other Packing Slips.
+///
+/// * [none]    – no Delivery Note yet, so nothing to ask for.
+/// * [loading] – the first answer is still to come.
+/// * [counted] – their rows are counted.
+/// * [stale]   – a refresh did not work; the rows read before are counted.
+/// * [denied]  – the user may not read them.
+/// * [failed]  – they could not be read.
+enum OtherSlipsState { none, loading, counted, stale, denied, failed }
 
 class PackingSlipFormController extends GetxController
     with OptimisticLockingMixin, RealtimeSyncMixin {
@@ -78,7 +89,28 @@ class PackingSlipFormController extends GetxController
   var linkedDeliveryNote = Rx<DeliveryNote?>(null);
   var posUpload          = Rx<PosUpload?>(null);
 
-  var relatedPackingSlips = <PackingSlip>[].obs;
+  // ── The note's other Packing Slips ────────────────────────────────────────
+
+  /// Reads the rows of all the note's slips when the form opens or reloads, and
+  /// again whenever a slip of the note is saved in this app.
+  final _slipLoader = PackingSlipLoader();
+  Worker? _slipRowsWorker;
+  Future<void>? _slipRead;
+
+  /// Packed quantity by Delivery Note row, then by slip, from the last good
+  /// answer; null before one. Holds this slip too, as the server has it: see
+  /// [_packedInOtherSlips].
+  final _packedBySlip = Rxn<Map<String, Map<String, double>>>();
+
+  final otherSlips = OtherSlipsState.none.obs;
+  final isRetryingOtherSlips = false.obs;
+
+  /// The Delivery Note row that was tapped while [otherSlips] is loading.
+  final waitingForDnDetail = RxnString();
+
+  /// A slow connection must not stop packing. After this the sheet opens and
+  /// says that other slips are not counted.
+  static const _otherSlipsPatience = Duration(seconds: 8);
 
   final TextEditingController barcodeController = TextEditingController();
 
@@ -139,6 +171,7 @@ class PackingSlipFormController extends GetxController
   @override
   void onInit() {
     super.onInit();
+    _slipRowsWorker = ever(_slipLoader.rows, _onSlipRowsRead);
     _scanWorker = ever(_dataWedgeService.scannedCode, (String code) {
       if (code.isNotEmpty) {
         scanBarcode(code);
@@ -156,6 +189,8 @@ class PackingSlipFormController extends GetxController
   void onClose() {
     disposeRealtimeSync();
     _scanWorker?.dispose();
+    _slipRowsWorker?.dispose();
+    _slipLoader.dispose();
     _saveResultTimer?.cancel();
     // barcodeController not disposed: see HomeController.onClose (use-after-dispose on logout).
     super.onClose();
@@ -236,7 +271,7 @@ class PackingSlipFormController extends GetxController
   void _fetchLinkedDocumentsIfPresent(String dnName) {
     if (dnName.isEmpty) return;
     fetchLinkedDeliveryNote(dnName);
-    fetchRelatedPackingSlips(dnName);
+    _readOtherSlips(dnName);
   }
 
   // ── Orchestrator ───────────────────────────────────────────────────────────
@@ -258,7 +293,7 @@ class PackingSlipFormController extends GetxController
 
   /// Returns true when [response] carries a valid, non-null data payload.
   /// Single responsibility: success-gate check, reusable across all fetch
-  /// methods (fetchLinkedDeliveryNote, fetchRelatedPackingSlips, fetchPosUpload).
+  /// methods (fetchLinkedDeliveryNote, fetchPosUpload).
   bool _isSuccessResponse(Response response) =>
       response.statusCode == 200 && response.data['data'] != null;
 
@@ -487,6 +522,8 @@ class PackingSlipFormController extends GetxController
         _hydrateLinkedDeliveryNote(response.data['data']);
         _fetchPosUploadIfPresent(linkedDeliveryNote.value!);
         _backfillCustomerFromDn(linkedDeliveryNote.value!);
+        if (unlinkedItems.isNotEmpty) await _waitForOtherSlips();
+        if (isClosed) return;
         _refreshDnDetails(linkedDeliveryNote.value!);
       }
     } catch (e) {
@@ -505,21 +542,114 @@ class PackingSlipFormController extends GetxController
     }
   }
 
-  Future<void> fetchRelatedPackingSlips(String dnName) async {
+  // ── Other Packing Slips of the note ───────────────────────────────────────
+
+  void _readOtherSlips(String dnName) {
+    if (otherSlips.value == OtherSlipsState.none) {
+      otherSlips.value = OtherSlipsState.loading;
+    }
+    _slipRead = _slipLoader.load(dnName);
+  }
+
+  Future<void> retryOtherSlips() async {
+    if (isRetryingOtherSlips.value) return;
+    isRetryingOtherSlips.value = true;
     try {
-      final response = await _provider.getPackingSlips(
-        limit: 1000,
-        filters: {'delivery_note': dnName},
-      );
-      if (response.statusCode == 200 && response.data['data'] != null) {
-        final List<dynamic> data = response.data['data'];
-        relatedPackingSlips.value =
-            data.map((json) => PackingSlip.fromJson(json)).toList();
-      }
-    } catch (e) {
-      log('Failed to fetch related packing slips: $e');
+      await _slipLoader.refresh();
+    } finally {
+      isRetryingOtherSlips.value = false;
     }
   }
+
+  void _onSlipRowsRead(PackingSlipRows? read) {
+    if (read == null) {
+      // The slip was moved to another Delivery Note.
+      _packedBySlip.value = null;
+      otherSlips.value = OtherSlipsState.loading;
+    } else if (read.rows case final rows?) {
+      final packed = <String, Map<String, double>>{};
+      for (final row in rows) {
+        final dnDetail = row.dnDetail;
+        if (dnDetail == null || dnDetail.isEmpty) continue;
+        (packed[dnDetail] ??= {}).update(
+          row.slip,
+          (qty) => qty + row.qty,
+          ifAbsent: () => row.qty,
+        );
+      }
+      _packedBySlip.value = packed;
+      otherSlips.value = OtherSlipsState.counted;
+    } else if (_packedBySlip.value != null) {
+      otherSlips.value = OtherSlipsState.stale;
+    } else {
+      otherSlips.value =
+          read.failed ? OtherSlipsState.failed : OtherSlipsState.denied;
+    }
+    _refreshOpenSheetLimit();
+  }
+
+  /// Applies newly read slips to the sheet that is open, if any.
+  void _refreshOpenSheetLimit() {
+    if (!isItemSheetOpen.value ||
+        !Get.isRegistered<PackingSlipItemFormController>()) {
+      return;
+    }
+    final row = linkedDeliveryNote.value?.items
+        .firstWhereOrNull((d) => d.name == currentItemDnDetail);
+    if (row == null) return;
+    bsMaxQty.value = _calcRemainingQtyForDnItem(
+      row,
+      excludeSlipItemName: isEditing.value ? currentItemNameKey : null,
+    );
+    Get.find<PackingSlipItemFormController>()
+      ..notifySerialItemsChanged()
+      ..validateSheet();
+  }
+
+  /// Waits for the first answer about the other slips, but not for ever.
+  Future<void> _waitForOtherSlips() async {
+    if (otherSlips.value != OtherSlipsState.loading) return;
+    await _slipRead?.timeout(_otherSlipsPatience, onTimeout: () {});
+  }
+
+  /// [_waitForOtherSlips] with a spinner on the tapped row. False when the tap
+  /// is to be dropped: another one is waiting, or the form was left.
+  Future<bool> _waitOnRow(String? dnDetail) async {
+    if (waitingForDnDetail.value != null) return false;
+    waitingForDnDetail.value = dnDetail ?? '';
+    try {
+      await _waitForOtherSlips();
+    } finally {
+      waitingForDnDetail.value = null;
+    }
+    return !isClosed;
+  }
+
+  /// What the note's other slips, draft or submitted, hold of the Delivery Note
+  /// row [dnDetail].
+  ///
+  /// This slip is left out: its rows come from the form, which may be ahead of
+  /// the server. Until the other slips are read, the row's own `packed_qty`
+  /// stands in for them; the server counts submitted slips only in it.
+  double _packedInOtherSlips(String? dnDetail) {
+    final slip = packingSlip.value;
+    if (_packedBySlip.value case final bySlip?) {
+      return (bySlip[dnDetail] ?? const <String, double>{}).entries
+          .where((e) => e.key != slip?.name)
+          .fold(0.0, (sum, e) => sum + e.value);
+    }
+    var packed = linkedDeliveryNote.value?.items
+            .firstWhereOrNull((d) => d.name == dnDetail)
+            ?.packedQty ??
+        0.0;
+    if (slip?.docstatus == 1) packed -= _packedInThisSlip(dnDetail);
+    return packed < 0 ? 0 : packed;
+  }
+
+  double _packedInThisSlip(String? dnDetail, {String? excludeSlipItemName}) =>
+      (packingSlip.value?.items ?? const <PackingSlipItem>[])
+          .where((i) => i.dnDetail == dnDetail && i.name != excludeSlipItemName)
+          .fold(0.0, (sum, i) => sum + i.qty);
 
   void _updateOriginalState(PackingSlip slip) {
     _originalJson = jsonEncode(slip.toJson());
@@ -693,18 +823,7 @@ class PackingSlipFormController extends GetxController
 
   double getPackedQtyForDnItem(String? dnDetail) {
     if (dnDetail == null) return 0.0;
-    double total = 0.0;
-    final currentSlipName = packingSlip.value?.name;
-    for (var slip in relatedPackingSlips) {
-      if (slip.name == currentSlipName) continue;
-      for (var i in slip.items) {
-        if (i.dnDetail == dnDetail) total += i.qty;
-      }
-    }
-    for (var i in (packingSlip.value?.items ?? [])) {
-      if (i.dnDetail == dnDetail) total += i.qty;
-    }
-    return total;
+    return _packedInOtherSlips(dnDetail) + _packedInThisSlip(dnDetail);
   }
 
   PackingSlipItem? getCurrentSlipItem(String? dnDetail) {
@@ -713,17 +832,18 @@ class PackingSlipFormController extends GetxController
         .firstWhereOrNull((i) => i.dnDetail == dnDetail);
   }
 
-  double getGlobalPackedQty(String serial) {
-    double total = 0.0;
-    final currentSlipName = packingSlip.value?.name;
-    for (var slip in relatedPackingSlips) {
-      if (slip.name == currentSlipName) continue;
-      for (var i in slip.items) {
-        if ((i.customInvoiceSerialNumber ?? '0') == serial) total += i.qty;
-      }
+  /// Packed on [serial] in all slips of the note: other slips by the Delivery
+  /// Note row they pack, this one by its own rows.
+  double getGlobalPackedQty(String serial, {String? excludeSlipItemName}) {
+    var total = 0.0;
+    for (final row in getDnItemsForSerial(serial)) {
+      total += _packedInOtherSlips(row.name);
     }
-    for (var i in (packingSlip.value?.items ?? [])) {
-      if ((i.customInvoiceSerialNumber ?? '0') == serial) total += i.qty;
+    for (final i in packingSlip.value?.items ?? const <PackingSlipItem>[]) {
+      if ((i.customInvoiceSerialNumber ?? '0') == serial &&
+          i.name != excludeSlipItemName) {
+        total += i.qty;
+      }
     }
     return total;
   }
@@ -797,7 +917,7 @@ class PackingSlipFormController extends GetxController
       result.batchNo,
     );
     if (match != null) {
-      prepareSheetForAdd(match, scannedBatch: result.batchNo);
+      _openSheetForAdd(match, scannedBatch: result.batchNo);
     } else {
       final code = result.itemData!.itemCode;
       final batch = result.batchNo;
@@ -860,6 +980,9 @@ class PackingSlipFormController extends GetxController
     isScanning.value = true;
     try {
       final result = await _scanService.processScan(cleanBarcode);
+      // Which row has room depends on what the other slips hold.
+      await _waitForOtherSlips();
+      if (isClosed) return;
       if (result.isSuccess && result.itemData != null) {
         await _handleScanResult(result);
       } else {
@@ -1042,11 +1165,10 @@ class PackingSlipFormController extends GetxController
   // ── Remaining qty calculation ──────────────────────────────────────────────
 
   /// Calculates the quantity remaining to be packed for the given
-  /// [DeliveryNoteItem] across all related packing slips and the current slip.
+  /// [DeliveryNoteItem] across the note's other packing slips and this one.
   ///
   /// Algorithm:
-  ///   1. Sum qty from all *other* related slips whose items reference
-  ///      [item.name] as their [dnDetail].
+  ///   1. Take what the note's *other* slips hold ([_packedInOtherSlips]).
   ///   2. Sum qty from the current slip's items that reference [item.name].
   ///   3. Subtract the total packed from the DN line qty.
   ///   4. Clamp to zero — negative remaining is treated as fully packed.
@@ -1055,22 +1177,9 @@ class PackingSlipFormController extends GetxController
   /// Used by both [prepareSheetForAdd] (full line remaining) and
   /// [editItem] (line remaining excluding the item being edited).
   double _calcRemainingQtyForDnItem(DeliveryNoteItem dnItem, {String? excludeSlipItemName}) {
-    double packed = 0.0;
-    final currentSlipName = packingSlip.value?.name;
-
-    for (final slip in relatedPackingSlips) {
-      if (slip.name == currentSlipName) continue;
-      for (final i in slip.items) {
-        if (i.dnDetail == dnItem.name) packed += i.qty;
-      }
-    }
-    for (final i in (packingSlip.value?.items ?? [])) {
-      if (i.dnDetail == dnItem.name && i.name != excludeSlipItemName) {
-        packed += i.qty;
-      }
-    }
-
-    final remaining = dnItem.qty - packed;
+    final remaining = dnItem.qty -
+        _packedInOtherSlips(dnItem.name) -
+        _packedInThisSlip(dnItem.name, excludeSlipItemName: excludeSlipItemName);
     return remaining < 0 ? 0 : remaining;
   }
 
@@ -1130,12 +1239,30 @@ class PackingSlipFormController extends GetxController
     final row = serial.isEmpty || serial == '0'
         ? item.itemCode
         : '${item.itemCode} (Serial #$serial)';
-    return '$row: all ${SerialFieldMixin.fmtQty(item.qty)} are already packed.';
+    final others = _packedInOtherSlips(item.name);
+    final where = others <= 0
+        ? ''
+        : others >= item.qty
+            ? ' in other Packing Slips'
+            : ', ${SerialFieldMixin.fmtQty(others)} of them in other '
+                'Packing Slips';
+    return '$row: all ${SerialFieldMixin.fmtQty(item.qty)} are already '
+        'packed$where.';
   }
 
   // ── Orchestrator ───────────────────────────────────────────────────────────
 
-  void prepareSheetForAdd(DeliveryNoteItem item, {String? scannedBatch}) {
+  /// A tap on a Delivery Note row that is not in this slip.
+  Future<void> prepareSheetForAdd(DeliveryNoteItem item) async {
+    if (_isSheetAlreadyOpen()) return;
+    if (otherSlips.value == OtherSlipsState.loading &&
+        !await _waitOnRow(item.name)) {
+      return;
+    }
+    _openSheetForAdd(item);
+  }
+
+  void _openSheetForAdd(DeliveryNoteItem item, {String? scannedBatch}) {
     if (_isSheetAlreadyOpen()) return;
     // Strap/Buckle gate: refuse to open the sheet for a paired item on an
     // unbalanced serial (covers the Items-tab tap-to-add path, which seeds the
@@ -1244,6 +1371,14 @@ class PackingSlipFormController extends GetxController
 
   Future<void> editItem(PackingSlipItem item) async {
     if (_isSheetAlreadyOpen()) return;
+    if (otherSlips.value == OtherSlipsState.loading) {
+      if (!await _waitOnRow(item.dnDetail) || _isSheetAlreadyOpen()) return;
+      // The slip may have been saved or reloaded meanwhile.
+      final current = packingSlip.value?.items
+          .firstWhereOrNull((i) => i.name == item.name);
+      if (current == null) return;
+      item = current;
+    }
     _beginItemEditLoading(item.name);
     try {
       final dnItem = _resolveDnItemForSlipItem(item);
@@ -1511,6 +1646,12 @@ class PackingSlipFormController extends GetxController
     final qty = double.tryParse(child.qtyController.text) ?? 0.0;
     if (qty <= 0) {
       Get.key.currentState?.pop();
+      return;
+    }
+    // The limit may have dropped since the button was pressed: the other slips
+    // are read again while the sheet is open.
+    if (qty > (bsMaxQty.value ?? double.infinity)) {
+      child.validateSheet();
       return;
     }
     await addItemWithQty(qty);

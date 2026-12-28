@@ -63,7 +63,9 @@ class PackingSlipDnLinkBanner extends StatelessWidget {
       BuildContext context, PackingSlipFormController controller) {
     final orphans = controller.unlinkedItems;
     final canEdit = controller.packingSlip.value?.docstatus == 0;
-    final isSaving = controller.isSaving.value;
+    // Which row to link depends on what the other slips hold.
+    final isBusy = controller.isSaving.value ||
+        controller.otherSlips.value == OtherSlipsState.loading;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final orangeInk = isDark ? AppColors.orange300 : AppColors.orange700;
 
@@ -104,8 +106,8 @@ class PackingSlipDnLinkBanner extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: ElevatedButton.icon(
                 onPressed:
-                    isSaving ? null : controller.resolveDnReferencesAndSave,
-                icon: isSaving
+                    isBusy ? null : controller.resolveDnReferencesAndSave,
+                icon: isBusy
                     ? const SizedBox(
                         width: 14,
                         height: 14,

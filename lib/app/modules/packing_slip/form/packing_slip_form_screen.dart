@@ -15,6 +15,7 @@ import 'package:multimax/app/data/utils/formatting_helper.dart';
 import 'package:multimax/app/modules/global_widgets/barcode_input_widget.dart';
 import 'package:multimax/app/modules/global_widgets/shake_on_trigger.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dn_link_banner.dart';
+import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_other_slips_banner.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_total_qty_bar.dart';
 
 class PackingSlipFormScreen extends GetView<PackingSlipFormController> {
@@ -217,6 +218,7 @@ class PackingSlipFormScreen extends GetView<PackingSlipFormController> {
               )),
         ),
         const Divider(height: 1),
+        const PackingSlipOtherSlipsBanner(),
         const PackingSlipDnLinkBanner(),
         Expanded(
           child: Obx(() {
@@ -235,8 +237,6 @@ class PackingSlipFormScreen extends GetView<PackingSlipFormController> {
                 final serial       = visibleGroups[index];
                 final totalRequired =
                     controller.getTotalDnQtyForSerial(serial);
-                final globalPacked =
-                    controller.getGlobalPackedQty(serial);
 
                 String itemName =
                     controller.getPosItemName(serial);
@@ -264,7 +264,8 @@ class PackingSlipFormScreen extends GetView<PackingSlipFormController> {
                     posUploadQtyLabel: 'POS Qty',
                     totalQty:   totalRequired,
                     totalQtyLabel:   'DN Qty',
-                    scannedQty: globalPacked,
+                    // Read in this Obx: the other slips arrive later.
+                    scannedQty: controller.getGlobalPackedQty(serial),
                     scannedQtyLabel: 'PS Qty',
                     unit:       controller.getUomForSerial(serial),
                     onToggle: () =>
@@ -335,9 +336,10 @@ class PackingSlipFormScreen extends GetView<PackingSlipFormController> {
 
       return Obx(() {
       final isLoadingThis =
-          controller.isLoadingItemEdit.value &&
-          controller.loadingForItemName.value ==
-              (currentItem?.name ?? '');
+          controller.waitingForDnDetail.value == dnItem.name ||
+          (controller.isLoadingItemEdit.value &&
+              controller.loadingForItemName.value ==
+                  (currentItem?.name ?? ''));
       final isHighlighted =
           controller.recentlyPackedDnDetail.value == dnItem.name;
 
