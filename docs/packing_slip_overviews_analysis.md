@@ -344,7 +344,7 @@ harmless today only because every `weight_uom` is empty. **[Code]**
 `fetchRelatedPackingSlips` in the app's Packing Slip form loads the note's other
 slips without their rows, so the form's "Remaining" and "Packed" figures appear to
 ignore them. ERPNext still refuses over-packing against submitted slips. **[Code]**
-Fixed after 2.90.0: see 7.4.
+Fixed in 2.90.1: see 7.4.
 
 ### 7.1 Phase 3 in the app
 
