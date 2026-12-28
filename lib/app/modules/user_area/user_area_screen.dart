@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/user_model.dart';
+import 'package:multimax/app/data/providers/crm_provider.dart';
 import 'package:multimax/app/data/routes/app_routes.dart';
+import 'package:multimax/app/data/services/permission_service.dart';
+import 'package:multimax/app/modules/crm/lead/form/crm_lead_layout.dart';
 import 'package:multimax/app/modules/global_widgets/app_avatar.dart';
 import 'package:multimax/app/modules/global_widgets/main_app_bar.dart';
 import 'package:multimax/app/modules/global_widgets/settings_group.dart';
@@ -37,7 +40,7 @@ class UserAreaScreen extends GetView<UserAreaController> {
           children: [
             Obx(() => _ProfileCard(user: controller.user.value)),
             const SizedBox(height: AppSpace.s5),
-            SettingsGroup(
+            Obx(() => SettingsGroup(
               label: 'Preferences',
               children: [
                 Obx(() => SettingsRow(
@@ -69,8 +72,12 @@ class UserAreaScreen extends GetView<UserAreaController> {
                     onTap: () => Get.toNamed(AppRoutes.NOTIFICATION_SETTINGS),
                   );
                 }),
+                if (Get.find<PermissionService>()
+                        .hasAccess(CrmProvider.lead) ==
+                    true)
+                  const _LeadLayoutRow(),
               ],
-            ),
+            )),
             const SizedBox(height: AppSpace.s4),
             SettingsGroup(
               label: 'Support',
@@ -99,6 +106,28 @@ class UserAreaScreen extends GetView<UserAreaController> {
       ),
     );
   }
+}
+
+/// Picks the layout of the CRM lead screen.
+class _LeadLayoutRow extends StatefulWidget {
+  const _LeadLayoutRow();
+
+  @override
+  State<_LeadLayoutRow> createState() => _LeadLayoutRowState();
+}
+
+class _LeadLayoutRowState extends State<_LeadLayoutRow> {
+  @override
+  Widget build(BuildContext context) => SettingsRow(
+        icon: Icons.dashboard_customize_outlined,
+        iconTint: AppColors.green500,
+        title: 'Lead screen',
+        value: CrmLeadLayout.saved.label,
+        onTap: () async {
+          await chooseCrmLeadLayout();
+          if (mounted) setState(() {});
+        },
+      );
 }
 
 class _ProfileCard extends StatelessWidget {

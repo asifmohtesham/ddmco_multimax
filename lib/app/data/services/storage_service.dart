@@ -808,4 +808,13 @@ class StorageService {
 
   String? getCrmOwnNumber(String user) =>
       _box.read<String>('$_crmOwnNumberKey::$user');
+
+  // --- CRM: the layout of the lead form (per user) ---
+  static const String _crmLeadLayoutKey = 'crm_lead_layout';
+
+  Future<void> saveCrmLeadLayout(String user, String layout) async =>
+      _box.write('$_crmLeadLayoutKey::$user', layout);
+
+  String? getCrmLeadLayout(String user) =>
+      _box.read<String>('$_crmLeadLayoutKey::$user');
 }

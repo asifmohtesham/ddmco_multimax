@@ -13,14 +13,37 @@ The drawer group is "CRM". It is hidden where the site has no Frappe CRM or the 
 | Screen | Route | What it does |
 |---|---|---|
 | Leads | `/crm/lead` | Search, stage chips, sort. Converted leads are left out |
-| Lead | `/crm/lead/form` | Tabs Details, Activity, Notes, Tasks. Change stage, Reassign, Call, WhatsApp, Convert to deal; Open deal once converted |
+| Lead | `/crm/lead/form` | One of [three layouts](#lead-layouts). Change stage, Reassign, Call, WhatsApp, notes, follow-ups, Convert to deal; Open deal once converted |
 | Deals | `/crm/deal` | As leads, plus an Open filter (neither won nor lost), value and closing date |
-| Deal | `/crm/deal/form` | As a lead, plus contacts (read-only), next step, value, probability |
+| Deal | `/crm/deal/form` | Tabs Details, Activity, Notes, Tasks, with contacts (read-only), next step, value, probability |
 | Follow-up Tasks | `/crm/task` | The user's own open tasks: Overdue, Today, Upcoming, No date. Tick to finish, with Undo |
 | Task | `/crm/task/form` | Title, status, priority, due date and time, assignee, description, and the customer it is about |
 
 Not in this release: board view, organisation and contact screens, quotations, reports, lead import,
 offline use.
+
+## Lead layouts
+
+Since 2.92.0. Each user picks one under ⋮ > Change layout on a lead, or Account > Lead screen. The choice is kept
+on the phone for that user; without one it is the call card. All three can do the same things. They come from the
+Sketch prototype [multimax-crm-lead](https://sketch.frappe.io/u/asifmohtesham/multimax-crm-lead) (private).
+
+| Layout | The page | After a call or chat |
+|---|---|---|
+| Call card | Next follow-up, last note, a big Call button. Activity, Notes, Tasks and Details open one level down | Full screen, one question at a time; choosing the time saves |
+| Tabs and dock | Tabs as on a deal, contact buttons at the bottom | One sheet with outcome, follow-up and note |
+| One timeline | Follow-ups and history in one list with filters, details folded away | The same questions at the top of the page |
+
+Rules they share:
+- `CrmOutcomeDraft` holds and saves what is recorded: call log, then note, then follow-up. What is saved stays saved
+  when a later part fails, and Try again sends only the rest.
+- An answered call finishes the user's earliest open task that is late or due today; otherwise that task moves to the
+  new time. The user can change this with the Finish box. Without such a task, a new one "Call {first name}" is made.
+- A new follow-up is for the person who called. If somebody else owns the lead, the form offers to choose.
+- When a new follow-up gets no answer from the server, the app reads the tasks again and looks for it before it
+  reports a failure, so a second try does not remind twice.
+- While a lead is edited, Cancel and Save are at the bottom and the ⋮ menu is hidden.
+- Deals keep their tabs and their own outcome sheet.
 
 ## Rules
 
@@ -94,7 +117,12 @@ Everything is under `lib/app/modules/crm/` unless a path is given.
 | `crm_errors.dart` | What the user is told when a request fails |
 | `crm_list_controller.dart`, `crm_list_screen.dart` | Shared by the lead and deal lists |
 | `crm_edit_controller.dart` | Loading, unsaved text, saving, conflicts; shared by all three forms |
-| `crm_record_form_controller.dart`, `crm_record_form_screen.dart` | Adds stage, owner, history, contact; leads and deals |
+| `crm_record_form_controller.dart` | Adds stage, owner, history, contact; leads and deals |
+| `crm_record_form_screen.dart` | The deal form |
+| `lead/form/crm_lead_layout.dart` | The layouts, the saved choice and its picker |
+| `lead/form/crm_lead_call_card.dart`, `crm_lead_tabs.dart`, `crm_lead_history_list.dart` | The three layouts; `crm_lead_parts.dart` holds what they share |
+| `crm_outcome_draft.dart`, `widgets/crm_outcome_form.dart` | What is recorded after a call or chat, and its forms |
+| `widgets/crm_follow_up.dart`, `widgets/crm_when_picker.dart` | Next follow-up card, setting and moving it |
 | `crm_timeline_controller.dart` | Activity, Notes and Tasks of one record, from one request |
 | `crm_contact_launcher.dart` | Calls, WhatsApp and their outcome |
 | `crm_open.dart` | Opening one CRM form over another |
@@ -124,6 +152,8 @@ When changing it:
   reason, note, task, convert, deal list, task list.
 - **Reminder pushes, 2026-12-27:** real pushes from a temporary n8n workflow on erp-testing to the Pixel 7, with the
   app open, in the background and closed. Tapping each opened its task.
+- **Lead layouts, 2026-12-29:** automated tests of each layout and rendered screens in light and dark mode. Not tried
+  on a phone or against a server.
 - **Not tested:** iPhone, v15, and CRM records on the live site.
 
 ## Before launch

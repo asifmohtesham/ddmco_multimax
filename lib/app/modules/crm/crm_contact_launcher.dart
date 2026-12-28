@@ -122,6 +122,9 @@ class CrmContactOutcome {
   /// again sends no other log, so a new choice would only reach the note.
   final sentStatus = RxnString();
 
+  /// Set once the note is filed, so that saving again does not file it twice.
+  final isNoteSaved = false.obs;
+
   String get _me =>
       Get.find<AuthenticationController>().currentUser.value?.id ?? '';
 
@@ -165,14 +168,16 @@ class CrmContactOutcome {
           await Get.find<StorageService>().saveCrmOwnNumber(_me, typed);
         }
       }
-      if (note.isEmpty) {
+      if (note.isEmpty || isNoteSaved.value) {
         await timeline.refreshIfOpened();
         return null;
       }
-      return await timeline.saveNote(
+      final error = await timeline.saveNote(
         title: isCall ? 'Call: ${statuses[outcome] ?? outcome}' : 'WhatsApp',
         text: note,
       );
+      isNoteSaved.value = error == null;
+      return error;
     } finally {
       isSaving.value = false;
     }

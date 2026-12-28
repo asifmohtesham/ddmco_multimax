@@ -44,8 +44,8 @@ void main() {
     crmPermissions.denied.add('write');
     await openCrm(tester, AppRoutes.CRM_LEAD_FORM, arguments: view);
     expect(find.byTooltip('Edit'), findsNothing);
-    expect(find.text('Change stage'), findsNothing);
-    expect(find.text('Reassign'), findsNothing);
+    expect(find.byTooltip('Change stage'), findsNothing);
+    expect(find.byTooltip('Reassign'), findsNothing);
   });
 
   testWidgets('leaving with unsaved text asks first', (tester) async {
@@ -69,7 +69,7 @@ void main() {
   ) async {
     await openCrm(tester, AppRoutes.CRM_LEAD_FORM,
         arguments: const {'name': '', 'mode': 'new'});
-    expect(find.text('Change stage'), findsNothing);
+    expect(find.byTooltip('Change stage'), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Start page'), findsOneWidget);
@@ -77,7 +77,7 @@ void main() {
 
   testWidgets('the stage is changed from its sheet', (tester) async {
     await openCrm(tester, AppRoutes.CRM_LEAD_FORM, arguments: view);
-    await tester.tap(find.text('Change stage'));
+    await tester.tap(find.byTooltip('Change stage'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Contacted'));
     await tester.pumpAndSettle();
@@ -89,7 +89,7 @@ void main() {
     tester,
   ) async {
     await openCrm(tester, AppRoutes.CRM_LEAD_FORM, arguments: view);
-    await tester.tap(find.text('Reassign'));
+    await tester.tap(find.byTooltip('Reassign'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Me Myself'));
     await tester.pumpAndSettle();

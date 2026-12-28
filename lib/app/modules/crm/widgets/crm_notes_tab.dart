@@ -37,13 +37,34 @@ class CrmNotesTab extends StatelessWidget {
           message: 'No notes yet.',
         )
       else ...[
-        for (final note in data.notes) _card(context, note),
+        for (final note in data.notes)
+          CrmNoteCard(timeline: timeline, note: note, ownerLabel: ownerLabel),
         const CrmEndOfList(),
       ],
     ],
   );
 
-  Widget _card(BuildContext context, CrmNote note) {
+}
+
+/// One note; tapping it opens it.
+class CrmNoteCard extends StatelessWidget {
+  const CrmNoteCard({
+    super.key,
+    required this.timeline,
+    required this.note,
+    required this.ownerLabel,
+    this.caption = '',
+  });
+
+  final CrmTimelineController timeline;
+  final CrmNote note;
+  final String Function(String user) ownerLabel;
+
+  /// A line above the note.
+  final String caption;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final (heading, body) = note.shown;
@@ -61,6 +82,13 @@ class CrmNotesTab extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (caption.isNotEmpty)
+                      Text(
+                        caption,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: muted,
+                        ),
+                      ),
                     Text(heading, style: theme.textTheme.titleSmall),
                     if (body.isNotEmpty) ...[
                       const SizedBox(height: 4),

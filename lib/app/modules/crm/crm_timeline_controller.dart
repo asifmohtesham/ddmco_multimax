@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import 'package:multimax/app/core/utils/app_notification.dart';
 import 'package:multimax/app/core/utils/html_text.dart';
 import 'package:multimax/app/data/models/crm_activity.dart';
@@ -26,7 +27,7 @@ class CrmTimelineController extends GetxController {
   bool _asked = false;
   int _generation = 0;
 
-  /// The first tab to open reads the history; the form itself does not.
+  /// Reads the history once. The part that shows it asks for it.
   void ensureLoaded() {
     if (!_asked) load();
   }
@@ -146,14 +147,90 @@ class CrmTimelineController extends GetxController {
   final tickingTasks = <String>{}.obs;
 
   Future<void> setTaskDone(CrmTask task, bool done) async {
-    if (!tickingTasks.add(task.name)) return;
+    final error = await tickTask(task, done);
+    if (error != null) AppNotification.error(error);
+  }
+
+  /// Returns what went wrong, or null.
+  Future<String?> tickTask(CrmTask task, bool done) async {
+    if (!tickingTasks.add(task.name)) return 'Still saving';
     try {
       await crm.setTaskStatus(task, done: done);
       await load();
+      return null;
     } catch (error) {
-      AppNotification.error(crmErrorText(error));
+      return crmErrorText(error);
     } finally {
       tickingTasks.remove(task.name);
+    }
+  }
+
+  // ── Follow-ups ───────────────────────────────────────────────────────────
+
+  final isSavingFollowUp = false.obs;
+
+  static String _stamp(DateTime due) =>
+      DateFormat('yyyy-MM-dd HH:mm:00').format(due);
+
+  /// Creates a task due at [due]. Returns what went wrong, or null.
+  Future<String?> addFollowUp({
+    required String title,
+    required DateTime due,
+    required String assignedTo,
+  }) => _saveFollowUp(() async {
+    final before = {for (final task in timeline.value.tasks) task.name};
+    final canCompare = isLoaded.value;
+    try {
+      await crm.create(CrmProvider.task, {
+        'title': title,
+        'status': 'Todo',
+        'priority': 'Medium',
+        'assigned_to': assignedTo,
+        'due_date': _stamp(due),
+        'reference_doctype': doctype,
+        'reference_docname': name,
+      });
+    } catch (error) {
+      if (!crmMayBeDone(error)) return crmErrorText(error);
+      // No answer: look for it, or a second try would remind twice.
+      await load(silent: true);
+      final arrived =
+          canCompare &&
+          timeline.value.tasks.any(
+            (task) =>
+                !before.contains(task.name) &&
+                task.title == title &&
+                task.dueDate == due,
+          );
+      return arrived ? null : crmCreateErrorText(error);
+    }
+    await load(silent: true);
+    return null;
+  });
+
+  /// Gives [task] another due time. Only that is sent, so nobody's other
+  /// change is overwritten. Returns what went wrong, or null.
+  Future<String?> moveTask(CrmTask task, DateTime due) =>
+      _saveFollowUp(() async {
+        try {
+          await crm.update(CrmProvider.task, task.name, {
+            'due_date': _stamp(due),
+            if (task.allDay) 'all_day': 0,
+          });
+        } catch (error) {
+          return crmErrorText(error);
+        }
+        await load(silent: true);
+        return null;
+      });
+
+  Future<String?> _saveFollowUp(Future<String?> Function() save) async {
+    if (isSavingFollowUp.value) return 'Still saving';
+    isSavingFollowUp.value = true;
+    try {
+      return await save();
+    } finally {
+      isSavingFollowUp.value = false;
     }
   }
 }

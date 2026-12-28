@@ -25,9 +25,11 @@ abstract class CrmRecordFormController<T> extends CrmEditController<T> {
   /// First used by a tab of a saved record, when [name] is known.
   late final timeline = CrmTimelineController(doctype: doctype, name: name);
 
-  late final contact = CrmContactLauncher(
-    onReturn: (outcome) => showCrmCallOutcomeSheet(outcome, timeline),
-  );
+  late final contact = CrmContactLauncher(onReturn: onContactReturn);
+
+  /// Asks how the call or chat went.
+  void onContactReturn(CrmContactOutcome outcome) =>
+      showCrmCallOutcomeSheet(outcome, timeline);
 
   ContactTarget contactTarget(T record) =>
       ContactTarget(doctype: doctype, name: name, number: phoneOf(record));

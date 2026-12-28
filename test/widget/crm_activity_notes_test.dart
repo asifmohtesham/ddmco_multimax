@@ -62,11 +62,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('history is read when its tab opens, not with the form', (
+  testWidgets('history is read once, with the form', (
     tester,
   ) async {
     await open(tester);
-    expect(crmApi.of('call', _activities), isEmpty);
+    expect(crmApi.of('call', _activities), hasLength(1));
     await tab(tester, 'Activity');
     expect(find.text('Status changed from New to Contacted'), findsOneWidget);
     expect(find.textContaining('Sara'), findsOneWidget);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:multimax/app/data/models/crm_activity.dart';
 import 'package:multimax/app/modules/crm/crm_format.dart';
 import 'package:multimax/app/modules/crm/crm_timeline_controller.dart';
@@ -28,10 +29,28 @@ class CrmActivityTab extends StatelessWidget {
             ),
           ]
         : [
-            for (final activity in data.activities) _row(context, activity),
+            for (final activity in data.activities)
+              CrmActivityRow(activity: activity, ownerLabel: ownerLabel),
             const CrmEndOfList(),
           ],
   );
+
+}
+
+/// One line of the history.
+class CrmActivityRow extends StatelessWidget {
+  const CrmActivityRow({
+    super.key,
+    required this.activity,
+    required this.ownerLabel,
+    this.timeOnly = false,
+  });
+
+  final CrmActivity activity;
+  final String Function(String user) ownerLabel;
+
+  /// Leaves out the day, for a list grouped by day.
+  final bool timeOnly;
 
   static IconData _icon(String kind) => switch (kind) {
     'creation' => Icons.add_circle_outline,
@@ -44,7 +63,8 @@ class CrmActivityTab extends StatelessWidget {
     _ => Icons.circle_outlined,
   };
 
-  Widget _row(BuildContext context, CrmActivity activity) {
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final at = activity.at;
@@ -64,7 +84,8 @@ class CrmActivityTab extends StatelessWidget {
                 Text(
                   [
                     if (activity.owner.isNotEmpty) ownerLabel(activity.owner),
-                    if (at != null) crmTimeLabel(at),
+                    if (at != null)
+                      timeOnly ? DateFormat('HH:mm').format(at) : crmTimeLabel(at),
                   ].join(' · '),
                   style: theme.textTheme.bodySmall?.copyWith(color: muted),
                 ),

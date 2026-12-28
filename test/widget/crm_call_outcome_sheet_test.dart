@@ -60,8 +60,16 @@ void main() {
     testWidgets('Call and WhatsApp follow the number of $lead', (tester) async {
       await openCrm(tester, AppRoutes.CRM_LEAD_FORM,
           arguments: {'name': lead, 'mode': 'view'});
-      expect(pressed(tester, 'Call') != null, call);
-      expect(pressed(tester, 'WhatsApp') != null, chat);
+      // Without a number the button offers to add one.
+      expect(find.text('Add number'), call ? findsNothing : findsOneWidget);
+      if (call) expect(pressed(tester, 'Call'), isNotNull);
+      final whatsapp = tester.widget<InkWell>(
+        find.ancestor(
+          of: find.text('WhatsApp'),
+          matching: find.byType(InkWell),
+        ),
+      );
+      expect(whatsapp.onTap != null, chat);
     });
   }
 

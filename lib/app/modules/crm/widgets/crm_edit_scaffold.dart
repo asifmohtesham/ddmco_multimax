@@ -13,7 +13,12 @@ class CrmEditScaffold<T> extends StatelessWidget {
     super.key,
     required this.controller,
     required this.details,
+    this.detailsKey,
     this.tabs,
+    this.page,
+    this.pageTitle,
+    this.dock,
+    this.menu,
   });
 
   final CrmEditController<T> controller;
@@ -21,8 +26,23 @@ class CrmEditScaffold<T> extends StatelessWidget {
   /// The cards of the form; the record is null while a new one is written.
   final List<Widget> Function(BuildContext context, T? record) details;
 
+  /// Another key starts the cards at their top again.
+  final Key? Function()? detailsKey;
+
   /// The tabs beside Details, which a saved record has.
-  final List<(String, Widget)> Function(T record)? tabs;
+  final List<(String, Widget)>? Function(T record)? tabs;
+
+  /// Shown in place of the cards and tabs, unless it answers null.
+  final Widget? Function(T record)? page;
+
+  /// The title over [page]; the record's own then moves above it.
+  final String? Function()? pageTitle;
+
+  /// Docked at the bottom. It then holds Save, not the header.
+  final Widget? Function(T? record)? dock;
+
+  /// The last button of the header.
+  final Widget Function(T record)? menu;
 
   @override
   Widget build(BuildContext context) {
@@ -36,9 +56,10 @@ class CrmEditScaffold<T> extends StatelessWidget {
     final record = controller.record.value;
     final isNew = controller.isNew;
     final isDirty = controller.isDirty.value;
+    final canLeave = controller.canLeave;
     final isSaving = controller.isSaving.value;
     final saveResult = controller.saveResult.value;
-    final canEdit = controller.mode.value == 'view' && record != null;
+    final canEdit = controller.canEdit;
     final editable = controller.isEditable;
     final loading = controller.isLoading.value;
     final error = controller.loadError.value;
@@ -46,19 +67,25 @@ class CrmEditScaffold<T> extends StatelessWidget {
     final sections = loading || (!isNew && record == null)
         ? const <Widget>[]
         : details(context, record);
-    final others = record == null ? null : tabs?.call(record);
+    final page = record == null || loading ? null : this.page?.call(record);
+    final pageTitle = page == null ? null : this.pageTitle?.call();
+    final others = record == null || page != null ? null : tabs?.call(record);
+    final dock = loading || (!isNew && record == null)
+        ? null
+        : this.dock?.call(record);
     final hasTabs = others != null;
 
     return PopScope(
-      canPop: !isDirty,
+      canPop: canLeave,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) controller.confirmDiscard();
+        if (!didPop) controller.goBack();
       },
       child: DefaultTabController(
         // A new record gains its tabs once it is saved.
         key: ValueKey(hasTabs),
         length: 1 + (others?.length ?? 0),
         child: Scaffold(
+          bottomNavigationBar: dock,
           body: NestedScrollView(
             headerSliverBuilder: (context, _) => [
               SliverOverlapAbsorber(
@@ -70,15 +97,17 @@ class CrmEditScaffold<T> extends StatelessWidget {
                       ? 'New ${controller.noun}'
                       : record == null
                       ? controller.name
-                      : controller.titleOf(record),
-                  docType: controller.doctype,
+                      : pageTitle ?? controller.titleOf(record),
+                  docType: record != null && pageTitle != null
+                      ? controller.titleOf(record)
+                      : controller.doctype,
                   statusLabel: record == null
                       ? null
                       : controller.statusOf(record),
                   canSave: isDirty,
                   isSaving: isSaving,
                   saveResult: saveResult,
-                  onSave: editable ? controller.save : null,
+                  onSave: editable && this.dock == null ? controller.save : null,
                   onReload: isNew ? null : controller.reloadDocument,
                   bottom: !hasTabs
                       ? null
@@ -107,6 +136,7 @@ class CrmEditScaffold<T> extends StatelessWidget {
                           ),
                         ),
                       ),
+                    if (record != null && menu != null) menu!(record),
                   ],
                 ),
               ),
@@ -125,9 +155,10 @@ class CrmEditScaffold<T> extends StatelessWidget {
                       ),
                     ),
                   )
-                : TabBarView(
+                : page ??
+                    TabBarView(
                     children: [
-                      CrmFormTab(children: sections),
+                      CrmFormTab(key: detailsKey?.call(), children: sections),
                       if (others != null)
                         for (final tab in others) tab.$2,
                     ],

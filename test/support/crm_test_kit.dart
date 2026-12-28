@@ -12,6 +12,7 @@ import 'package:multimax/app/data/routes/app_pages.dart';
 import 'package:multimax/app/data/services/permission_service.dart';
 import 'package:multimax/app/data/services/storage_service.dart';
 import 'package:multimax/app/modules/auth/authentication_controller.dart';
+import 'package:multimax/app/modules/crm/lead/form/crm_lead_layout.dart';
 import 'package:multimax/main.dart' show buildAppTheme;
 
 const kCrmMe = 'me@example.test';
@@ -253,7 +254,12 @@ void setUpCrm() {
       Get.put<PermissionService>(FakeCrmPermissions()) as FakeCrmPermissions;
   Get.put(StorageService.withStorage(_MemoryBox()));
   CrmProvider.register();
+  useLeadLayout(CrmLeadLayout.tabs);
 }
+
+/// Most lead tests were written for the tabs; the app starts with the call card.
+void useLeadLayout(CrmLeadLayout layout) =>
+    Get.find<StorageService>().saveCrmLeadLayout(kCrmMe, layout.name);
 
 /// Starts the app on an empty page and opens [route] through its real page
 /// and binding, so leaving it has somewhere to go.

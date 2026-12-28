@@ -25,7 +25,7 @@ class CrmTasksTab extends StatelessWidget {
     timeline: timeline,
     builder: (context, data) => [
       FilledButton.icon(
-        onPressed: () => _open(),
+        onPressed: () => openCrmTask(timeline),
         icon: const Icon(Icons.add),
         label: const Text('Add task'),
       ),
@@ -33,36 +33,59 @@ class CrmTasksTab extends StatelessWidget {
       if (data.tasks.isEmpty)
         const FormEmptyState(icon: Icons.task_alt, message: 'No tasks yet.')
       else ...[
-        for (final task in data.tasks.where((t) => !t.isClosed)) _tile(task),
-        for (final task in data.tasks.where((t) => t.isClosed)) _tile(task),
+        for (final task in data.tasks.where((t) => !t.isClosed)) CrmRecordTaskTile(
+            timeline: timeline,
+            task: task,
+            ownerLabel: ownerLabel,
+          ),
+        for (final task in data.tasks.where((t) => t.isClosed)) CrmRecordTaskTile(
+            timeline: timeline,
+            task: task,
+            ownerLabel: ownerLabel,
+          ),
         const CrmEndOfList(),
       ],
     ],
   );
 
-  Widget _tile(CrmTask task) => Obx(
+}
+
+/// One task of a lead or deal.
+class CrmRecordTaskTile extends StatelessWidget {
+  CrmRecordTaskTile({
+    required this.timeline,
+    required this.task,
+    required this.ownerLabel,
+  }) : super(key: ValueKey(task.name));
+
+  final CrmTimelineController timeline;
+  final CrmTask task;
+  final String Function(String user) ownerLabel;
+
+  @override
+  Widget build(BuildContext context) => Obx(
     () => CrmTaskTile(
-      key: ValueKey(task.name),
       task: task,
       busy: timeline.tickingTasks.contains(task.name),
       detail: task.assignedTo.isEmpty ? '' : ownerLabel(task.assignedTo),
-      onTap: () => _open(task),
+      onTap: () => openCrmTask(timeline, task),
       onToggle: () => timeline.setTaskDone(task, !task.isClosed),
     ),
   );
+}
 
-  Future<void> _open([CrmTask? task]) async {
-    if (!await closeCrmForm(AppRoutes.CRM_TASK_FORM)) return;
-    await Get.toNamed(
-      AppRoutes.CRM_TASK_FORM,
-      arguments: {
-        'name': task?.name ?? '',
-        'mode': task == null ? 'new' : 'view',
-        'reference_doctype': timeline.doctype,
-        'reference_docname': timeline.name,
-        'from_record': true,
-      },
-    );
-    await timeline.refreshIfOpened();
-  }
+/// Opens [task], or a new one about the record of [timeline].
+Future<void> openCrmTask(CrmTimelineController timeline, [CrmTask? task]) async {
+  if (!await closeCrmForm(AppRoutes.CRM_TASK_FORM)) return;
+  await Get.toNamed(
+    AppRoutes.CRM_TASK_FORM,
+    arguments: {
+      'name': task?.name ?? '',
+      'mode': task == null ? 'new' : 'view',
+      'reference_doctype': timeline.doctype,
+      'reference_docname': timeline.name,
+      'from_record': true,
+    },
+  );
+  await timeline.refreshIfOpened();
 }

@@ -246,6 +246,24 @@ abstract class CrmEditController<T> extends GetxController
     if (mode.value == 'view' && record.value != null) mode.value = 'edit';
   }
 
+  /// Whether closing the form would drop something typed.
+  bool get hasUnsavedText => isDirty.value;
+
+  /// Whether the form offers Edit now.
+  bool get canEdit => mode.value == 'view' && record.value != null;
+
+  /// Whether Back closes the form. Otherwise [goBack] decides.
+  bool get canLeave => !isDirty.value;
+  void goBack() => confirmDiscard();
+
+  /// Drops what was typed and shows the record again.
+  void revert() {
+    for (final key in _values.keys.toList()) {
+      setValue(key, _original[key] ?? '');
+    }
+    mode.value = 'view';
+  }
+
   void confirmDiscard() => GlobalDialog.showUnsavedChanges(
     onDiscard: () {
       isDirty.value = false;

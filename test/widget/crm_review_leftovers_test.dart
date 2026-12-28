@@ -159,7 +159,7 @@ void main() {
   ]) {
     testWidgets('a note on a lost lead is not dropped by $way', (tester) async {
       await openCrm(tester, AppRoutes.CRM_LEAD_FORM, arguments: lead);
-      await tester.tap(find.text('Change stage'));
+      await tester.tap(find.byTooltip('Change stage'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Junk'));
       await tester.pumpAndSettle();
@@ -206,7 +206,7 @@ void main() {
 
     testWidgets('why a lead was lost', (tester) async {
       await openLead(tester);
-      await tester.tap(find.text('Change stage'));
+      await tester.tap(find.byTooltip('Change stage'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Junk'));
       await tester.pumpAndSettle();

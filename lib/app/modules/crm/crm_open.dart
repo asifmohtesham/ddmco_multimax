@@ -29,7 +29,7 @@ Future<bool> closeCrmForm(String route) async {
   if (old == null) return true;
   final covered =
       (Get.isBottomSheetOpen ?? false) || (Get.isDialogOpen ?? false);
-  if (old.isDirty.value || old.isBusy || covered) {
+  if (old.hasUnsavedText || old.isBusy || covered) {
     final discard = await GlobalDialog.confirm(
       title: 'Discard your changes?',
       message: 'The ${old.noun} that is open has changes that are not saved.',

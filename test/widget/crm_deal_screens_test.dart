@@ -59,6 +59,8 @@ void main() {
     crmApi.messages['crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal'] =
         'D1';
     await openCrm(tester, AppRoutes.CRM_LEAD_FORM, arguments: lead);
+    await tester.scrollUntilVisible(find.text('Convert to deal'), 100,
+        scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Convert to deal'));
     await tester.pumpAndSettle();
     expect(
