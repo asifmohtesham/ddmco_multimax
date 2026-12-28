@@ -11,6 +11,7 @@ import 'package:multimax/app/core/widgets/sheet_status_bar_gap.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:collection/collection.dart';
 import 'package:multimax/app/data/models/delivery_note_model.dart';
+import 'package:multimax/app/data/models/order_progress.dart';
 import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/data/providers/delivery_note_provider.dart';
 import 'package:multimax/app/data/providers/work_order_provider.dart';
@@ -150,14 +151,15 @@ class DeliveryNoteFormController extends GetxController
 
   /// The POS Upload lines against this note's rows and slips, or null without
   /// a POS Upload. Follows unsaved rows, so read it inside an `Obx`.
-  PackingOverview? get _lineOverview {
+  PackingOverview? get lineOverview {
     final note = deliveryNote.value;
     final upload = posUpload.value;
     if (note == null || upload == null) return null;
     return PackingOverview.compute(
       posItems: upload.items,
       noteItems: note.items,
-      slips: packingSlips.rows.value?.rows,
+      // An unsaved note has none; null would say that they could not be read.
+      slips: mode == 'new' ? const [] : packingSlips.rows.value?.rows,
       noteDocstatus: note.docstatus,
     );
   }
@@ -174,7 +176,63 @@ class DeliveryNoteFormController extends GetxController
 
   /// What is packed, or null when it is not shown or still loading.
   PackingOverview? get packing =>
-      showsPacking && packingSlips.rows.value != null ? _lineOverview : null;
+      showsPacking && packingSlips.rows.value != null ? lineOverview : null;
+
+  // ── Progress of the order this note delivers ──────────────────────────────
+  final _orderHistory = Rxn<OrderHistory>();
+  final _orderHistoryLoading = false.obs;
+  int _orderHistoryRequest = 0;
+
+  /// How far the order is, or null for a return, a cancelled note and a note
+  /// without a POS Upload. Follows unsaved rows, so read it inside an `Obx`.
+  OrderProgress? get orderProgress {
+    final note = deliveryNote.value;
+    final order = posUpload.value;
+    if (note == null ||
+        order == null ||
+        note.docstatus == 2 ||
+        !showsPacking ||
+        !OrderProgress.usesDeliveryNote(order.name)) {
+      return null;
+    }
+    return OrderProgress.deliveryNote(
+      order: order,
+      note: OrderDeliveryNote(
+        name: mode == 'new' ? null : note.name,
+        docstatus: note.docstatus,
+      ),
+      overview: lineOverview,
+      packingLoading: mode != 'new' && packingSlips.rows.value == null,
+      history: _orderHistory.value,
+      historyLoading: _orderHistoryLoading.value,
+    );
+  }
+
+  /// Nothing depends on the history but the times and a pick up, so a failure
+  /// is only logged.
+  Future<void> _loadOrderHistory() async {
+    final request = ++_orderHistoryRequest;
+    final order = posUpload.value;
+    if (order == null ||
+        !showsPacking ||
+        !OrderProgress.needsHistory(order.status)) {
+      _orderHistory.value = null;
+      _orderHistoryLoading.value = false;
+      return;
+    }
+    _orderHistoryLoading.value = true;
+    OrderHistory? history;
+    try {
+      history = OrderHistory.fromDocinfo(
+        await _posUploadProvider.getDeliveryDocinfo(order.name),
+      );
+    } catch (e) {
+      log('[DN:_loadOrderHistory] error: $e', name: 'DN');
+    }
+    if (isClosed || request != _orderHistoryRequest) return;
+    _orderHistory.value = history;
+    _orderHistoryLoading.value = false;
+  }
 
   /// DN Qty of a POS Upload line, as in Desk: in the line's stock UOM and
   /// without its Buckles, Loops and Tags. Rows whose UOM cannot be compared
@@ -388,6 +446,7 @@ class DeliveryNoteFormController extends GetxController
           await fetchPosUpload(note.poNo!);
         }
         unawaited(_loadPacking());
+        unawaited(_loadOrderHistory());
         await _validateCustomerOnOpen();
         if (note.docstatus == 0) unawaited(_inspectSavedWarehouses(note));
       } else {
@@ -935,6 +994,9 @@ class DeliveryNoteFormController extends GetxController
         if (mode == 'new') {
           mode = 'edit';
           Get.parameters['mode'] = 'edit';
+          // The first save can move the order on.
+          final order = posUpload.value?.name;
+          if (order != null) unawaited(fetchPosUpload(order));
         }
         // First save, or a POS Upload linked since: nothing was read yet.
         if (packingSlips.rows.value == null) unawaited(_loadPacking());

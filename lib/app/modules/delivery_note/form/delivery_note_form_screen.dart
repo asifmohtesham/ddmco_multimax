@@ -11,6 +11,7 @@ import 'package:multimax/app/shared/item_card/item_card_data.dart';
 import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
 import 'package:multimax/app/shared/pos_upload/item_group_card.dart';
 import 'package:multimax/app/shared/pos_upload/packing_widgets.dart';
+import 'package:multimax/app/shared/pos_upload/progress_widgets.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/global_widgets/doc_section_card.dart';
 import 'package:multimax/app/modules/global_widgets/doc_summary_row.dart';
@@ -357,20 +358,6 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
               onAssign: controller.openVoucherAssignment,
             ),
 
-          Obx(() {
-            final packing = controller.packing;
-            if (packing == null && !controller.packingSlips.isLoading.value) {
-              return const SizedBox.shrink();
-            }
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: PackingSummaryBanner(
-                packing: packing,
-                failed: controller.packingSlips.rows.value?.failed ?? false,
-              ),
-            );
-          }),
-
           // ── Filters ──────────────────────────────────────────────────────
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -493,6 +480,11 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
               final groupedDnItems = controller.groupedItems;
               final dnQtyByLine    = controller.dnQtyByLine;
               final overview       = controller.packing;
+              final progress       = controller.showsPacking
+                  ? controller.lineOverview
+                  : null;
+              final noteDocstatus  =
+                  controller.deliveryNote.value?.docstatus ?? 0;
               // "No Packing Slips" above the list says it for every line.
               final packing =
                   overview == null || overview.hasNoSlips ? null : overview;
@@ -509,8 +501,7 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
               }).toList();
 
               if (filteredItems.isEmpty) {
-                return const Center(
-                    child: Text('No items match the filter.'));
+                return _emptyList(context, 'No items match the filter.');
               }
 
               return _pullToRefresh(ListView.builder(
@@ -521,9 +512,10 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                     right: 8.0,
                     top: 8.0,
                     bottom: 80.0),
-                itemCount: filteredItems.length,
+                itemCount: filteredItems.length + 1,
                 itemBuilder: (context, index) {
-                  final posItem      = filteredItems[index];
+                  if (index == 0) return _buildOverview();
+                  final posItem      = filteredItems[index - 1];
                   final serialNumber = posItem.idx.toString();
                   final dnItemsForThisPosItem =
                       groupedDnItems[serialNumber] ?? [];
@@ -534,7 +526,7 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                     controller.itemKeys[expansionKey] = GlobalKey();
                   }
 
-                  final line = packing?.lines[posItem.idx];
+                  final line = progress?.lines[posItem.idx];
                   final buckleWarning = strapBuckleWarning(
                       dnItemsForThisPosItem, serialNumber);
 
@@ -552,8 +544,15 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                       scannedQtyLabel: 'DN Qty',
                       unit:            posItem.quantityUnit,
                       rateUnit:        posItem.rateUnit,
-                      packing:         line?.onNote == true ? line : null,
-                      onCasesTap:      controller.openPackingSlips,
+                      progress: progress == null || line == null
+                          ? null
+                          : LineProgressBars(
+                              line:          line,
+                              overview:      progress,
+                              noteDocstatus: noteDocstatus,
+                              showPacking:   overview != null,
+                              onSlipsTap:    controller.openPackingSlips,
+                            ),
                       // A submitted note can no longer be put right.
                       warning: isEditable ? buckleWarning : null,
                       openStatus:
@@ -679,13 +678,11 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
         : const <DeliveryNoteItem>[];
 
     if (lines.isEmpty && orphans.isEmpty) {
-      return Center(
-        child: Text(
-          filter == 'All'
-              ? 'Nothing left to deliver on ${so.name}.'
-              : 'No items match the filter.',
-          style: TextStyle(color: context.scheme.textMuted),
-        ),
+      return _emptyList(
+        context,
+        filter == 'All'
+            ? 'Nothing left to deliver on ${so.name}.'
+            : 'No items match the filter.',
       );
     }
 
@@ -693,8 +690,10 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
       controller: controller.scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(left: 8, right: 8, top: 4, bottom: 80),
-      itemCount: lines.length + orphans.length,
-      itemBuilder: (context, index) {
+      itemCount: lines.length + orphans.length + 1,
+      itemBuilder: (context, position) {
+        if (position == 0) return _buildOverview();
+        final index = position - 1;
         if (index >= lines.length) {
           final item = orphans[index - lines.length];
           return Obx(() => DocItemCard(
@@ -758,6 +757,51 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
       },
     ));
   }
+
+  /// How far the order and its packing are. The first row of the list, so that
+  /// it scrolls away and leaves the screen to the lines.
+  Widget _buildOverview() => Obx(() {
+        final progress = controller.orderProgress;
+        final packing = controller.packing;
+        final showPacking =
+            packing != null || controller.packingSlips.isLoading.value;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Column(
+            children: [
+              if (progress != null) ...[
+                OrderProgressCard(progress: progress),
+                const SizedBox(height: 8),
+              ],
+              if (showPacking) ...[
+                PackingSummaryBanner(
+                  packing: packing,
+                  failed: controller.packingSlips.rows.value?.failed ?? false,
+                ),
+                const SizedBox(height: 4),
+              ],
+            ],
+          ),
+        );
+      });
+
+  Widget _emptyList(BuildContext context, String text) =>
+      _pullToRefresh(ListView(
+        controller: controller.scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(left: 8, right: 8, top: 8, bottom: 80),
+        children: [
+          _buildOverview(),
+          Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.scheme.textMuted),
+            ),
+          ),
+        ],
+      ));
 
   Widget _pullToRefresh(Widget list) => RefreshIndicator(
         onRefresh: controller.refreshFromPull,

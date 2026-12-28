@@ -12,6 +12,7 @@ import 'package:multimax/app/data/mixins/dio_error_mixin.dart';
 import 'package:multimax/app/data/mixins/optimistic_locking_mixin.dart';
 import 'package:multimax/app/data/mixins/realtime_sync_mixin.dart';
 import 'package:multimax/app/data/models/delivery_note_model.dart';
+import 'package:multimax/app/data/models/order_progress.dart';
 import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/data/models/packing_slip_model.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
@@ -464,6 +465,9 @@ class PosUploadFormController extends GetxController
       Rxn<({WorkflowAction action, bool confirmed})>();
   final deliveryActionDiscoveryFailed = false.obs;
   final posDeliveryDocinfo = Rxn<Map<String, dynamic>>();
+
+  /// Whether [posDeliveryDocinfo] was asked for, also when that failed.
+  final _docinfoRead = false.obs;
   final _deliveryActionsReady = false.obs;
   int _documentGeneration = 0;
 
@@ -554,6 +558,52 @@ class PosUploadFormController extends GetxController
   /// What the linked Delivery Note's slips hold, by line and in total. Null
   /// without a Delivery Note or while the slips are loading.
   final packing = Rxn<PackingOverview>();
+
+  /// The Stock Entry of an MX-/KX- order; null when it has none.
+  final _stockEntryDocstatus = RxnInt();
+  final _stockEntryRead = true.obs;
+
+  /// How far the order is, or null when no document delivers it. Read it inside
+  /// an `Obx`.
+  OrderProgress? get orderProgress {
+    final order = posUpload.value;
+    if (order == null) return null;
+    final docinfo = posDeliveryDocinfo.value;
+    final history = docinfo == null ? null : OrderHistory.fromDocinfo(docinfo);
+    final loading = isLoadingLinked.value;
+    if (OrderProgress.usesStockEntry(order.name)) {
+      return OrderProgress.stockEntry(
+        order: order,
+        docstatus: _stockEntryDocstatus.value,
+        read: _stockEntryRead.value,
+        loading: loading,
+        history: history,
+      );
+    }
+    if (!OrderProgress.usesDeliveryNote(order.name)) return null;
+    final note = deliveryNote.value;
+    return OrderProgress.deliveryNote(
+      order: order,
+      note: loading
+          ? const OrderNoteLoading()
+          : switch (linkedDeliveryNote.value?.status) {
+              PosUploadDeliveryNoteStatus.missing => null,
+              PosUploadDeliveryNoteStatus.ambiguous => const OrderNoteSeveral(),
+              PosUploadDeliveryNoteStatus.submitted ||
+              PosUploadDeliveryNoteStatus.draft when note != null =>
+                OrderDeliveryNote(name: note.name, docstatus: note.docstatus),
+              _ => const OrderNoteUnread(),
+            },
+      overview: packing.value ?? lineOverview.value,
+      packingLoading: packing.value == null,
+      history: history,
+      historyLoading: !_docinfoRead.value,
+    );
+  }
+
+  /// [packing] without the slips: what the lines have on the Delivery Note.
+  /// Already there while the slips are loading.
+  final lineOverview = Rxn<PackingOverview>();
 
   /// The slips that count (see [PackingOverview.counted]), with their rows.
   final packingSlips = <PackingSlip>[].obs;
@@ -778,6 +828,8 @@ class PosUploadFormController extends GetxController
 
   Future<bool> _refreshDocument({PosUpload? savedUpload}) async {
     final generation = ++_documentGeneration;
+    // An action changes the status before its history is read.
+    _docinfoRead.value = false;
     _deliveryActionsReady.value = false;
     deliveryActionDiscoveryFailed.value = false;
     canWriteStatus.value = false;
@@ -805,6 +857,7 @@ class PosUploadFormController extends GetxController
     }
     if (!fetched && savedUpload == null) {
       isLoadingLinked.value = false;
+      _docinfoRead.value = true;
       GlobalSnackbar.error(message: 'Failed to fetch POS upload');
       return false;
     }
@@ -846,6 +899,7 @@ class PosUploadFormController extends GetxController
     } catch (_) {
       if (_isCurrentDocument(generation)) posDeliveryDocinfo.value = null;
     }
+    if (_isCurrentDocument(generation)) _docinfoRead.value = true;
   }
 
   Future<void> retryDeliveryActions() async {
@@ -1095,6 +1149,7 @@ class PosUploadFormController extends GetxController
             )
             ?.customInvoiceSerialNumber,
       );
+      _applyPacking();
       isLoadingLinked.value = false;
       await _slipLoader.load(dnName);
     } catch (_) {
@@ -1114,10 +1169,19 @@ class PosUploadFormController extends GetxController
     isLoadingLinked.value = true;
     // Packing does not apply: a Packing Slip needs a Delivery Note.
     linkedDocType.value = LinkedDocType.stockEntry;
+    _stockEntryDocstatus.value = null;
+    _stockEntryRead.value = true;
+    resolvedSerials.clear();
     try {
       final listResp = await _seProvider.getStockEntries(
         limit: 1,
-        filters: {'custom_reference_no': name},
+        // The entry that delivers the order, a submitted one first. As in Desk.
+        filters: {
+          'custom_reference_no': name,
+          'purpose': 'Material Issue',
+          'docstatus': ['<', 2],
+        },
+        orderBy: 'docstatus desc, creation desc',
       );
       if (!isCurrent()) return;
       if (listResp.statusCode == 200 &&
@@ -1128,6 +1192,7 @@ class PosUploadFormController extends GetxController
         if (!isCurrent()) return;
         if (detailResp.statusCode == 200 && detailResp.data['data'] != null) {
           final se = StockEntry.fromJson(detailResp.data['data']);
+          _stockEntryDocstatus.value = se.docstatus;
           linkedDocCreation.value =
               detailResp.data['data']['creation']?.toString() ?? '';
           _buildSerialMap(
@@ -1144,6 +1209,7 @@ class PosUploadFormController extends GetxController
       }
     } catch (_) {
       if (!isCurrent()) return;
+      _stockEntryRead.value = false;
       linkedDocType.value = LinkedDocType.none;
       linkedDocCreation.value = '';
     } finally {
@@ -1159,6 +1225,14 @@ class PosUploadFormController extends GetxController
     final upload = posUpload.value;
     final note = deliveryNote.value;
     final read = _slipLoader.rows.value;
+    lineOverview.value = upload == null || note == null
+        ? null
+        : PackingOverview.compute(
+            posItems: upload.items,
+            noteItems: note.items,
+            slips: null,
+            noteDocstatus: note.docstatus,
+          );
     if (upload == null || note == null || read == null) {
       // [noteFilter] stays: nothing is filtered without the lines, and a
       // reload passes through here before the slips are read again.

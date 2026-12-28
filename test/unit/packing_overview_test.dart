@@ -267,13 +267,19 @@ void main() {
       0,
     );
     expect(
-      [for (final s in p.lines[1]!.slips) (s.label, s.draft)],
-      [('Case 1 · 80', false), ('Case 2 · 40', true)],
+      [for (final s in p.lines[1]!.slips) (s.cases.join(' '), s.qty, s.draft)],
+      [
+        ('1', 80.0, false),
+        ('2', 40.0, true),
+      ],
     );
     // A slip of several cases has one quantity for all of them.
     expect(
-      [for (final s in p.lines[2]!.slips) s.label],
-      ['Case 2 · 60', 'Cases 3–6 · 0'],
+      [for (final s in p.lines[2]!.slips) (s.cases.join(' '), s.qty)],
+      [
+        ('2', 60.0),
+        ('3 4 5 6', 0.0),
+      ],
     );
     expect(p.notStarted, 0);
   });

@@ -353,7 +353,9 @@ Fixed in 2.90.1: see 7.4.
 | Calculation, the same rules as the Desk scripts | `lib/app/data/models/packing_overview.dart` |
 | The request | `PackingSlipProvider.getSlipRows` |
 | Loading and refreshing for a form | `lib/app/shared/pos_upload/packing_slip_loader.dart` |
-| Summary banner and line progress | `lib/app/shared/pos_upload/packing_widgets.dart` |
+| Packing card | `lib/app/shared/pos_upload/packing_widgets.dart` |
+| Stages of the order (7.5) | `lib/app/data/models/order_progress.dart` |
+| Order Progress card, and the two bars of a line (7.5) | `lib/app/shared/pos_upload/progress_widgets.dart` |
 | Delivery Note line card | `lib/app/shared/pos_upload/item_group_card.dart` |
 
 - **Keep the rules in step.** `test/unit/packing_overview_test.dart` repeats the
@@ -369,8 +371,8 @@ Fixed in 2.90.1: see 7.4.
   again; on a Delivery Note with unsaved rows it reads only the slips.
 - **DN Qty on the Delivery Note form** now follows Desk: in the line's stock UOM and
   without Buckles, Loops and Tags. The Pending and Completed filters use it too.
-  A straps line with missing or different buckles is not Completed: its card says
-  "Check Buckles" in orange and it counts as Pending, as Desk counts it as Missing.
+  A straps line with missing or different buckles is not Completed: its card has the
+  orange pill "Check Buckles" and it counts as Pending, as Desk counts it as Missing.
 - **The POS Upload export** takes its rows by `dn_detail` as well, so slips without
   `custom_po_no` are included, and stranded drafts are not.
 - Returns, and MX-/KX- uploads (Stock Entry), show no packing.
@@ -388,12 +390,7 @@ The app follows the Desk section's redesign. The calculation did not change.
   counted line by line, so a line that is over does not hide one that is short.
   When the slips cannot be read it says "not packed", as they may hold drafts.
   Without slips the card says only "No Packing Slips".
-- **POS Upload line** (`PackingLineProgress`): DN Qty, Draft Packed Qty and
-  Packed Qty as three figures, the same bar, and one pill per Packing Slip holding
-  the line: "Case 1 · 80", or "Cases 3–6 · 240" for a slip of several cases. The
-  quantity is the slip's, never split per case (rule 7). A pill is red while its
-  slip is a draft and blue once submitted. `PackingLine.slips` holds them.
-- **Delivery Note line card**: "In draft slips" is now "Draft Packed Qty".
+- **Lines of both forms**: since 7.5 the two bars of `LineProgressBars`.
 - **Linked note on the POS Upload**: "Delivery Note: MAT-DN-…" with a Draft or
   Submitted pill, in place of "Draft Delivery Note: …".
 - **Items tab of the POS Upload**: chips "On Delivery Note N", "Not on Delivery
@@ -490,6 +487,43 @@ leave; only an overlap with another draft can then slip through.
 
 Tests: `test/unit/packing_slip_fully_packed_test.dart`,
 `test/unit/packing_slip_other_slips_test.dart`.
+
+### 7.5 Order Progress and the two bars of a line
+
+The app's version of the Desk display (live 29 December 2026; its rules are in the
+`erp-scripts` README, "Progress on both forms"). `test/unit/order_progress_test.dart`
+repeats the Desk cases. Change both.
+
+**Order Progress card**, on the POS Upload form above the Packing card, and on the Delivery
+Note form as the first row of the list, with the Packing card below it, so that both scroll
+away and leave the screen to the lines.
+
+- Stages: Pending, Delivery Note, Packing, To Deliver, Out for Delivery, Delivered,
+  Completed. MX- and KX- orders: Pending, Stock Entry, Completed.
+- One bar with a part per stage, and a row for each stage that has something to say. Red
+  while its document is a draft, blue once submitted.
+- Percent by quantity, line by line, never more than the line. 100 only when complete, never
+  0 once started. A strap without its buckle counts half.
+- Packing is measured against the whole order while the note is a draft, against DN Qty once
+  it is submitted.
+- "Next" says what to do; a contradiction between the order's status and its Delivery Note is
+  a warning instead.
+- While something is loading or cannot be read, its stage says so, and there is no "Next".
+- Out for Delivery comes from the history (`get_docinfo`): "Picked up", or "Not recorded".
+- Not shown for returns, cancelled notes and notes without a POS Upload.
+
+**Two bars per line** (`LineProgressBars`) in place of the status, the percentage circle and
+the packed figures: "390 of 480 in Delivery Note · 81%" and "300 of 480 in Packing Slips ·
+63%". Pills only for problems (Missing, Short by, Over by, Check UOM, Check Buckles, over DN
+Qty) and cases ("Case #2" red, "✓ Case #1" blue; with the quantity when there are several).
+On the Delivery Note a tap on the second bar opens its Packing Slips.
+
+- The Stock Entry of an MX-/KX- order is now read as in Desk: a Material Issue that is not
+  cancelled, a submitted one first.
+- The Delivery Note row of the timeline uses the figures of the card. It used the note's own
+  total before, which counts buckles, loops and tags.
+- **Differs from Desk:** the app does not count how many submitted Delivery Notes there are,
+  it says "Several Delivery Notes".
 
 ## 8. Decisions (23 December 2026)
 

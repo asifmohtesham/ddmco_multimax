@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +16,7 @@ import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_binding.dar
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_screen.dart';
 import 'package:multimax/app/shared/pos_upload/packing_widgets.dart';
+import 'package:multimax/app/shared/pos_upload/progress_widgets.dart';
 
 import '../helpers/auth_fakes.dart';
 import '../support/delivery_note_fixture.dart';
@@ -116,22 +119,62 @@ void _expectSummary([
   expect(figures, findsNWidgets(says.length));
 }
 
+/// What the Order Progress card says.
+void _expectProgress(List<String> says) {
+  final card = find.byType(OrderProgressCard);
+  for (final text in says) {
+    expect(
+      find.descendant(of: card, matching: find.text(text, findRichText: true)),
+      findsOneWidget,
+      reason: text,
+    );
+  }
+}
+
+/// The two bars of each line of [_note] and [_slips], and its cases.
+void _expectLines() {
+  for (final text in [
+    '24 of 24 in Delivery Note · 100%',
+    '24 of 24 in Packing Slips · 100%',
+    '✓ Case #1',
+    '240 of 240 in Delivery Note · 100%',
+    '120 of 240 in Packing Slips · 50%',
+    'Case #2',
+  ]) {
+    expect(find.text(text), findsOneWidget, reason: text);
+  }
+}
+
 class _PosApi extends FakeApiProvider {
   String upload = 'KA-1';
+  String? status;
+
+  /// The Stock Entry of an MX- order; null without one.
+  int? stockEntry;
+  bool hasNote = true;
+
+  /// Holds the history back until it completes.
+  Completer<void>? docinfoGate;
+  Map<String, dynamic>? stockEntryFilters;
+  Map<String, dynamic> docinfo = {};
   Map<String, dynamic> note = _note();
   List<Map<String, dynamic>>? slips = _slips();
   bool slipsBroken = false;
   int slipReads = 0;
 
   @override
-  Future<Response> getPosUpload(String name) async =>
-      jsonResponse({'data': _upload(upload)});
+  Future<Response> getPosUpload(String name) async => jsonResponse({
+    'data': {..._upload(upload), if (status != null) 'status': status},
+  });
 
   @override
   Future<Response> callMethod(
     String method, {
     Map<String, dynamic>? params,
-  }) async => jsonResponse({'message': [], 'docinfo': <String, dynamic>{}});
+  }) async {
+    if (method.endsWith('get_docinfo')) await docinfoGate?.future;
+    return jsonResponse({'message': [], 'docinfo': docinfo});
+  }
 
   @override
   Future<Response> hasDocPermission(
@@ -151,6 +194,11 @@ class _PosApi extends FakeApiProvider {
       jsonResponse({'data': note});
 
   @override
+  Future<Response> getStockEntry(String name) async => jsonResponse({
+    'data': {'name': name, 'docstatus': stockEntry, 'items': <dynamic>[]},
+  });
+
+  @override
   Future<Response> getDocumentList(
     String doctype, {
     int limit = 20,
@@ -166,7 +214,16 @@ class _PosApi extends FakeApiProvider {
     if (doctype == 'Delivery Note') {
       return jsonResponse({
         'data': [
-          if (filters?['docstatus'] == note['docstatus']) {'name': 'DN-1'},
+          if (hasNote && filters?['docstatus'] == note['docstatus'])
+            {'name': 'DN-1'},
+        ],
+      });
+    }
+    if (doctype == 'Stock Entry') {
+      stockEntryFilters = filters;
+      return jsonResponse({
+        'data': [
+          if (stockEntry != null) {'name': 'SE-1'},
         ],
       });
     }
@@ -270,10 +327,8 @@ void main() {
         expect(find.textContaining('items packed'), findsNothing);
 
         await openItems(tester);
-        expect(find.text('Case 1 · 24'), findsOneWidget);
-        expect(find.text('Case 2 · 120'), findsOneWidget);
-        expect(find.text('240 Nos'), findsOneWidget);
-        expect(find.text('Draft Packed Qty'), findsNWidgets(2));
+        _expectLines();
+        expect(find.textContaining('Matched'), findsNothing);
         expect(api.slipReads, 1, reason: 'one request for all slips');
         expect(tester.takeException(), isNull);
       });
@@ -326,7 +381,7 @@ void main() {
         findsOneWidget,
       );
       await openItems(tester);
-      expect(find.text('Packed Qty'), findsNothing);
+      expect(find.text('0 of 240 in Packing Slips · 0%'), findsOneWidget);
     });
 
     testWidgets('lines not on the Delivery Note fold into one row', (
@@ -371,6 +426,100 @@ void main() {
       await openForm(tester);
       expect(find.byType(PackingSummaryBanner), findsNothing);
       expect(api.slipReads, 0);
+      expect(find.text('Stock Entry'), findsWidgets);
+      expect(find.textContaining('Step 1 of 3'), findsOneWidget);
+    });
+
+    testWidgets('an order that a Stock Entry delivers', (tester) async {
+      api
+        ..upload = 'MX-1'
+        ..status = 'In Progress'
+        ..stockEntry = 0;
+      await openForm(tester);
+      _expectProgress(['Step 2 of 3', 'In Progress\nDraft', 'Next: Completed']);
+      // A cancelled entry, or one for another purpose, is not the order's.
+      expect(api.stockEntryFilters?['docstatus'], ['<', 2]);
+      expect(api.stockEntryFilters?['purpose'], 'Material Issue');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an order without a Delivery Note', (tester) async {
+      api
+        ..hasNote = false
+        ..status = 'In Progress';
+      await openForm(tester);
+      _expectProgress([
+        'In Progress · 0%\nNo Delivery Note',
+        'Next: create the Delivery Note',
+      ]);
+
+      api.status = 'To Deliver';
+      await Get.find<PosUploadFormController>().fetchPosUpload();
+      await tester.pumpAndSettle();
+      _expectProgress([
+        'This order is To Deliver, but it has no submitted Delivery Note.',
+      ]);
+    });
+
+    testWidgets('a history that is still loading is not "Not recorded"', (
+      tester,
+    ) async {
+      api
+        ..status = 'Out for Delivery'
+        ..note = _note(docstatus: 1);
+      await openForm(tester);
+      api
+        ..status = 'Delivered'
+        ..docinfoGate = Completer<void>();
+      final reload = Get.find<PosUploadFormController>().fetchPosUpload();
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      _expectProgress(['Step 6 of 7', 'Loading…']);
+      api.docinfoGate!.complete();
+      await reload;
+      await tester.pumpAndSettle();
+      _expectProgress(['Not recorded']);
+    });
+
+    testWidgets('how far the order is', (tester) async {
+      api.status = 'In Progress';
+      await openForm(tester);
+      _expectProgress([
+        'Step 3 of 7',
+        'In Progress · 100%\n264 of 264',
+        'Draft · 55%\n144 of 264 · 24 submitted · 9% · 2 cases',
+        'Next: finish packing',
+      ]);
+
+      // Submitting the note and the slips moves it on after a reload.
+      api
+        ..status = 'Completed'
+        ..note = _note(docstatus: 1)
+        ..slips = [
+          _slip('PS-1', 1, 1, 'row-1', 24),
+          _slip('PS-2', 1, 2, 'row-2', 240),
+        ]
+        ..docinfo = {
+          'versions': [
+            {
+              'creation': '2026-12-03 10:00:00',
+              'data':
+                  '{"changed": [["status", "To Deliver", "Delivered"]], '
+                  '"updater_reference": {"pos_delivery": {"action": "Pick up"}}}',
+            },
+          ],
+        };
+      await Get.find<PosUploadFormController>().fetchPosUpload();
+      await tester.pumpAndSettle();
+      _expectProgress([
+        'Step 7 of 7',
+        'Submitted\n264 of 264',
+        'Submitted · 100%\n264 of 264 · 2 cases',
+        'Picked up',
+        '3 Dec 10:00',
+      ]);
+      expect(find.textContaining('Next:'), findsNothing);
     });
   });
 
@@ -409,15 +558,70 @@ void main() {
       testWidgets('summary and lines, ${brightness.name}', (tester) async {
         await openForm(tester, brightness: brightness);
         _expectSummary();
-        expect(find.text('Packed Qty'), findsNWidgets(2));
-        expect(find.text('Draft Packed Qty'), findsOneWidget);
-        expect(find.text('Case'), findsNWidgets(2));
+        _expectProgress([
+          'Step 1 of 7',
+          'Draft · 100%\n264 of 264',
+          'Next: Delivery Note',
+        ]);
+        _expectLines();
+        expect(find.text('Packed Qty'), findsNothing);
+        // The percentage of the old header and its status are gone.
+        expect(find.text('Completed'), findsNothing);
         // DN Qty leaves the buckles out: 240, not 480.
         expect(find.text('480 Nos'), findsNothing);
         expect(api.slipReads, 1);
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('a filter without lines keeps the overview', (tester) async {
+      await openForm(tester);
+      Get.find<DeliveryNoteFormController>().setFilter('Pending');
+      await tester.pumpAndSettle();
+      expect(find.text('No items match the filter.'), findsOneWidget);
+      expect(find.byType(OrderProgressCard), findsOneWidget);
+      _expectSummary();
+    });
+
+    testWidgets('a delivered order: times and the pick up from its history', (
+      tester,
+    ) async {
+      api
+        ..existingNote = _note(docstatus: 1)
+        ..posUpload = {..._upload('KA-1'), 'status': 'Delivered'}
+        ..docinfo = {
+          'versions': [
+            {
+              'creation': '2026-12-03 10:00:00',
+              'data': '{"changed": [["status", "To Deliver", "Delivered"]]}',
+            },
+          ],
+        };
+      await openForm(tester);
+      _expectProgress(['Step 6 of 7', 'Picked up', '3 Dec 10:00']);
+    });
+
+    testWidgets('an unsaved note has no slips, and no failure', (tester) async {
+      await open(tester, '/note', {
+        'name': '',
+        'mode': 'new',
+        'posUploadName': 'KA-1',
+      }, size: const Size(1000, 1400));
+      // Without a warehouse the form asks for one instead of the items.
+      Get.find<DeliveryNoteFormController>().setWarehouse.value = 'WH-Pick';
+      await tester.tap(find.byType(Tab).last);
+      await tester.pumpAndSettle();
+      _expectProgress(['Draft · 0%\n0 of 264', 'No Packing Slips']);
+      expect(find.textContaining('could not be read'), findsNothing);
+      expect(find.text('Missing'), findsNWidgets(2));
+      expect(api.slipReads, 0);
+    });
+
+    testWidgets('a cancelled note shows no order progress', (tester) async {
+      api.existingNote = _note(docstatus: 2);
+      await openForm(tester);
+      expect(find.byType(OrderProgressCard), findsNothing);
+    });
 
     testWidgets('a narrow screen with large text', (tester) async {
       await openForm(tester, size: const Size(320, 1000), textScale: 1.6);
@@ -442,7 +646,7 @@ void main() {
         await openForm(
           tester,
           brightness: brightness,
-          size: const Size(320, 1400),
+          size: const Size(320, 2400),
           textScale: 1.6,
         );
         expect(find.text(mismatch), findsOneWidget);
@@ -468,7 +672,7 @@ void main() {
             if ((row as Map)['item_group'] != 'Buckles') row,
         ],
       };
-      await openForm(tester, size: const Size(320, 1400), textScale: 1.6);
+      await openForm(tester, size: const Size(320, 2400), textScale: 1.6);
       expect(find.text(missing), findsOneWidget);
       expect(find.text('Check Buckles'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -534,14 +738,14 @@ void main() {
       testWidgets('no warning $name', (tester) async {
         api.existingNote = note;
         await openForm(tester);
-        expect(find.text('Packed Qty'), findsWidgets);
+        expect(find.textContaining('in Delivery Note · '), findsNWidgets(2));
         expect(find.textContaining('must match'), findsNothing);
       });
     }
 
-    testWidgets("a tap on Case opens the note's slips", (tester) async {
+    testWidgets("a tap on a case opens the note's slips", (tester) async {
       await openForm(tester);
-      await tester.tap(find.text('Case').first);
+      await tester.tap(find.text('✓ Case #1'));
       await tester.pumpAndSettle();
       expect(
         find.text('Slips {filters: {delivery_note: DN-1}}'),
@@ -552,11 +756,7 @@ void main() {
     testWidgets('pull to refresh reads the slips again', (tester) async {
       await openForm(tester);
       api.slipRows = [_slip('PS-1', 1, 1, 'row-1', 24)];
-      await tester.fling(
-        find.text('Packed Qty').first,
-        const Offset(0, 600),
-        1500,
-      );
+      await tester.fling(find.text('✓ Case #1'), const Offset(0, 600), 1500);
       await tester.pumpAndSettle();
       _expectSummary(['24 of 264 packed', '240 not started', '1 Case']);
     });
@@ -567,7 +767,11 @@ void main() {
       api.slipRows = null;
       await openForm(tester);
       _expectSummary(['24 of 264 packed', '240 not packed']);
-      expect(find.text('Case'), findsNothing);
+      expect(find.textContaining('Case #'), findsNothing);
+      expect(
+        find.text('24 of 24 in submitted Packing Slips · 100%'),
+        findsOneWidget,
+      );
       expect(find.byType(SnackBar), findsNothing);
     });
 
@@ -577,14 +781,16 @@ void main() {
       api.existingNote = _note(docstatus: 1);
       await openForm(tester);
       _expectSummary(['24 of 264 packed', '240 not started', '1 Case']);
-      expect(find.text('Draft Packed Qty'), findsNothing);
+      expect(find.text('0 of 240 in Packing Slips · 0%'), findsOneWidget);
+      expect(find.text('Case #2'), findsNothing);
     });
 
     testWidgets('a return shows no packing and asks for none', (tester) async {
       api.existingNote = _note(docstatus: 1, isReturn: 1);
       await openForm(tester);
       expect(find.byType(PackingSummaryBanner), findsNothing);
-      expect(find.text('Packed Qty'), findsNothing);
+      expect(find.byType(OrderProgressCard), findsNothing);
+      expect(find.byType(LineProgressBars), findsNothing);
       expect(api.slipReads, 0);
     });
   });

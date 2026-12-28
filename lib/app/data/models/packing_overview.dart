@@ -86,19 +86,13 @@ class PackingLineSlip {
   /// cases does not say how much is in each.
   final double qty;
   final bool draft;
-
-  /// "Case 1 · 80", "Cases 3–6 · 240"; the slip's name without a case number.
-  String get label {
-    final where = switch (cases.length) {
-      0 => slip,
-      1 => 'Case ${cases.single}',
-      _ => 'Cases ${PackingOverview.ranges(cases)}',
-    };
-    return '$where · ${PackingOverview.formatQty(qty)}';
-  }
 }
 
-/// What is packed of one POS Upload line.
+/// What is wrong with a POS Upload line on its Delivery Note, as the Desk
+/// Validate dialog names it.
+enum LineProblem { missing, checkUom, over, short, checkBuckles }
+
+/// How far one POS Upload line is: on the Delivery Note, and in Packing Slips.
 class PackingLine {
   const PackingLine({
     required this.dnQty,
@@ -109,7 +103,47 @@ class PackingLine {
     required this.unclear,
     required this.onNote,
     this.slips = const [],
+    this.ordered = 0,
+    this.picked = 0,
+    this.whole = 0,
+    this.problem,
+    this.checkBuckles = false,
+    this.halfCounted = false,
   });
+
+  /// The line's own quantity.
+  final double ordered;
+
+  /// How much of [ordered] is on the note, never more than that. A strap
+  /// without its buckle counts half; 0 while [unclear].
+  final double picked;
+
+  /// What packing is measured against: the whole line while the note is a
+  /// draft, so that a half picked line never reads as fully packed; DN Qty
+  /// once it is submitted.
+  final double whole;
+
+  /// Null when the line is as it should be.
+  final LineProblem? problem;
+
+  /// Straps and buckles differ. Also set when [problem] is another one.
+  final bool checkBuckles;
+
+  /// [picked] is lower than the quantity on the note, for want of buckles.
+  final bool halfCounted;
+
+  /// Over (positive) or short of (negative) [ordered].
+  double get difference => PackingOverview._round(dnQty - ordered);
+
+  /// [packed] and [draft], cut off at [whole]: a line that is over never hides
+  /// one that is short.
+  double get packedOfWhole => math.min(packed, whole);
+  double get draftOfWhole =>
+      PackingOverview._round(math.min(draft, whole - packedOfWhole));
+
+  /// More in slips than on the note.
+  double get overDnQty =>
+      math.max(0, PackingOverview._round(packed + draft - dnQty));
 
   /// The slips holding this line, in case order.
   final List<PackingLineSlip> slips;
@@ -164,6 +198,7 @@ class PackingOverview {
     required this.ignoredDrafts,
     required this.orphanRows,
     required this.status,
+    required this.anyDraftSlip,
   }) : _byNoteRow = byNoteRow;
 
   /// By the POS Upload line's row number.
@@ -204,6 +239,25 @@ class PackingOverview {
   /// Delivery Note rows that belong to no POS Upload line.
   final int orphanRows;
   final PackingStatus status;
+
+  /// Whether a counted slip is a draft, even one that packs no line.
+  final bool anyDraftSlip;
+
+  double _sum(double Function(PackingLine) value) =>
+      _round(lines.values.fold(0, (total, line) => total + value(line)));
+
+  /// The order as a whole, line by line (see [PackingLine]).
+  double get ordered => _sum((line) => line.ordered);
+  double get picked => _sum((line) => line.picked);
+  double get whole => _sum((line) => line.whole);
+  double get packedOfWhole => _sum((line) => line.packedOfWhole);
+  double get draftOfWhole => _sum((line) => line.draftOfWhole);
+
+  /// Whether a line or row needs a look before the note can be submitted.
+  bool get toCheck =>
+      orphanRows > 0 ||
+      status == PackingStatus.over ||
+      lines.values.any((line) => line.problem != null);
 
   /// Nothing was packed at all. Old submitted notes are like this too, so it
   /// is not the same as "not packed".
@@ -322,6 +376,15 @@ class PackingOverview {
       dnQty = _round(dnQty);
       packed = _round(packed);
       draft = _round(draft);
+
+      final ordered = _round(pos.quantity);
+      final parts = _strapParts(pos, rows);
+      final lacking = parts.straps == 0
+          ? 0.0
+          : math.max(0, parts.straps - parts.buckles) / parts.straps;
+      final reached = math.max(0.0, dnQty - parts.inLineUom * lacking / 2);
+      final checkBuckles =
+          parts.straps != 0 && _round(parts.buckles - parts.straps) != 0;
       lines[pos.idx] = PackingLine(
         dnQty: dnQty,
         packed: packed,
@@ -338,6 +401,24 @@ class PackingOverview {
         ]..sort(_byCase),
         unclear: unclear,
         onNote: onNote,
+        ordered: ordered,
+        picked: unclear ? 0 : _round(math.min(ordered, reached)),
+        whole: noteDocstatus == 0 || unclear
+            ? math.max(ordered, dnQty)
+            : dnQty,
+        problem: unclear
+            ? LineProblem.checkUom
+            : dnQty == 0 && ordered != 0
+            ? LineProblem.missing
+            : dnQty < ordered
+            ? LineProblem.short
+            : dnQty > ordered
+            ? LineProblem.over
+            : checkBuckles
+            ? LineProblem.checkBuckles
+            : null,
+        checkBuckles: checkBuckles,
+        halfCounted: !unclear && dnQty > 0 && lacking > 0,
         status: unclear
             ? PackingStatus.notPacked
             : _round(packed + draft) > dnQty
@@ -394,6 +475,30 @@ class PackingOverview {
       status: lines.values.any((line) => line.status == PackingStatus.over)
           ? PackingStatus.over
           : _progress(packed, draft, total),
+      anyDraftSlip: countedRows.any((row) => row.docstatus == 0),
+    );
+  }
+
+  /// The straps and buckles of a line, in pieces, and its straps in the line's
+  /// stock UOM. Straps become belts with as many buckles.
+  static ({double straps, double buckles, double inLineUom}) _strapParts(
+    PosUploadItem pos,
+    List<DeliveryNoteItem> rows,
+  ) {
+    var straps = 0.0, buckles = 0.0, inLineUom = 0.0;
+    for (final row in rows) {
+      if (_serial(row) != pos.idx) continue;
+      if (row.itemGroup == 'Straps') {
+        straps += _stockQty(row);
+        inLineUom += _inLineUom(pos, row) ?? 0;
+      } else if (row.itemGroup == 'Buckles') {
+        buckles += _stockQty(row);
+      }
+    }
+    return (
+      straps: _round(straps),
+      buckles: _round(buckles),
+      inLineUom: inLineUom,
     );
   }
 

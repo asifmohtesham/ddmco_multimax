@@ -47,6 +47,22 @@ class FakeDeliveryNoteApi extends Fake implements ApiProvider {
   List<Map<String, dynamic>>? slipRows = [];
   int slipReads = 0;
 
+  /// The history of the POS Upload.
+  Map<String, dynamic> docinfo = {};
+
+  @override
+  Future<Response> callMethod(
+    String method, {
+    Map<String, dynamic>? params,
+  }) async {
+    expectSync(method, 'frappe.desk.form.load.get_docinfo');
+    return Response(
+      requestOptions: RequestOptions(),
+      statusCode: 200,
+      data: {'docinfo': docinfo},
+    );
+  }
+
   @override
   Future<Response> getPosUpload(String name) async => Response(
     requestOptions: RequestOptions(),

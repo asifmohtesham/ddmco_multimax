@@ -20,6 +20,7 @@ import 'package:multimax/app/modules/pos_upload/form/pos_upload_item_fields.dart
 import 'package:multimax/app/modules/global_widgets/workflow_action_sheet.dart';
 import 'package:multimax/app/modules/pos_upload/widgets/pos_upload_timeline.dart';
 import 'package:multimax/app/shared/pos_upload/packing_widgets.dart';
+import 'package:multimax/app/shared/pos_upload/progress_widgets.dart';
 
 class PosUploadFormScreen extends GetView<PosUploadFormController> {
   const PosUploadFormScreen({super.key});
@@ -526,6 +527,8 @@ class _DetailsTabState extends State<_DetailsTab> {
         );
       }
 
+      final orderProgress = ctrl.orderProgress;
+
       return RefreshIndicator(
         // Fix #12 — pull-to-refresh
         onRefresh: ctrl.reloadDocument,
@@ -543,6 +546,10 @@ class _DetailsTabState extends State<_DetailsTab> {
               if (linkedBanner != null) ...[
                 linkedBanner,
                 const SizedBox(height: 8),
+              ],
+              if (orderProgress != null) ...[
+                OrderProgressCard(progress: orderProgress),
+                SizedBox(height: psBanner == null ? 16 : 8),
               ],
               if (psBanner != null) ...[psBanner, const SizedBox(height: 16)],
 
@@ -729,8 +736,11 @@ class _DetailsTabState extends State<_DetailsTab> {
       hasLinkedDoc: hasLinkedDoc,
       linkedDocName: ctrl.linkedDocName.value,
       linkedDocCreation: ctrl.linkedDocCreation.value,
-      orderedQty: upload.totalQty,
-      deliveredQty: ctrl.deliveryNote.value?.totalQty,
+      // The figures of the Order Progress card, not the note's own total, which
+      // counts buckles, loops and tags as well.
+      orderedQty: ctrl.lineOverview.value?.ordered ?? upload.totalQty,
+      deliveredQty:
+          ctrl.lineOverview.value?.picked ?? ctrl.deliveryNote.value?.totalQty,
       isLoadingPackingSlips: ctrl.isLoadingPackingSlips.value,
       packingSlipCount: slips.length,
       earliestPackingSlipCreation: earliestPsCreation,
@@ -1028,7 +1038,9 @@ class _ItemsTabState extends State<_ItemsTab> {
                   return Obx(() {
                     final allPsItems = ctrl.resolvedPsItems[item.idx] ?? [];
                     final cf = ctrl.activeCaseFilter.value;
-                    final packing = ctrl.packing.value;
+                    final overview =
+                        ctrl.packing.value ?? ctrl.lineOverview.value;
+                    final line = overview?.lines[item.idx];
                     final fields = ctrl.itemFields.state.value;
                     final layout = ctrl.itemLayout.layout.value;
                     final visiblePsItems = cf == null
@@ -1046,9 +1058,15 @@ class _ItemsTabState extends State<_ItemsTab> {
                       isLoadingPS: ctrl.isLoadingPackingSlips.value,
                       linkedDocType: ctrl.linkedDocType.value,
                       resolvedSerial: ctrl.resolvedSerials[item.idx],
-                      packing: packing == null || packing.hasNoSlips
+                      progress: overview == null || line == null
                           ? null
-                          : packing.lines[item.idx],
+                          : LineProgressBars(
+                              line: line,
+                              overview: overview,
+                              noteDocstatus:
+                                  ctrl.deliveryNote.value?.docstatus ?? 0,
+                              showPacking: ctrl.packing.value != null,
+                            ),
                       hasLinkedDoc: ctrl.resolvedSerials.isNotEmpty,
                       psItems: visiblePsItems,
                     );
@@ -1167,9 +1185,8 @@ class _ItemCard extends StatefulWidget {
   final LinkedDocType linkedDocType;
   final String? resolvedSerial;
 
-  /// What is packed of this line; null while loading and when the Delivery
-  /// Note has no Packing Slips.
-  final PackingLine? packing;
+  /// How far this line is; null without a Delivery Note.
+  final Widget? progress;
   final bool hasLinkedDoc;
   final List<PsItemEntry> psItems;
 
@@ -1183,7 +1200,7 @@ class _ItemCard extends StatefulWidget {
     required this.isLoadingPS,
     required this.linkedDocType,
     required this.resolvedSerial,
-    required this.packing,
+    required this.progress,
     required this.hasLinkedDoc,
     required this.psItems,
   });
@@ -1257,7 +1274,6 @@ class _ItemCardState extends State<_ItemCard> {
       widget.item.itemName,
       style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
     );
-    final packing = widget.packing?.onNote == true ? widget.packing : null;
 
     final chips = <Widget>[];
 
@@ -1357,15 +1373,11 @@ class _ItemCardState extends State<_ItemCard> {
                             ],
                           ],
                         ),
-                        if (packing != null) ...[
+                        if (widget.progress case final progress?) ...[
                           const SizedBox(height: 4),
-                          PackingLineProgress(
-                            line: packing,
-                            unit: widget.item.quantityUnit,
-                          ),
+                          progress,
                         ] else if (matchStatus != null) ...[
-                          // Falls through to matchStatus (e.g. "Matched") while PS is loading
-                          // and for lines without packing figures.
+                          // A Stock Entry's lines.
                           const SizedBox(height: 2),
                           Row(
                             children: [
