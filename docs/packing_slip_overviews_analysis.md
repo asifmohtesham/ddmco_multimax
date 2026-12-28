@@ -469,6 +469,9 @@ without rows and counted as 0, so two drafts could each take the same goods.
 - Scan, tap, edit, the serial choices, PS Qty, the row's "156 / 312", Pending and Completed
   and the sheet's Used / Pending all use that number. PS Qty takes other slips by the Delivery
   Note row they pack, as their rows are read without a serial.
+- Used / Pending count only rows that share the POS Upload line's quantity with the item: the
+  goods together, and buckles, loops and tags each on their own, as the Delivery Note's
+  picking limit does. They follow the quantity typed, also while it is refused.
 - The message names them: "all 312 are already packed, 156 of them in other Packing Slips."
 - **Read again** when the form opens or reloads and after a slip of the note is saved in this
   app. There is no polling, so two people packing at the same moment can still overlap. A sheet

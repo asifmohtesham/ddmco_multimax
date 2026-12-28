@@ -19,7 +19,7 @@ import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
 ///     otherwise [] (widget hidden).
 ///   • [posItemQtyForSerial] delegates to [PackingSlipFormController.posQtyCapForSerial].
 ///   • [sumQtyUsedForSerial] sums qty for the serial across this slip and the
-///     note's other slips.
+///     note's other slips, for the goods or for one kind of component.
 ///   • [selectedSerial] is seeded in [initialise] so the dropdown is
 ///     pre-selected (read-only) on sheet open.
 ///   • [computeLiveRemaining] wired into [validateSheet] — cap badge reacts
@@ -204,11 +204,16 @@ class PackingSlipItemFormController extends ItemSheetControllerBase
 
   // ── SerialFieldMixin: sum of all committed rows for this serial ────────────
   //
-  // This slip's rows and what the note's other slips hold, as the PS Qty of
-  // the Items tab — no API call.
+  // This slip's rows and what the note's other slips hold — no API call. Only
+  // rows that share the line's quantity with this item count, as on the
+  // Delivery Note: belts packed do not use up the buckles.
   @override
   double sumQtyUsedForSerial(String serial, {String? excludeRowId}) =>
-      _parent.getGlobalPackedQty(serial, excludeSlipItemName: excludeRowId);
+      _parent.packedQtyForLimit(
+        serial,
+        itemGroup.value,
+        excludeSlipItemName: excludeRowId,
+      );
 
   // ── Sheet validation ───────────────────────────────────────────────────────
 
@@ -216,6 +221,7 @@ class PackingSlipItemFormController extends ItemSheetControllerBase
   void validateSheet() {
     final qty = double.tryParse(qtyController.text);
     qtyError.value = _qtyCapError(qty);
+    _updateLiveRemaining(qty ?? 0);
 
     if (!_isQtyPresent(qty) ||
         !_isQtyWithinCap(qty!) ||
@@ -224,7 +230,6 @@ class PackingSlipItemFormController extends ItemSheetControllerBase
       return;
     }
 
-    _updateLiveRemaining(qty);
     isSheetValid.value = true;
   }
 
@@ -257,8 +262,8 @@ class PackingSlipItemFormController extends ItemSheetControllerBase
 
   /// (4) Recomputes the live remaining badge via [SerialFieldMixin].
   ///
-  /// Called only after all guards pass so [computeLiveRemaining] always
-  /// receives a valid, in-range [qty].
+  /// Called before the guards: Used and Pending follow what is typed, also
+  /// when it is refused or not changed yet.
   void _updateLiveRemaining(double qty) {
     computeLiveRemaining(
       currentTypedQty: qty,

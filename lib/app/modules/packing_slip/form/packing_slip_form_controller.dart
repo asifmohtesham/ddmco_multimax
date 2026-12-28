@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:dio/dio.dart';
 import 'package:collection/collection.dart';
+import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/data/models/packing_slip_model.dart';
 import 'package:multimax/app/data/models/scan_result_model.dart';
 import 'package:multimax/app/data/providers/packing_slip_provider.dart';
@@ -834,19 +835,36 @@ class PackingSlipFormController extends GetxController
 
   /// Packed on [serial] in all slips of the note: other slips by the Delivery
   /// Note row they pack, this one by its own rows.
-  double getGlobalPackedQty(String serial, {String? excludeSlipItemName}) {
+  double getGlobalPackedQty(String serial) {
     var total = 0.0;
     for (final row in getDnItemsForSerial(serial)) {
       total += _packedInOtherSlips(row.name);
     }
     for (final i in packingSlip.value?.items ?? const <PackingSlipItem>[]) {
-      if ((i.customInvoiceSerialNumber ?? '0') == serial &&
-          i.name != excludeSlipItemName) {
-        total += i.qty;
-      }
+      if ((i.customInvoiceSerialNumber ?? '0') == serial) total += i.qty;
     }
     return total;
   }
+
+  /// Packed on [serial] in all slips of the note, of the rows that share the
+  /// POS Upload line's quantity with [itemGroup]: a belt's buckles have that
+  /// quantity to themselves (see [PackingOverview.sharesLimit]).
+  double packedQtyForLimit(
+    String serial,
+    String? itemGroup, {
+    String? excludeSlipItemName,
+  }) => getDnItemsForSerial(serial)
+      .where((row) => PackingOverview.sharesLimit(row.itemGroup, itemGroup))
+      .fold(
+        0.0,
+        (sum, row) =>
+            sum +
+            _packedInOtherSlips(row.name) +
+            _packedInThisSlip(
+              row.name,
+              excludeSlipItemName: excludeSlipItemName,
+            ),
+      );
 
   int get allCount       => _allDnSerials.length;
   int get pendingCount   =>

@@ -9,6 +9,7 @@ import 'package:get/get.dart' hide Response;
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/item_model.dart';
 import 'package:multimax/app/data/models/packing_slip_model.dart';
+import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/data/models/scan_result_model.dart';
 import 'package:multimax/app/data/providers/api_provider.dart';
 import 'package:multimax/app/data/providers/packing_slip_provider.dart';
@@ -225,6 +226,10 @@ Future<void> _settle(WidgetTester tester) async {
 PackingSlipItemFormController get _sheet =>
     Get.find<PackingSlipItemFormController>();
 
+/// The line under the serial, on a POS Upload line of 312.
+String _used(int used, int pending) =>
+    'Qty: 312  •  Used: $used  •  Pending: $pending';
+
 bool _accepts(num qty) {
   _sheet.qtyController.text = '$qty';
   _sheet.validateSheet();
@@ -340,6 +345,65 @@ void main() {
       [0, 300],
     );
     expect(_sheet.sumQtyUsedForSerial('2'), 12);
+    await _close(tester);
+  });
+
+  testWidgets('belts packed do not use up the buckles of their line', (
+    tester,
+  ) async {
+    final api = _Api([
+      _row('PS-1', 'row-1', 156),
+      _row('PS-2', 'row-1', 156),
+      _row('PS-2', 'row-2', 12),
+    ], serials: 2);
+    final rows = api.existingNote!['items'] as List;
+    (rows[1] as Map)
+      ..['item_code'] = 'BUCKLE'
+      ..['item_group'] = 'Buckles'
+      ..['custom_invoice_serial_number'] = '1';
+    final form = await _open(tester, api);
+    form.posUpload.value = PosUpload.fromJson({
+      'name': 'KA-1',
+      'items': [
+        {'idx': 1, 'item_name': 'Belt', 'quantity': 312},
+      ],
+    });
+    await _settle(tester);
+
+    _tapRow(form, 1);
+    await _settle(tester);
+    expect(_sheet.qtyController.text, '300');
+    expect(find.text(_used(312, 0)), findsOneWidget);
+    expect(_accepts(100), isTrue);
+    await tester.pump();
+    expect(find.text(_used(112, 200)), findsOneWidget);
+    // The label follows a quantity that is refused.
+    expect(_accepts(301), isFalse);
+    await tester.pump();
+    expect(find.text(_used(313, -1)), findsOneWidget);
+    await _close(tester);
+
+    // The belts: this slip's own 156 beside the other slip's.
+    unawaited(form.editItem(form.packingSlip.value!.items.single));
+    await _settle(tester);
+    expect(find.text(_used(312, 0)), findsOneWidget);
+    expect(_accepts(100), isTrue);
+    await tester.pump();
+    expect(find.text(_used(256, 56)), findsOneWidget);
+    await _close(tester);
+  });
+
+  testWidgets('an unchanged row shows what is still pending', (tester) async {
+    final form = await _open(tester, _Api([_row('PS-1', 'row-1', 100)]));
+    form.posUpload.value = PosUpload.fromJson({
+      'name': 'KA-1',
+      'items': [
+        {'idx': 1, 'item_name': 'Belt', 'quantity': 312},
+      ],
+    });
+    unawaited(form.editItem(form.packingSlip.value!.items.single));
+    await _settle(tester);
+    expect(find.text(_used(100, 212)), findsOneWidget);
     await _close(tester);
   });
 
