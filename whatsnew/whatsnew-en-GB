@@ -1,3 +1,2 @@
-New: Order Progress on POS Upload and Delivery Note. See how far an order is, from Pending to Completed, how much is picked and packed, and what comes next.
-Each item line has two bars: quantity in the Delivery Note and in Packing Slips. Red is draft, blue is submitted. Straps without buckles count half.
-Also new in 2.90: CRM for the sales team, and safer limits on Packing Slips.
+Fixed: on a Packing Slip, Used and Pending under the serial now count belts and buckles separately, so a buckle line no longer shows a negative Pending.
+Also new in 2.91: Order Progress on POS Upload and Delivery Note, with two bars per item line for the quantity in the Delivery Note and in Packing Slips. Red is draft, blue is submitted.
