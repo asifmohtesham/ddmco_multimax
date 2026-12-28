@@ -488,7 +488,7 @@ leave; only an overlap with another draft can then slip through.
 Tests: `test/unit/packing_slip_fully_packed_test.dart`,
 `test/unit/packing_slip_other_slips_test.dart`.
 
-### 7.5 Order Progress and the two bars of a line
+### 7.5 Order Progress and the two bars of a line (since 2.91.0)
 
 The app's version of the Desk display (live 29 December 2026; its rules are in the
 `erp-scripts` README, "Progress on both forms"). `test/unit/order_progress_test.dart`

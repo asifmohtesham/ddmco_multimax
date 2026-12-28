@@ -1,3 +1,3 @@
-Packing Slip: what other packing slips of the same Delivery Note hold now counts, drafts too. A fully packed item can no longer be packed again, and the message says why.
-New in 2.90: CRM for the sales team. Leads, deals, notes and follow-up tasks in the menu, with calls and WhatsApp from the customer's record.
-Delivery Note: a line whose straps have missing or different buckles says Check Buckles.
+New: Order Progress on POS Upload and Delivery Note. See how far an order is, from Pending to Completed, how much is picked and packed, and what comes next.
+Each item line has two bars: quantity in the Delivery Note and in Packing Slips. Red is draft, blue is submitted. Straps without buckles count half.
+Also new in 2.90: CRM for the sales team, and safer limits on Packing Slips.
