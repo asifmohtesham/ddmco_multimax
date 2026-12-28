@@ -135,7 +135,9 @@ class CrmLeadOutcomeBanner extends StatelessWidget {
   final CrmLead lead;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() {
+    // Read first: the stages may arrive after the lead.
+    final isLost = form.isLost;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     if (lead.converted) {
       return _card(
@@ -154,7 +156,7 @@ class CrmLeadOutcomeBanner extends StatelessWidget {
         ),
       );
     }
-    if (!form.isLost) return const SizedBox.shrink();
+    if (!isLost) return const SizedBox.shrink();
     final reason = [
       if (lead.lostReason.isNotEmpty) lead.lostReason,
       if (lead.lostNotes.isNotEmpty) lead.lostNotes,
@@ -174,7 +176,7 @@ class CrmLeadOutcomeBanner extends StatelessWidget {
         ),
       ),
     );
-  }
+  });
 
   Widget _card({
     required IconData icon,

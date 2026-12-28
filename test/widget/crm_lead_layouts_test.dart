@@ -440,6 +440,83 @@ void main() {
     expect(crmApi.of('create', 'CRM Task'), hasLength(1));
   });
 
+  testWidgets('a note being typed is safe from Open deal and Reassign', (
+    tester,
+  ) async {
+    crmApi.docs['CRM Lead']!.single['converted'] = 1;
+    crmApi.docs['CRM Deal'] = [
+      {'name': 'D1', 'lead': 'L1', 'modified': '1'},
+    ];
+    final form = await open(tester, CrmLeadLayout.timeline);
+    await comeBack(tester, form);
+    await tester.enterText(find.byType(TextField).last, 'Wants a quote');
+    await form.openDeal();
+    await form.chooseOwner();
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(Get.currentRoute, AppRoutes.CRM_LEAD_FORM);
+    expect(find.text('Wants a quote'), findsOneWidget);
+    expect(find.text('Reassign to'), findsNothing);
+  });
+
+  testWidgets('a follow-up the user has not seen is not finished unasked', (
+    tester,
+  ) async {
+    crmApi.before = (r) async {
+      if (r.target == _activities) throw crmError(500, message: 'Busy');
+    };
+    final form = await open(tester, CrmLeadLayout.timeline);
+    await comeBack(tester, form);
+    crmApi.before = null;
+    await tap(tester, find.text('Answered'));
+    await tap(tester, find.text('Save'));
+    expect(find.textContaining('There is already a follow-up'), findsOneWidget);
+    expect(saved('CRM Task'), isEmpty);
+    expect(saved('CRM Call Log'), isEmpty);
+    await tap(tester, find.textContaining('Finish'));
+    await tap(tester, find.text('Save'));
+    expect(saved('CRM Call Log'), hasLength(1));
+    expect(saved('CRM Task'), isEmpty);
+  });
+
+  testWidgets('a follow-up that turns up while saving is left alone', (
+    tester,
+  ) async {
+    answer();
+    final form = await open(tester, CrmLeadLayout.timeline);
+    await comeBack(tester, form);
+    answer(tasks: [_task(9, 'From a colleague', late)]);
+    await tap(tester, find.text('Answered'));
+    await tap(tester, find.text('Save'));
+    expect(saved('CRM Call Log'), hasLength(1));
+    expect(saved('CRM Task'), isEmpty);
+  });
+
+  testWidgets('stages that arrive after the lead still show it is lost', (
+    tester,
+  ) async {
+    crmApi.docs['CRM Lead']!.single.addAll({
+      'status': 'Junk',
+      'lost_reason': 'Pricing',
+    });
+    crmApi.before = (r) async {
+      if (r.target == 'CRM Lead Status') {
+        await Future<void>.delayed(const Duration(seconds: 3));
+      }
+    };
+    useLeadLayout(CrmLeadLayout.callCard);
+    await openCrm(
+      tester,
+      AppRoutes.CRM_LEAD_FORM,
+      arguments: const {'name': 'L1', 'mode': 'view'},
+      settle: false,
+    );
+    expect(find.text('Ali Test'), findsWidgets);
+    expect(find.text('Reopen'), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('Reopen'), findsOneWidget);
+  });
+
   testWidgets("a colleague's lead asks who follows up", (tester) async {
     answer();
     crmApi.docs['CRM Lead']!.single['lead_owner'] = 'sara@example.test';

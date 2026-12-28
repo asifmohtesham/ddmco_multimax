@@ -245,6 +245,20 @@ class CrmLeadFormController extends CrmRecordFormController<CrmLead> {
     );
   }
 
+  /// Whether a call or chat is still being recorded on the page. What closes
+  /// the lead has to wait for it, or the typed note would be lost.
+  bool get _asksAboutContact {
+    if (draft.value == null) return false;
+    AppNotification.warning('Save or skip the call or chat first.');
+    return true;
+  }
+
+  @override
+  Future<void> chooseOwner() async {
+    if (_asksAboutContact) return;
+    await super.chooseOwner();
+  }
+
   Widget assigneeRow(CrmOutcomeDraft draft) =>
       CrmAssigneeRow(form: this, draft: draft);
 
@@ -278,7 +292,7 @@ class CrmLeadFormController extends CrmRecordFormController<CrmLead> {
   }
 
   Future<void> confirmConvert() async {
-    if (isBusy) return;
+    if (isBusy || _asksAboutContact) return;
     if (isDirty.value) {
       AppNotification.warning('Save your changes before converting.');
       return;
@@ -325,7 +339,7 @@ class CrmLeadFormController extends CrmRecordFormController<CrmLead> {
 
   /// Opens the deal this lead became.
   Future<void> openDeal() async {
-    if (isBusy) return;
+    if (isBusy || _asksAboutContact) return;
     if (isDirty.value) {
       AppNotification.warning('Save your changes first.');
       return;

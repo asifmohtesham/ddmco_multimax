@@ -63,6 +63,10 @@ class CrmOutcomeDraft {
   final _finishChoice = Rxn<bool>();
   final _handled = Rxn<CrmTask>();
 
+  /// Set by the first save, also when there is no follow-up to handle: one
+  /// that shows up later was never offered to the user.
+  final _isDecided = false.obs;
+
   bool get isCall => outcome.isCall;
 
   /// Nobody was reached, so the follow-up is another try.
@@ -70,9 +74,9 @@ class CrmOutcomeDraft {
   bool get _isAnswered => status.value == CrmContactOutcome.statuses.keys.first;
 
   /// The follow-up this contact was probably for.
-  CrmTask? get current =>
-      _handled.value ??
-      dueFollowUp(timeline.timeline.value.tasks, me, outcome.startedAt);
+  CrmTask? get current => _isDecided.value
+      ? _handled.value
+      : dueFollowUp(timeline.timeline.value.tasks, me, outcome.startedAt);
 
   /// Reaching the customer finishes the follow-up, unless the user says
   /// otherwise. If not finished, it moves to the new time.
@@ -116,6 +120,21 @@ class CrmOutcomeDraft {
     if (error.value != null) return false;
     isSaving.value = true;
     try {
+      if (!_isDecided.value) {
+        if (!timeline.isLoaded.value) {
+          await timeline.load(silent: true);
+          if (current != null) {
+            // The user has not seen it yet, so it is theirs to decide.
+            error.value =
+                'There is already a follow-up: “${current!.title}”. '
+                'Check it, then save again.';
+            return false;
+          }
+        }
+        // Held, because saving reads the tasks again.
+        _handled.value = current;
+        _isDecided.value = true;
+      }
       if (isCall || text.text.trim().isNotEmpty) {
         error.value = await outcome.save(
           timeline,
@@ -134,8 +153,7 @@ class CrmOutcomeDraft {
   }
 
   Future<String?> _saveFollowUp() async {
-    // Held, because a new follow-up for today would become the current one.
-    final task = _handled.value = current;
+    final task = current;
     final time = due.value;
     if (time != null && !isDueSaved.value) {
       final problem = moves
