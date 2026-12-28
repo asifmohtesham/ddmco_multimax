@@ -85,6 +85,9 @@ class AsyncIconButton extends StatelessWidget {
 /// `disabledForegroundColor: onPrimary`) gets an `onPrimary` spinner.
 class AsyncFilledButton extends StatelessWidget {
   final RxBool busy;
+
+  /// False disables the button without a spinner.
+  final bool enabled;
   final bool Function()? showSpinnerWhenBusy;
   final VoidCallback onPressed;
   final Widget icon;
@@ -97,6 +100,7 @@ class AsyncFilledButton extends StatelessWidget {
   const AsyncFilledButton({
     super.key,
     required this.busy,
+    this.enabled = true,
     this.showSpinnerWhenBusy,
     required this.onPressed,
     required this.icon,
@@ -113,7 +117,7 @@ class AsyncFilledButton extends StatelessWidget {
       final isBusy = busy.value;
       final showSpinner = isBusy && (showSpinnerWhenBusy?.call() ?? true);
       return FilledButton.icon(
-        onPressed: isBusy ? null : onPressed,
+        onPressed: isBusy || !enabled ? null : onPressed,
         icon: AnimatedSwitcher(
           duration: const Duration(milliseconds: 150),
           reverseDuration: showSpinnerWhenBusy == null ? null : Duration.zero,

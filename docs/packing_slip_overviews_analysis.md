@@ -248,6 +248,8 @@ when there is no Delivery Note.
 
 ### 5.3 App: POS Upload form
 
+> The layout has changed since: `pos_upload_form.md`.
+
 The same layout as today, with corrected figures:
 
 ```
@@ -492,6 +494,9 @@ Tests: `test/unit/packing_slip_fully_packed_test.dart`,
 `test/unit/packing_slip_other_slips_test.dart`.
 
 ### 7.5 Order Progress and the two bars of a line (since 2.91.0)
+
+> On the POS Upload form the Order Progress card is now in Details, the Packing card in
+> Packing, and the two bars of a line show when the line is opened: `pos_upload_form.md`.
 
 The app's version of the Desk display (live 29 December 2026; its rules are in the
 `erp-scripts` README, "Progress on both forms"). `test/unit/order_progress_test.dart`

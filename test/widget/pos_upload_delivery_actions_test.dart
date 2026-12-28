@@ -466,9 +466,11 @@ void main() {
       ..actions = [_outForDelivery];
     final controller = await pumpForm(tester, provider);
 
-    expect(find.byType(AsyncFilledButton), findsNothing);
+    expect(_action(_outForDelivery), findsNothing);
     expect(controller.canWriteStatus.value, isTrue);
     expect(controller.canEditStatus, isFalse);
+    await tester.tap(find.widgetWithText(Tab, 'Details'));
+    await tester.pumpAndSettle();
     final statusDropdown = find.byType(DropdownButton<String>);
     expect(
       tester.widget<DropdownButton<String>>(statusDropdown).onChanged,
@@ -476,10 +478,10 @@ void main() {
     );
 
     provider.discoveryFails = false;
-    await tester.tap(find.byTooltip('Retry delivery actions'));
+    await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(_action(_outForDelivery), findsOneWidget);
-    expect(find.byTooltip('Retry delivery actions'), findsNothing);
+    expect(find.text('Try again'), findsNothing);
     expect(provider.applied, isEmpty);
   });
 
@@ -609,7 +611,13 @@ void main() {
       find.descendant(of: sheet, matching: find.byType(DropdownButton<String>)),
       findsNothing,
     );
-    expect(find.textContaining('closed as Completed'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: sheet,
+        matching: find.textContaining('closed as Completed'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(_confirm);
     await tester.pumpAndSettle();
 
@@ -658,7 +666,6 @@ void main() {
       ),
       findsOneWidget,
     );
-    // The header row scrolls sideways on a narrow phone.
     await tester.ensureVisible(_action(_pickUp));
     await tester.pumpAndSettle();
     await tester.tap(_action(_pickUp));
@@ -1184,7 +1191,7 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('header and sheet use readable ${brightness.name} colors', (
+    testWidgets('card and sheet use readable ${brightness.name} colors', (
       tester,
     ) async {
       final pending = Completer<PosUpload>();
@@ -1247,7 +1254,10 @@ void main() {
         _actionSpinner(action),
       );
       expect(
-        _contrast(spinner.color!, scheme.primary),
+        _contrast(
+          spinner.color!,
+          buttonStyle.backgroundColor!.resolve({WidgetState.disabled})!,
+        ),
         greaterThanOrEqualTo(4.5),
       );
       expect(_actionSpinner(_delivered), findsNothing);

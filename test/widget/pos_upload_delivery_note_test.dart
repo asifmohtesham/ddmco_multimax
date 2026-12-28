@@ -75,7 +75,9 @@ class _FakeApi extends FakeApiProvider {
     String doctype,
     String name,
     String ptype,
-  ) async => jsonResponse({'message': {'has_permission': 1}});
+  ) async => jsonResponse({
+    'message': {'has_permission': 1},
+  });
 
   @override
   Future<Response> getDocTypeMeta(String doctype) async => jsonResponse({
@@ -169,6 +171,11 @@ void _expectQuery(
   });
 }
 
+Future<void> _openTab(WidgetTester tester, String label) async {
+  await tester.tap(find.widgetWithText(Tab, label));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   late _FakeApi api;
 
@@ -237,6 +244,7 @@ void main() {
   testWidgets('form opens the unique submitted Delivery Note', (tester) async {
     api.submitted = [_note];
     await pumpForm(tester);
+    await _openTab(tester, 'Packing');
 
     final link = find.text('Delivery Note: $_note');
     expect(link, findsOneWidget);
@@ -270,12 +278,15 @@ void main() {
         },
       );
     await pumpForm(tester);
+    await _openTab(tester, 'Details');
 
-    expect(find.byTooltip('Retry delivery actions'), findsNothing);
+    expect(find.text('Try again'), findsNothing);
     expect(find.byType(SnackBar), findsNothing);
     expect(find.text('Workflow None not found'), findsNothing);
     expect(
-      find.byWidgetPredicate((widget) => widget.key is ValueKey<WorkflowAction>),
+      find.byWidgetPredicate(
+        (widget) => widget.key is ValueKey<WorkflowAction>,
+      ),
       findsNothing,
     );
     final dropdown = find.byType(DropdownButton<String>);
@@ -302,6 +313,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
+    await _openTab(tester, 'Packing');
     final link = find.text('Delivery Note: $_note');
     await tester.tap(link);
     await tester.pumpAndSettle();
@@ -325,7 +337,8 @@ void main() {
       );
     await pumpForm(tester);
 
-    expect(find.byTooltip('Retry delivery actions'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    await _openTab(tester, 'Details');
     expect(
       tester
           .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
@@ -357,6 +370,8 @@ void main() {
       api.denyList = denied;
       await pumpForm(tester);
 
+      // A note that cannot be told or read is said above the tabs.
+      if (notes.isEmpty && !denied) await _openTab(tester, 'Packing');
       expect(find.text(notice), findsOneWidget);
       expect(api.noteQueries, hasLength(1));
       expect(api.noteReads, isEmpty);
@@ -382,6 +397,7 @@ void main() {
     await pumpForm(tester);
 
     expect(find.text('Unable to read Delivery Notes'), findsOneWidget);
+    await _openTab(tester, 'Packing');
     expect(find.text('Delivery Note: $_note'), findsNothing);
   });
 
@@ -390,6 +406,7 @@ void main() {
   ) async {
     api.submitted = [_note];
     await pumpForm(tester);
+    await _openTab(tester, 'Packing');
     expect(find.text('Delivery Note: $_note'), findsOneWidget);
 
     final controller = Get.find<PosUploadFormController>();
@@ -410,7 +427,7 @@ void main() {
 
     expect(
       find.textContaining('Multiple submitted Delivery Notes'),
-      findsOneWidget,
+      findsWidgets,
     );
     expect(find.text('Delivery Note: $_note'), findsNothing);
     expect(api.noteReads, [_note]);
@@ -424,8 +441,14 @@ void main() {
     await pumpForm(tester);
 
     _expectQuery(api.noteQueries.last, docstatus: 0, limit: 1);
+    await _openTab(tester, 'Packing');
     expect(find.text('Delivery Note: $_draft'), findsOneWidget);
     expect(find.text('Draft'), findsOneWidget);
+
+    // Nothing else to do here: the card leads to the note.
+    await tester.tap(find.text('Open Delivery Note'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open DN $_draft'), findsOneWidget);
   });
 
   testWidgets('dashboard resumes a draft only during preparation', (

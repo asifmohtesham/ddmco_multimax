@@ -66,6 +66,11 @@ Notes:
 
 ---
 
+> **Exception: POS Upload.** Its form is one `CustomScrollView` with a track and a card above
+> pinned tabs, not a `NestedScrollView` with a `TabBarView`. See `pos_upload_form.md`.
+
+---
+
 ## 3. Tab controller — `DefaultTabController` vs explicit
 
 Most forms wrap the `Scaffold` in `DefaultTabController(length: N)` and pass a

@@ -65,6 +65,11 @@ Finder _field(String label) => find.byWidgetPredicate(
   (widget) => widget is TextField && widget.decoration?.labelText == label,
 );
 
+Future<void> _openTab(WidgetTester tester, String label) async {
+  await tester.tap(find.widgetWithText(Tab, label));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() {
     Get.testMode = true;
@@ -117,6 +122,7 @@ void main() {
       (tester) async {
         final provider = _FakePosUploadProvider(status);
         await pumpForm(tester, provider);
+        await _openTab(tester, 'Details');
 
         expect(tester.takeException(), isNull);
         expect(find.byType(DropdownButtonFormField<String>), findsNothing);
@@ -138,6 +144,7 @@ void main() {
   ) async {
     final provider = _FakePosUploadProvider('Pending');
     await pumpForm(tester, provider);
+    await _openTab(tester, 'Details');
 
     final dropdown = tester.widget<DropdownButton<String>>(
       find.byType(DropdownButton<String>),
@@ -161,6 +168,8 @@ void main() {
     final provider = _FakePosUploadProvider('To Deliver')
       ..returnReason = 'Late';
     await pumpForm(tester, provider);
+    expect(find.text('Returned: Late'), findsOneWidget);
+    await _openTab(tester, 'Details');
 
     final reason = _field('Return Reason');
     expect(tester.widget<TextField>(reason).readOnly, isTrue);
@@ -204,7 +213,9 @@ void main() {
                 'updater_reference': {
                   'pos_delivery': {
                     'action': action,
-                    'driver_name': action == 'Delivered' ? 'Driver A' : 'Driver B',
+                    'driver_name': action == 'Delivered'
+                        ? 'Driver A'
+                        : 'Driver B',
                     'recorded_by_name': 'Dispatcher',
                     'dn': 'MAT-DN-2026-01199',
                   },
@@ -220,14 +231,14 @@ void main() {
       devicePixelRatio: devicePixelRatio,
     );
 
-    final details = find.byType(SingleChildScrollView);
-    await tester.drag(details, const Offset(0, -1000));
+    await _openTab(tester, 'Details');
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
     await tester.pumpAndSettle();
 
     final recorder = find.text('Driver: Driver A\nRecorded by: Dispatcher');
     final position = Scrollable.of(tester.element(recorder)).position;
     expect(position.maxScrollExtent, greaterThan(0));
-    expect(position.extentAfter, 0);
+    expect(position.extentAfter, closeTo(0, 0.01));
     final navigationBarTop =
         (physicalSize.height - navigationBar) / devicePixelRatio;
     expect(tester.getRect(recorder).bottom, lessThan(navigationBarTop));

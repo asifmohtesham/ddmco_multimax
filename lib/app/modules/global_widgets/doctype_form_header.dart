@@ -53,6 +53,11 @@ const double _kAutoSizeMinFont = 11.0;
 /// [docType] and [statusLabel] are nullable so existing call sites that omit
 /// them compile and render without the label or pill (no breaking change).
 class DocTypeFormHeader extends StatelessWidget {
+  /// Heights without the status bar and [bottom], for content that lines up
+  /// with the pinned header.
+  static const double expandedHeight = _kMaxContent;
+  static const double collapsedHeight = _kCollapsedToolbar;
+
   final String title;
 
   /// e.g. `'Work Order'` — shown as uppercase maroon label.
@@ -233,14 +238,20 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (docType != null)
-                            Text(
+                            // Next to a pill the pill gives way instead.
+                            Flexible(
+                              flex: _effectiveStatusLabel == null ? 1 : 0,
+                              child: Text(
                               docType!.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.7,
                                 color: colorScheme.onPrimary,
                                 height: 1.0,
+                              ),
                               ),
                             ),
                           if (docType != null && _effectiveStatusLabel != null)

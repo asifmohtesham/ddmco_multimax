@@ -315,33 +315,91 @@ void main() {
       textScale: textScale,
     );
 
-    Future<void> openItems(WidgetTester tester) async {
-      await tester.tap(find.byType(Tab).last);
+    Future<void> openTab(WidgetTester tester, String label) async {
+      await tester.tap(find.widgetWithText(Tab, label));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapLine(WidgetTester tester, String item) async {
+      await tester.tap(find.text(item));
       await tester.pumpAndSettle();
     }
 
     for (final brightness in Brightness.values) {
       testWidgets('summary and lines, ${brightness.name}', (tester) async {
         await openForm(tester, brightness: brightness);
-        _expectSummary();
-        expect(find.textContaining('items packed'), findsNothing);
+        // The order of the POS Upload, with DN, Draft and Packed.
+        final belt = find.ancestor(
+          of: find.text('Belt'),
+          matching: find.byKey(const ValueKey(2)),
+        );
+        for (final text in ['2', '240', '120']) {
+          expect(
+            find.descendant(of: belt, matching: find.text(text)),
+            findsOneWidget,
+            reason: text,
+          );
+        }
+        expect(
+          tester.getTopLeft(find.text('Wallet')).dy,
+          lessThan(tester.getTopLeft(find.text('Belt')).dy),
+        );
+        expect(find.bySemanticsLabel(RegExp('All packed')), findsOneWidget);
+        expect(
+          find.text(
+            'DN Qty 264 · Draft Packed Qty 120 · Packed Qty 24 · 2 Cases',
+          ),
+          findsOneWidget,
+        );
 
-        await openItems(tester);
-        _expectLines();
+        // One line is open at a time.
+        await tapLine(tester, 'Wallet');
+        for (final text in [
+          '24 of 24 in Delivery Note · 100%',
+          '24 of 24 in Packing Slips · 100%',
+          '✓ Case #1',
+        ]) {
+          expect(find.text(text), findsOneWidget, reason: text);
+        }
+        await tapLine(tester, 'Belt');
+        for (final text in [
+          '240 of 240 in Delivery Note · 100%',
+          '120 of 240 in Packing Slips · 50%',
+          'Case #2',
+        ]) {
+          expect(find.text(text), findsOneWidget, reason: text);
+        }
+        expect(find.byType(LineProgressBars), findsOneWidget);
         expect(find.textContaining('Matched'), findsNothing);
+
+        await openTab(tester, 'Packing');
+        _expectSummary();
         expect(api.slipReads, 1, reason: 'one request for all slips');
         expect(tester.takeException(), isNull);
       });
     }
 
     testWidgets('a narrow screen with large text', (tester) async {
+      api.status = 'In Progress';
       await openForm(tester, size: const Size(320, 900), textScale: 1.6);
-      await openItems(tester);
       expect(tester.takeException(), isNull);
+      // The figures go under the name.
+      final belt = find.text('Belt', skipOffstage: false);
+      await tester.ensureVisible(belt);
+      await tapLine(tester, 'Belt');
+      expect(find.text('Draft '), findsWidgets);
+      expect(tester.takeException(), isNull);
+      for (final tab in ['Packing', 'Details']) {
+        await openTab(tester, tab);
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: tab);
+      }
     });
 
     testWidgets('follows a slip that is submitted', (tester) async {
       await openForm(tester);
+      await openTab(tester, 'Packing');
       api.slips = [
         _slip('PS-1', 1, 1, 'row-1', 24),
         _slip('PS-2', 1, 2, 'row-2', 240),
@@ -357,22 +415,24 @@ void main() {
     ) async {
       api.slips = null;
       await openForm(tester);
+      await openTab(tester, 'Packing');
       _expectSummary(['24 of 264 packed', '240 not packed']);
       expect(find.textContaining('could not be read'), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
-      await openItems(tester);
       expect(find.textContaining('Case '), findsNothing);
     });
 
     testWidgets('a failed read says so', (tester) async {
       api.slipsBroken = true;
       await openForm(tester);
+      await openTab(tester, 'Packing');
       expect(find.textContaining('could not be read'), findsOneWidget);
     });
 
     testWidgets('a note without slips says it once', (tester) async {
       api.slips = [];
       await openForm(tester);
+      await openTab(tester, 'Packing');
       expect(
         find.descendant(
           of: find.byType(PackingSummaryBanner),
@@ -380,7 +440,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      await openItems(tester);
+      await openTab(tester, 'Items 2');
+      await tapLine(tester, 'Belt');
       expect(find.text('0 of 240 in Packing Slips · 0%'), findsOneWidget);
     });
 
@@ -390,7 +451,6 @@ void main() {
       api.note = _note()..['items'] = [(_note()['items'] as List).first];
       api.slips = [_slip('PS-1', 1, 1, 'row-1', 24)];
       await openForm(tester);
-      await openItems(tester);
       expect(find.text('On Delivery Note 1'), findsOneWidget);
       expect(find.text('Not on Delivery Note 1'), findsOneWidget);
       expect(find.text('All 2'), findsOneWidget);
@@ -424,10 +484,14 @@ void main() {
     testWidgets('a Stock Entry upload has no packing', (tester) async {
       api.upload = 'MX-1';
       await openForm(tester);
-      expect(find.byType(PackingSummaryBanner), findsNothing);
+      expect(find.widgetWithText(Tab, 'Packing'), findsNothing);
       expect(api.slipReads, 0);
+      expect(find.text('Step 1 of 3'), findsOneWidget);
+      expect(find.text('2 lines'), findsOneWidget);
+      await openTab(tester, 'Details');
+      expect(find.byType(PackingSummaryBanner), findsNothing);
       expect(find.text('Stock Entry'), findsWidgets);
-      expect(find.textContaining('Step 1 of 3'), findsOneWidget);
+      _expectProgress(['Step 1 of 3']);
     });
 
     testWidgets('an order that a Stock Entry delivers', (tester) async {
@@ -436,6 +500,7 @@ void main() {
         ..status = 'In Progress'
         ..stockEntry = 0;
       await openForm(tester);
+      await openTab(tester, 'Details');
       _expectProgress(['Step 2 of 3', 'In Progress\nDraft', 'Next: Completed']);
       // A cancelled entry, or one for another purpose, is not the order's.
       expect(api.stockEntryFilters?['docstatus'], ['<', 2]);
@@ -448,6 +513,7 @@ void main() {
         ..hasNote = false
         ..status = 'In Progress';
       await openForm(tester);
+      await openTab(tester, 'Details');
       _expectProgress([
         'In Progress · 0%\nNo Delivery Note',
         'Next: create the Delivery Note',
@@ -468,6 +534,7 @@ void main() {
         ..status = 'Out for Delivery'
         ..note = _note(docstatus: 1);
       await openForm(tester);
+      await openTab(tester, 'Details');
       api
         ..status = 'Delivered'
         ..docinfoGate = Completer<void>();
@@ -485,6 +552,7 @@ void main() {
     testWidgets('how far the order is', (tester) async {
       api.status = 'In Progress';
       await openForm(tester);
+      await openTab(tester, 'Details');
       _expectProgress([
         'Step 3 of 7',
         'In Progress · 100%\n264 of 264',
@@ -520,6 +588,43 @@ void main() {
         '3 Dec 10:00',
       ]);
       expect(find.textContaining('Next:'), findsNothing);
+    });
+
+    testWidgets('the card does not guess while the note is unknown', (
+      tester,
+    ) async {
+      api.status = 'In Progress';
+      await openForm(tester);
+      expect(find.text('Finish packing'), findsOneWidget);
+
+      final form = Get.find<PosUploadFormController>();
+      form.isLoadingLinked.value = true;
+      await tester.pump();
+      expect(find.text('Loading…'), findsOneWidget);
+      expect(find.text('Finish packing'), findsNothing);
+      form.isLoadingLinked.value = false;
+
+      api
+        ..status = 'Pending'
+        ..note = (_note()..['items'] = [(_note()['items'] as List)[1]])
+        ..slips = null;
+      await form.fetchPosUpload();
+      await tester.pumpAndSettle();
+      expect(find.text('Loading…'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a tap on a case lists its lines', (tester) async {
+      await openForm(tester);
+      await openTab(tester, 'Packing');
+      await tester.tap(find.text('Case 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('Belt'), findsOneWidget);
+      expect(find.text('Wallet'), findsNothing);
+
+      await tester.tap(find.byTooltip('Show all cases'));
+      await tester.pumpAndSettle();
+      expect(find.text('Wallet'), findsOneWidget);
     });
   });
 

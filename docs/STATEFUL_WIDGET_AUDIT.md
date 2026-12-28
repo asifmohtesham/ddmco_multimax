@@ -34,8 +34,8 @@
 ### Category C: Form Tabs & Logic Heavy Components
 | Class | File Path | Issue Reference |
 |-------|-----------|-----------------|
-| _DetailsTab | lib/app/modules/pos_upload/form/pos_upload_form_screen.dart | #3, #5, #6 |
-| _ItemsTab | lib/app/modules/pos_upload/form/pos_upload_form_screen.dart | #4, #6 |
+| PosUploadDetailsTab | lib/app/modules/pos_upload/form/widgets/pos_upload_details_tab.dart | #3, #5, #6 |
+| PosUploadItemsTab | lib/app/modules/pos_upload/form/widgets/pos_upload_items_tab.dart | #4, #6 |
 | BarcodeInputWidget | lib/app/modules/global_widgets/barcode_input_widget.dart | - |
 | WarehousePickerSheet | lib/app/modules/global_widgets/warehouse_picker_sheet.dart | #4 |
 

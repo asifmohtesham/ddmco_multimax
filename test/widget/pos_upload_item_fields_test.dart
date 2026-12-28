@@ -11,6 +11,7 @@ import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_binding.dar
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_screen.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_item_fields.dart';
+import 'package:multimax/app/modules/pos_upload/form/widgets/pos_upload_line_detail.dart';
 
 class _UnusedApiProvider extends Fake implements ApiProvider {}
 
@@ -170,7 +171,8 @@ void main() {
         arguments: {'name': 'KA-2026-04085', 'mode': 'edit'},
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Items'));
+      // A tap opens the line.
+      await tester.tap(find.text('BELTS CASUAL PSTG'));
       await tester.pumpAndSettle();
     }
 
@@ -220,7 +222,16 @@ void main() {
         );
         expect(
           tester.getTopLeft(nested).dx,
-          greaterThan(tester.getTopRight(find.text(value)).dx),
+          greaterThan(
+            tester
+                .getTopRight(
+                  find.descendant(
+                    of: find.byType(PosUploadLineDetail),
+                    matching: find.text(value),
+                  ),
+                )
+                .dx,
+          ),
           reason: owner,
         );
       }

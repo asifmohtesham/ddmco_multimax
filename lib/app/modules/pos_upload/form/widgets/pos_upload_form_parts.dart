@@ -8,6 +8,7 @@ class PosUploadEmptyState extends StatelessWidget {
   final VoidCallback? onAction;
 
   const PosUploadEmptyState({
+    super.key,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -88,6 +89,7 @@ class PosUploadStatusBanner extends StatelessWidget {
   final VoidCallback? onTap;
 
   const PosUploadStatusBanner({
+    super.key,
     required this.icon,
     required this.color,
     required this.text,

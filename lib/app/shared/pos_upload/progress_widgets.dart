@@ -65,6 +65,23 @@ class ProgressBar extends StatelessWidget {
   }
 }
 
+/// One bar with a part per stage of the order.
+class OrderTrack extends StatelessWidget {
+  const OrderTrack({super.key, required this.progress});
+
+  final OrderProgress progress;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final (index, stage) in progress.stages.indexed) ...[
+        if (index > 0) const SizedBox(width: 3),
+        Expanded(child: ProgressBar(fills: stage.fills)),
+      ],
+    ],
+  );
+}
+
 /// How far the whole order is: a bar with one part per stage, a row for every
 /// stage that has something to say, and what comes next. The narrow layout of
 /// the Desk forms. Used by the POS Upload and the Delivery Note form.
@@ -154,14 +171,7 @@ class OrderProgressCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final (index, stage) in progress.stages.indexed) ...[
-                if (index > 0) const SizedBox(width: 3),
-                Expanded(child: ProgressBar(fills: stage.fills)),
-              ],
-            ],
-          ),
+          OrderTrack(progress: progress),
           const SizedBox(height: 2),
           for (final stage in progress.stages)
             if (stage.hasSomethingToSay) row(stage),
@@ -199,6 +209,35 @@ class OrderProgressCard extends StatelessWidget {
     );
   }
 }
+
+/// As exact as the comparison, so that nothing says "Short by 0".
+final _exact = NumberFormat('#,##0.###');
+
+/// What is wrong with [line] on its Delivery Note; a serious problem is red,
+/// another one orange.
+List<({String text, bool serious})> lineProblems(PackingLine line) {
+  final difference = _exact.format(line.difference.abs());
+  return [
+    ?switch (line.problem) {
+      null => null,
+      LineProblem.missing => (text: 'Missing', serious: true),
+      LineProblem.checkUom => (text: 'Check UOM', serious: true),
+      LineProblem.over => (text: 'Over by $difference', serious: true),
+      LineProblem.short => (text: 'Short by $difference', serious: false),
+      LineProblem.checkBuckles => (text: 'Check Buckles', serious: false),
+    },
+    // A line that is short can lack buckles too.
+    if (line.checkBuckles &&
+        line.problem != LineProblem.checkBuckles &&
+        line.problem != LineProblem.missing)
+      (text: 'Check Buckles', serious: false),
+  ];
+}
+
+/// "12 over DN Qty", or null when no more is in slips than on the note.
+String? overDnQtyText(PackingLine line) => line.unclear || line.overDnQty <= 0
+    ? null
+    : '${_exact.format(line.overDnQty)} over DN Qty';
 
 /// How far one POS Upload line is: a bar for what is in the Delivery Note, red
 /// while the note is a draft and blue once submitted, and one for what is in
@@ -263,22 +302,6 @@ class LineProgressBars extends StatelessWidget {
       ],
     );
 
-    // As exact as the comparison, so that a pill never says "Short by 0".
-    final exact = NumberFormat('#,##0.###').format;
-    final difference = exact(line.difference.abs());
-    final problem = switch (line.problem) {
-      null => null,
-      LineProblem.missing => pill('Missing', 'Draft'),
-      LineProblem.checkUom => pill('Check UOM', 'Draft'),
-      LineProblem.over => pill('Over by $difference', 'Draft'),
-      LineProblem.short => pill('Short by $difference', 'Pending'),
-      LineProblem.checkBuckles => pill('Check Buckles', 'Pending'),
-    };
-    // A line that is short can lack buckles too.
-    final bucklesToo =
-        line.checkBuckles &&
-        line.problem != LineProblem.checkBuckles &&
-        line.problem != LineProblem.missing;
     final inNote = part(
       line.unclear
           ? 'The UOMs do not compare'
@@ -296,8 +319,8 @@ class LineProgressBars extends StatelessWidget {
               ),
             ],
       [
-        ?problem,
-        if (bucklesToo) pill('Check Buckles', 'Pending'),
+        for (final problem in lineProblems(line))
+          pill(problem.text, problem.serious ? 'Draft' : 'Pending'),
         if (line.halfCounted)
           Text('Straps without buckles count half.', style: small),
       ],
@@ -347,8 +370,7 @@ class LineProgressBars extends StatelessWidget {
               slip.draft ? 'Draft' : 'Submitted',
             ),
           ),
-        if (!line.unclear && line.overDnQty > 0)
-          pill('${exact(line.overDnQty)} over DN Qty', 'Draft'),
+        if (overDnQtyText(line) case final over?) pill(over, 'Draft'),
       ],
       opens: opens,
     );

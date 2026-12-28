@@ -464,18 +464,24 @@ class PosUploadFormController extends GetxController
   final _deliveryActionRequest =
       Rxn<({WorkflowAction action, bool confirmed})>();
   final deliveryActionDiscoveryFailed = false.obs;
+
+  /// Why the last delivery action was refused, shown at the top of the form
+  /// until the next one or until it is dismissed.
+  final deliveryActionNotice = RxnString();
   final posDeliveryDocinfo = Rxn<Map<String, dynamic>>();
 
   /// Whether [posDeliveryDocinfo] was asked for, also when that failed.
   final _docinfoRead = false.obs;
   final _deliveryActionsReady = false.obs;
+
+  /// Whether [deliveryActions] are the server's for the document as shown.
+  /// False while they are read again; the old ones then stay on screen,
+  /// disabled, so that the form does not jump.
+  bool get deliveryActionsReady => _deliveryActionsReady.value;
   int _documentGeneration = 0;
 
   bool _isCurrentDocument(int generation) =>
       !isClosed && generation == _documentGeneration;
-
-  bool get isRetryingDeliveryActions =>
-      deliveryActionBusy.value && _deliveryActionRequest.value == null;
 
   bool isApplyingDeliveryAction(WorkflowAction action) {
     final request = _deliveryActionRequest.value;
@@ -826,6 +832,13 @@ class PosUploadFormController extends GetxController
     await _refreshDocument();
   }
 
+  /// Reads the document again after it could not be shown at all.
+  Future<void> retryLoad() async {
+    if (isLoading.value) return;
+    isLoading.value = true;
+    await _refreshDocument();
+  }
+
   Future<bool> _refreshDocument({PosUpload? savedUpload}) async {
     final generation = ++_documentGeneration;
     // An action changes the status before its history is read.
@@ -833,11 +846,7 @@ class PosUploadFormController extends GetxController
     _deliveryActionsReady.value = false;
     deliveryActionDiscoveryFailed.value = false;
     canWriteStatus.value = false;
-    if (savedUpload == null) {
-      deliveryActions.clear();
-    } else {
-      _showUpload(savedUpload);
-    }
+    if (savedUpload != null) _showUpload(savedUpload);
 
     var fetched = false;
     try {
@@ -858,6 +867,8 @@ class PosUploadFormController extends GetxController
     if (!fetched && savedUpload == null) {
       isLoadingLinked.value = false;
       _docinfoRead.value = true;
+      deliveryActions.clear();
+      deliveryActionDiscoveryFailed.value = posUpload.value != null;
       GlobalSnackbar.error(message: 'Failed to fetch POS upload');
       return false;
     }
@@ -926,9 +937,9 @@ class PosUploadFormController extends GetxController
     bool Function()? isFormCurrent,
   }) async {
     final upload = posUpload.value;
+    if (checkStaleAndBlock()) return;
     if (deliveryActionBusy.value ||
         isSaving.value ||
-        isStale.value ||
         !_deliveryActionsReady.value ||
         !deliveryActions.contains(action) ||
         upload == null ||
@@ -945,6 +956,7 @@ class PosUploadFormController extends GetxController
       );
       return;
     }
+    deliveryActionNotice.value = null;
     _deliveryActionRequest.value = (action: action, confirmed: false);
     deliveryActionBusy.value = true;
     int? applyGeneration;
@@ -1046,23 +1058,18 @@ class PosUploadFormController extends GetxController
         return;
       }
       if (changed || deadlock) {
-        GlobalSnackbar.warning(
-          message: changed
-              ? '$message Try again.'
-              : 'The POS Upload was being updated. Try the action again.',
-        );
+        deliveryActionNotice.value = changed
+            ? '$message Try again.'
+            : 'The POS Upload was being updated. Try the action again.';
       } else {
-        GlobalSnackbar.error(
-          message:
-              'Unable to confirm the delivery action. Check the POS Upload before trying again.',
-        );
+        deliveryActionNotice.value =
+            'Unable to confirm the delivery action. Check the POS Upload '
+            'before trying again.';
       }
     } else {
-      GlobalSnackbar.error(
-        message: status == 417 && message != null
-            ? message
-            : 'Failed to apply delivery action',
-      );
+      deliveryActionNotice.value = status == 417 && message != null
+          ? message
+          : 'Failed to apply delivery action';
     }
   }
 

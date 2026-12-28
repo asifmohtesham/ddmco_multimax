@@ -87,6 +87,10 @@ Code: `lib/app/data/models/workflow_action.dart`,
 `PosUploadProvider` (`getDeliveryActions`, `getActionInputOptions`,
 `applyDeliveryAction`, `loadWorkflowStates`), `PosUploadFormController.runDeliveryAction`.
 
+The form shows all actions in the Next step card. The first one in the server's order with a
+forward icon is the main one, and is also in the bar that stays while scrolling: see
+`pos_upload_form.md`. An action without an icon works, but is never the main one.
+
 ## Adding an action on the server
 
 1. Add the transition rows (one per allowed role) and, if new, the Workflow
