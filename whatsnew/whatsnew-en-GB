@@ -1,2 +1,4 @@
-Fixed: on a Packing Slip, Used and Pending under the serial now count belts and buckles separately, so a buckle line no longer shows a negative Pending.
-Also new in 2.91: Order Progress on POS Upload and Delivery Note, with two bars per item line for the quantity in the Delivery Note and in Packing Slips. Red is draft, blue is submitted.
+New: choose how a CRM lead looks. Call card, tabs or one timeline, under ⋮ > Change layout or Account > Lead screen. It starts with the call card.
+After a call or WhatsApp chat, save the outcome, a note and the next follow-up in one go.
+Each lead shows its next follow-up, with Done and Move.
+Also in 2.91: Order Progress on POS Upload and Delivery Note, and correct Used and Pending for buckles on Packing Slips.
