@@ -82,6 +82,12 @@ Pixel 7, 29 December 2026, debug build on the testing server, read only: orders 
 In Progress (Delivery Note and Stock Entry), To Deliver, Delivered and Completed; an opened line,
 cases, search, scrolling, sideways swipe, dark mode, and an action's dialog opened and closed.
 
-Not checked on a phone: an action confirmed from the new card, a refused action, an order that is
-Out for Delivery or Cancelled, large text, an iPhone. Widget tests cover actions, refusals and
-large text.
+Actions, same day, same phone and server (test orders, debug build with the vertical steps of
+2.94.0), each checked on the server afterwards: Cancel with a typed reason, Reopen, Out for
+Delivery (a fast double tap recorded it once), Delivered from the pinned bar with the driver
+already filled in, Undo Delivered, Undo Dispatch and Revert to Pending. Out for Delivery on an
+order without a submitted Delivery Note was refused: the reason showed in the red notice and the
+order did not change. Out for Delivery and Cancelled orders were seen on the way.
+
+Not checked on a phone: Pick up, Delivery Return, Complete, an ordinary user (the tester is a
+Stock Manager), large text, an iPhone. Widget tests cover actions, refusals and large text.
