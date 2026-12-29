@@ -2,7 +2,8 @@
 
 Status: layouts chosen on 27 December 2026; POS Upload changed from Action dock to Stage
 track on 29 December 2026. Steps 0 (shared dock) and 1 (CRM Lead) are in 2.92.0, step 2
-(POS Upload) is in 2.93.0; the others have not been started. In section 3, questions 4 and 7 are settled and the rest are open.
+(POS Upload) is in 2.93.0; the others have not been started. In section 3, questions 4 and 7
+are settled and the rest are open.
 
 Six screens were prototyped in Frappe Sketch with three layouts each. The prototypes are
 private (sign in to Sketch as the owner), use made-up data, and are a design reference only:
@@ -21,8 +22,8 @@ they are Vue, so nothing is copied into the app.
 
 The layouts were chosen on the prototype sessions' recommendations, except Stage track, which
 the user chose over the recommended Action dock. The CRM Lead form in 2.92.0 has all three of its
-layouts, with Call card as the default. Nobody has tried any of them on a phone or with a
-scanner yet, so each step below ends with a device check.
+layouts, with Call card as the default. Of the six, only Stage track has been tried on a phone,
+and none with a scanner, so each step below ends with a device check.
 
 ## 2. Rules for every step
 
@@ -57,15 +58,15 @@ scanner yet, so each step below ends with a device check.
 |---|---|---|
 | 0 | Shared bottom dock: **done in 2.92.0** | None |
 | 1 | CRM Lead: **in 2.92.0**, device check left | 0 |
-| 2 | POS Upload: **released** in 2.93.0 | None |
+| 2 | POS Upload: **in 2.93.0**, part of the device check left | None |
 | 3 | Delivery Note | 0, question 5 |
 | 4 | Stock Entry | 0, question 5 |
-| 5 | Packing Slip | 0, question 5, and the fully-packed-row limit fix |
+| 5 | Packing Slip | 0, question 5 (the fully-packed-row limit fix is in 2.90.1) |
 | 6 | Home | Questions 3 and 6 |
 
 CRM went first because it is self-contained and newly released, so habits were not set.
-POS Upload is next: it mostly rearranges actions and rows that already exist. The scanning
-forms follow, with Packing Slip last because it adds case switching. Home is last: everybody
+POS Upload came second: it mostly rearranged actions and rows that already existed. The scanning
+forms are next, with Packing Slip last because it adds case switching. Home is last: everybody
 uses it, and it needs the most new data.
 
 ## 5. Plan per screen
@@ -96,9 +97,14 @@ uses it, and it needs the most new data.
 - **Still to do:** try all three layouts on the Pixel 7 as an ordinary user, against a server.
   2.92.0 was checked with automated tests and rendered screens only.
 
-### Step 2: POS Upload, Stage track (released in 2.93.0)
+### Step 2: POS Upload, Stage track (in 2.93.0, part of the device check left)
 
 `pos_upload_form.md` describes what was built and is the document to keep up to date.
+
+- **Checked on the Pixel 7** on 29 December 2026, on the testing server: orders in every status,
+  scrolling, search, dark mode, most actions and a refused one.
+- **Still to do on a phone:** Pick up, Delivery Return, Complete, an ordinary user, large text,
+  and an iPhone.
 
 The prototype is older than 2.91.0, which put an Order Progress card and two bars per line on
 this form (`packing_slip_overviews_analysis.md`, 7.5). Stage track takes their place and uses
