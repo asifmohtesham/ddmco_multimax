@@ -12,6 +12,7 @@ import 'package:multimax/app/modules/global_widgets/barcode_input_widget.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/global_widgets/doc_section_card.dart';
 import 'package:multimax/app/modules/global_widgets/doc_summary_row.dart';
+import 'package:multimax/app/modules/global_widgets/link_choice_field.dart';
 import 'package:multimax/app/shared/item_card/doc_item_card.dart';
 import 'package:multimax/app/shared/item_card/item_card_data.dart';
 
@@ -222,24 +223,14 @@ class PurchaseReceiptFormScreen
             _buildSectionCard(
               title: 'Settings',
               children: [
-                Obx(() => DropdownButtonFormField<String>(
+                Obx(() => LinkChoiceField(
                       value: controller.setWarehouse.value,
-                      decoration: const InputDecoration(
-                        labelText: 'Set Accepted Warehouse',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.store),
-                        contentPadding: EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 14),
-                      ),
-                      items: controller.warehouses.map((wh) {
-                        return DropdownMenuItem(
-                            value: wh,
-                            child: Text(wh,
-                                overflow: TextOverflow.ellipsis));
-                      }).toList(),
-                      onChanged: isEditable
-                          ? (value) =>
-                              controller.setWarehouse.value = value
+                      labelText: 'Set Accepted Warehouse',
+                      hintText: 'Select Warehouse',
+                      prefixIcon: Icons.store,
+                      choices: () => controller.warehouses,
+                      onSelected: isEditable
+                          ? (value) => controller.setWarehouse.value = value
                           : null,
                     )),
               ],

@@ -38,6 +38,10 @@ class _FakeDataWedge extends GetxService implements DataWedgeService {
 
 class FakeDeliveryNoteApi extends Fake implements ApiProvider {
   final creates = <Map<String, dynamic>>[];
+
+  /// What updates of an existing document sent.
+  final updates = <Map<String, dynamic>>[];
+  List<String> warehouses = ['WH-Pick'];
   final pendingRacks = <String, Completer<RackWarehouseLookup>>{};
   Map<String, dynamic>? existingNote;
   Map<String, dynamic>? posUpload;
@@ -212,7 +216,7 @@ class FakeDeliveryNoteApi extends Fake implements ApiProvider {
       statusCode: 200,
       data: {
         'data': [
-          {'name': 'WH-Pick'},
+          for (final name in warehouses) {'name': name},
         ],
       },
     );
@@ -230,6 +234,22 @@ class FakeDeliveryNoteApi extends Fake implements ApiProvider {
       statusCode: 200,
       data: {
         'data': {...data, 'name': 'DN-001'},
+      },
+    );
+  }
+
+  @override
+  Future<Response> updateDocument(
+    String doctype,
+    String name,
+    Map<String, dynamic> data,
+  ) async {
+    updates.add(data);
+    return Response(
+      requestOptions: RequestOptions(),
+      statusCode: 200,
+      data: {
+        'data': {...?existingNote, ...data, 'name': name},
       },
     );
   }

@@ -106,6 +106,12 @@ class LinkFieldWidget extends StatelessWidget {
     this.onClear,
   });
 
+  /// The dropdown arrow and the gap after it.
+  static const double _arrowWidth = 28;
+
+  bool get _showsClear =>
+      !isReadOnly && onClear != null && controller.text.isNotEmpty;
+
   bool get _hasError => errorText != null && errorText!.isNotEmpty;
 
   @override
@@ -118,39 +124,54 @@ class LinkFieldWidget extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        GestureDetector(
-          onTap: interactive ? onTap : null,
-          // AbsorbPointer prevents the inner TextFormField from consuming
-          // the tap event so the GestureDetector above always fires first.
-          child: AbsorbPointer(
-            child: TextFormField(
-              controller: controller,
-              readOnly: true,
-              decoration: InputDecoration(
-                labelText: effectiveLabel,
-                hintText: hintText,
-                border: const OutlineInputBorder(),
-                // Error state: swap border colour to colorScheme.error
-                enabledBorder: _hasError
-                    ? OutlineInputBorder(
-                        borderSide: BorderSide(
-                          color: colorScheme.error,
-                        ),
-                      )
-                    : null,
-                focusedBorder: _hasError
-                    ? OutlineInputBorder(
-                        borderSide: BorderSide(
-                          color: colorScheme.error,
-                          width: 2,
-                        ),
-                      )
-                    : null,
-                prefixIcon: Icon(prefixIcon),
-                suffixIcon: _buildSuffix(context),
+        Stack(
+          alignment: Alignment.centerRight,
+          children: [
+            GestureDetector(
+              onTap: interactive ? onTap : null,
+              // AbsorbPointer prevents the inner TextFormField from consuming
+              // the tap event so the GestureDetector above always fires first.
+              child: AbsorbPointer(
+                child: TextFormField(
+                  controller: controller,
+                  readOnly: true,
+                  decoration: InputDecoration(
+                    labelText: effectiveLabel,
+                    hintText: hintText,
+                    border: const OutlineInputBorder(),
+                    // Error state: swap border colour to colorScheme.error
+                    enabledBorder: _hasError
+                        ? OutlineInputBorder(
+                            borderSide: BorderSide(
+                              color: colorScheme.error,
+                            ),
+                          )
+                        : null,
+                    focusedBorder: _hasError
+                        ? OutlineInputBorder(
+                            borderSide: BorderSide(
+                              color: colorScheme.error,
+                              width: 2,
+                            ),
+                          )
+                        : null,
+                    prefixIcon: Icon(prefixIcon),
+                    suffixIcon: _buildSuffix(context),
+                  ),
+                ),
               ),
             ),
-          ),
+            // Above the AbsorbPointer, which would swallow its taps.
+            if (_showsClear)
+              Padding(
+                padding: const EdgeInsets.only(right: _arrowWidth),
+                child: IconButton(
+                  icon: const Icon(Icons.close, size: 18),
+                  tooltip: 'Clear',
+                  onPressed: onClear,
+                ),
+              ),
+          ],
         ),
         // ── Inline error text ───────────────────────────────────────────────
         if (_hasError)
@@ -172,20 +193,14 @@ class LinkFieldWidget extends StatelessWidget {
     // In read-only mode show no suffix — field is informational only.
     if (isReadOnly) return null;
 
-    final hasClear = onClear != null && controller.text.isNotEmpty;
-
-    if (hasClear) {
-      // Clearable: [×][▼]
-      return Row(
+    if (_showsClear) {
+      // Clearable: [×][▼]. The button itself lies on top, see [build].
+      return const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            icon: const Icon(Icons.close, size: 18),
-            tooltip: 'Clear',
-            onPressed: onClear,
-          ),
-          const Icon(Icons.arrow_drop_down),
-          const SizedBox(width: 4),
+          SizedBox(width: kMinInteractiveDimension),
+          Icon(Icons.arrow_drop_down),
+          SizedBox(width: 4),
         ],
       );
     }
