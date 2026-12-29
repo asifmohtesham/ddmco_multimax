@@ -1,5 +1,5 @@
 New POS Upload form. The top shows each stage of the order, one below the other on a phone, then the next step and its buttons.
 Items lists the quantity in the Delivery Note, in draft slips and packed for each line. Tap a line for details.
 Packing shows the Delivery Note and cases. Tap a case to see its lines.
-If an action is refused, the reason stays on screen until you close it.
-The bars of each line have shorter captions: the document on the left, the quantity on the right.
+If an action is refused, the reason stays on screen until you close it. The button that leaves an action's dialog now says Close.
+The bars of each line have shorter captions.
