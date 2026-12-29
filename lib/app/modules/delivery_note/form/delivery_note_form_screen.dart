@@ -15,6 +15,7 @@ import 'package:multimax/app/shared/pos_upload/progress_widgets.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/global_widgets/doc_section_card.dart';
 import 'package:multimax/app/modules/global_widgets/doc_summary_row.dart';
+import 'package:multimax/app/modules/global_widgets/link_choice_field.dart';
 import 'package:multimax/app/modules/global_widgets/selectable_filter_chip.dart';
 import 'package:multimax/app/data/utils/formatting_helper.dart';
 import 'package:multimax/app/modules/global_widgets/barcode_input_widget.dart';
@@ -185,36 +186,20 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
             children: [
               Obx(() {
                 final current = controller.setWarehouse.value;
-                final choices = {
-                  ...controller.warehouses,
-                  if (current != null && current.isNotEmpty) current,
-                };
-                return DropdownButtonFormField<String>(
-                    key: ValueKey(current),
-                    initialValue: current?.isEmpty == true ? null : current,
-                    decoration: const InputDecoration(
-                      labelText: 'Set Source Warehouse',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.store),
-                      contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 14),
-                    ),
-                    hint: const Text('Select Warehouse'),
-                    items: [
-                      const DropdownMenuItem(
-                        value: '',
-                        child: Text('No default warehouse'),
-                      ),
-                      for (final warehouse in choices)
-                        DropdownMenuItem(
-                          value: warehouse,
-                          child: Text(warehouse, overflow: TextOverflow.ellipsis),
-                        ),
-                    ],
-                    onChanged: isEditable && !controller.isSaving.value
-                        ? controller.changeHeaderWarehouse
-                        : null,
-                  );
+                final canEdit = isEditable && !controller.isSaving.value;
+                return LinkChoiceField(
+                  value: current,
+                  labelText: 'Set Source Warehouse',
+                  hintText: 'Select Warehouse',
+                  prefixIcon: Icons.store,
+                  choices: () => {
+                    ...controller.warehouses,
+                    if (current != null && current.isNotEmpty) current,
+                  },
+                  onSelected: canEdit ? controller.changeHeaderWarehouse : null,
+                  // Empty is "no default warehouse".
+                  onClear: () => controller.changeHeaderWarehouse(''),
+                );
               }),
             ],
           ),
