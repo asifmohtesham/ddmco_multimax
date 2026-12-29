@@ -1,5 +1,5 @@
-New POS Upload form. The top shows each stage of the order, one below the other on a phone, then the next step and its buttons.
-Items lists the quantity in the Delivery Note, in draft slips and packed for each line. Tap a line for details.
-Packing shows the Delivery Note and cases. Tap a case to see its lines.
-If an action is refused, the reason stays on screen until you close it. The button that leaves an action's dialog now says Close.
-The bars of each line have shorter captions.
+Driver and Warehouse fields now open a list you can search, like the other link fields. Search a driver by name or ID.
+The clear button (×) on these fields now works.
+The search list no longer slides under the status bar when the keyboard is open.
+POS Upload: the Next step card shows the order's status word for word, such as To Deliver and Out for Delivery.
+The button that leaves an action's dialog now says Close.
