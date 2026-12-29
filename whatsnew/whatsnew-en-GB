@@ -1,4 +1,5 @@
-Driver and Warehouse fields now open a list you can search, like the other link fields. Search a driver by name or ID.
+An open form's header now changes colour when the phone switches between light and dark.
+Driver and Warehouse fields now open a list you can search. Search a driver by name or ID.
 The clear button (×) on these fields now works.
 The search list no longer slides under the status bar when the keyboard is open.
 POS Upload: the Next step card shows the order's status word for word, such as To Deliver and Out for Delivery.
