@@ -125,6 +125,7 @@ class DocTypeFormHeader extends StatelessWidget {
         bottom:          bottom,
         extraActions:    extraActions,
         statusBarHeight: statusBarHeight,
+        theme:           Theme.of(context),
       ),
     );
   }
@@ -149,6 +150,10 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
   final List<Widget>? extraActions;
   final double statusBarHeight;
 
+  /// Compared in [shouldRebuild]: without it an open form keeps its old
+  /// colours when the phone switches between light and dark.
+  final ThemeData theme;
+
   const _DocTypeFormHeaderDelegate({
     required this.title,
     required this.docType,
@@ -165,6 +170,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.bottom,
     required this.extraActions,
     required this.statusBarHeight,
+    required this.theme,
   });
 
   double get _bottomHeight => bottom?.preferredSize.height ?? 0.0;
@@ -192,7 +198,6 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
         : 1.0;
     final expandProgress = 1.0 - collapseProgress;
 
-    final theme       = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
     // ── System UI ────────────────────────────────────────────────────────────
@@ -207,7 +212,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
     );
 
     // ── Actions (same in both states) ────────────────────────────────────────
-    final actions = _buildActions(context);
+    final actions = _buildActions();
 
     // ── Toolbar (animated height 56dp → 64dp) ─────────────────────────────────
     final toolbarHeight = _kExpandedToolbar + 8.0 * collapseProgress;
@@ -368,7 +373,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
                     ),
                   ),
                   toolbar,
-                  if (bottom != null) _wrapBottomOnPrimary(context, bottom!),
+                  if (bottom != null) _wrapBottomOnPrimary(bottom!),
                 ],
               ),
             ),
@@ -385,8 +390,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
   /// On this maroon header that same theme makes the **selected** tab label
   /// invisible (maroon-on-maroon). We override the theme locally so the bottom
   /// slot paints with `onPrimary` (white) ink while it lives on the maroon bar.
-  Widget _wrapBottomOnPrimary(BuildContext context, Widget bottom) {
-    final theme  = Theme.of(context);
+  Widget _wrapBottomOnPrimary(Widget bottom) {
     final onBar  = theme.colorScheme.onPrimary;
     return Theme(
       data: theme.copyWith(
@@ -416,8 +420,8 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
   }
 
   // ── Actions ───────────────────────────────────────────────────────────────
-  Widget? _buildActions(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+  Widget? _buildActions() {
+    final colorScheme = theme.colorScheme;
     final items = <Widget>[
       if (onSubmit != null && canSubmit)
         Padding(
@@ -484,6 +488,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
            isSaving       != old.isSaving       ||
            saveResult     != old.saveResult     ||
            statusBarHeight != old.statusBarHeight ||
+           theme          != old.theme          ||
            bottom         != old.bottom         ||
            (extraActions?.length ?? 0) != (old.extraActions?.length ?? 0) ||
            (onReload != null) != (old.onReload != null) ||
