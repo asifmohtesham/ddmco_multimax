@@ -527,7 +527,7 @@ void main() {
     expect(_driver, findsOneWidget);
     expect(_reason, findsNothing);
     expect(tester.widget<FilledButton>(_confirm).onPressed, isNotNull);
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
     expect(find.byType(BottomSheet), findsNothing);
@@ -580,7 +580,7 @@ void main() {
 
     await tester.tap(_action(action));
     await _animateOverlay(tester);
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
     expect(find.byType(BottomSheet), findsNothing);
@@ -639,7 +639,7 @@ void main() {
 
     await tester.tap(_action(action));
     await _animateOverlay(tester);
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
     expect(find.byType(BottomSheet), findsNothing);
@@ -717,7 +717,7 @@ void main() {
 
     await tester.tap(_action(_pickUp));
     await _animateOverlay(tester);
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
     expect(find.byType(BottomSheet), findsNothing);
@@ -766,7 +766,7 @@ void main() {
         greaterThanOrEqualTo(4.5),
       );
       expect(_contrast(field.style!.color!, fill), greaterThanOrEqualTo(4.5));
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
     });
   }
@@ -964,12 +964,36 @@ void main() {
 
     await tester.tap(_action(action));
     await _animateOverlay(tester);
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
     expect(find.byType(BottomSheet), findsNothing);
     expect(provider.applied, isEmpty);
     expect(controller.deliveryActionBusy.value, isFalse);
+  });
+
+  testWidgets('the Cancel action is not confused with leaving its sheet', (
+    tester,
+  ) async {
+    final action = _transition('Cancel', 'Cancelled', icon: 'close');
+    final provider = _DeliveryProvider()
+      ..status = 'Pending'
+      ..actions = [action];
+    await pumpForm(tester, provider);
+
+    await tester.tap(_action(action));
+    await _animateOverlay(tester);
+    final sheet = find.byType(BottomSheet);
+    // The title only; the button that leaves the sheet says Close.
+    expect(
+      find.descendant(of: sheet, matching: find.text('Cancel')),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Close'));
+    await tester.pumpAndSettle();
+
+    expect(sheet, findsNothing);
+    expect(provider.applied, isEmpty);
   });
 
   for (final revisionChanged in [false, true]) {

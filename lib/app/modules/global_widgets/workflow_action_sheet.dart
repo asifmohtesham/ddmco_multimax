@@ -219,7 +219,7 @@ class _WorkflowActionSheetState extends State<WorkflowActionSheet> {
             TextButton(
               onPressed: () => Navigator.of(context).maybePop(),
               style: TextButton.styleFrom(foregroundColor: scheme.textMuted),
-              child: const Text('Cancel'),
+              child: const Text('Close'),
             ),
           ],
         ),
