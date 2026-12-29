@@ -72,6 +72,12 @@ All in `lib/app/modules/pos_upload/form/`:
 Tests: `test/widget/pos_upload_stage_track_test.dart`, `packing_forms_test.dart` and the other
 `pos_upload_*_test.dart` files.
 
-## Not verified
+## Checked on a phone
 
-Not yet tried on a phone.
+Pixel 7, 29 December 2026, debug build on the testing server, read only: orders that were Pending,
+In Progress (Delivery Note and Stock Entry), To Deliver, Delivered and Completed; an opened line,
+cases, search, scrolling, sideways swipe, dark mode, and an action's dialog opened and closed.
+
+Not checked on a phone: an action confirmed from the new card, a refused action, an order that is
+Out for Delivery or Cancelled, large text, an iPhone. Widget tests cover actions, refusals and
+large text.

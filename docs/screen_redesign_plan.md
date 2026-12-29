@@ -1,9 +1,8 @@
 # Screen redesign: chosen layouts and Flutter plan
 
 Status: layouts chosen on 27 December 2026; POS Upload changed from Action dock to Stage
-track on 29 December 2026. Steps 0 (shared dock) and 1 (CRM Lead) are in 2.92.0. Step 2
-(POS Upload) is built on branch `claude/pos-upload-stage-track`, not released; the others have not been
-started. In section 3, questions 4 and 7 are settled and the rest are open.
+track on 29 December 2026. Steps 0 (shared dock) and 1 (CRM Lead) are in 2.92.0, step 2
+(POS Upload) is in 2.93.0; the others have not been started. In section 3, questions 4 and 7 are settled and the rest are open.
 
 Six screens were prototyped in Frappe Sketch with three layouts each. The prototypes are
 private (sign in to Sketch as the owner), use made-up data, and are a design reference only:
@@ -58,7 +57,7 @@ scanner yet, so each step below ends with a device check.
 |---|---|---|
 | 0 | Shared bottom dock: **done in 2.92.0** | None |
 | 1 | CRM Lead: **in 2.92.0**, device check left | 0 |
-| 2 | POS Upload: **built**, not released, device check left | None |
+| 2 | POS Upload: **released** in 2.93.0 | None |
 | 3 | Delivery Note | 0, question 5 |
 | 4 | Stock Entry | 0, question 5 |
 | 5 | Packing Slip | 0, question 5, and the fully-packed-row limit fix |
@@ -97,7 +96,7 @@ uses it, and it needs the most new data.
 - **Still to do:** try all three layouts on the Pixel 7 as an ordinary user, against a server.
   2.92.0 was checked with automated tests and rendered screens only.
 
-### Step 2: POS Upload, Stage track (built, not released)
+### Step 2: POS Upload, Stage track (released in 2.93.0)
 
 `pos_upload_form.md` describes what was built and is the document to keep up to date.
 

@@ -1,4 +1,4 @@
-New: choose how a CRM lead looks. Call card, tabs or one timeline, under ⋮ > Change layout or Account > Lead screen. It starts with the call card.
-After a call or WhatsApp chat, save the outcome, a note and the next follow-up in one go.
-Each lead shows its next follow-up, with Done and Move.
-Also in 2.91: Order Progress on POS Upload and Delivery Note, and correct Used and Pending for buckles on Packing Slips.
+New POS Upload form. The top shows how far the order is, with the next step and its buttons below.
+Items lists the quantity in the Delivery Note, in draft slips and packed for each line. Tap a line for details.
+Packing shows the Delivery Note and cases. Tap a case to see its lines.
+If an action is refused, the reason stays on screen until you close it.
