@@ -521,8 +521,10 @@ away and leave the screen to the lines.
 - Not shown for returns, cancelled notes and notes without a POS Upload.
 
 **Two bars per line** (`LineProgressBars`) in place of the status, the percentage circle and
-the packed figures: "390 of 480 in Delivery Note · 81%" and "300 of 480 in Packing Slips ·
-63%". Pills only for problems (Missing, Short by, Over by, Check UOM, Check Buckles, over DN
+the packed figures. Above each bar (`BarCaption`) the document stands on the left and the
+figures on the right: "Delivery Note" and "390 of 480 · 81%", "Packing Slips" and "300 of 480 ·
+63%". Desk names both once in the table's heading; a phone has no heading, as its bars stand
+below each other. "Submitted Packing Slips" when the slips cannot be read. Pills only for problems (Missing, Short by, Over by, Check UOM, Check Buckles, over DN
 Qty) and cases ("Case #2" red, "✓ Case #1" blue; with the quantity when there are several).
 On the Delivery Note a tap on the second bar opens its Packing Slips.
 

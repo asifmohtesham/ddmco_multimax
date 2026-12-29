@@ -131,16 +131,23 @@ void _expectProgress(List<String> says) {
   }
 }
 
+/// The caption of a line's bar.
+Finder _caption(String name, String figures) => find.byWidgetPredicate(
+  (widget) =>
+      widget is BarCaption && widget.name == name && widget.figures == figures,
+);
+
 /// The two bars of each line of [_note] and [_slips], and its cases.
 void _expectLines() {
-  for (final text in [
-    '24 of 24 in Delivery Note · 100%',
-    '24 of 24 in Packing Slips · 100%',
-    '✓ Case #1',
-    '240 of 240 in Delivery Note · 100%',
-    '120 of 240 in Packing Slips · 50%',
-    'Case #2',
+  for (final (name, figures) in [
+    ('Delivery Note', '24 of 24 · 100%'),
+    ('Packing Slips', '24 of 24 · 100%'),
+    ('Delivery Note', '240 of 240 · 100%'),
+    ('Packing Slips', '120 of 240 · 50%'),
   ]) {
+    expect(_caption(name, figures), findsOneWidget, reason: '$name $figures');
+  }
+  for (final text in ['✓ Case #1', 'Case #2']) {
     expect(find.text(text), findsOneWidget, reason: text);
   }
 }
@@ -354,19 +361,31 @@ void main() {
 
         // One line is open at a time.
         await tapLine(tester, 'Wallet');
-        for (final text in [
-          '24 of 24 in Delivery Note · 100%',
-          '24 of 24 in Packing Slips · 100%',
-          '✓ Case #1',
+        for (final (name, figures) in [
+          ('Delivery Note', '24 of 24 · 100%'),
+          ('Packing Slips', '24 of 24 · 100%'),
         ]) {
+          expect(
+            _caption(name, figures),
+            findsOneWidget,
+            reason: '$name $figures',
+          );
+        }
+        for (final text in ['✓ Case #1']) {
           expect(find.text(text), findsOneWidget, reason: text);
         }
         await tapLine(tester, 'Belt');
-        for (final text in [
-          '240 of 240 in Delivery Note · 100%',
-          '120 of 240 in Packing Slips · 50%',
-          'Case #2',
+        for (final (name, figures) in [
+          ('Delivery Note', '240 of 240 · 100%'),
+          ('Packing Slips', '120 of 240 · 50%'),
         ]) {
+          expect(
+            _caption(name, figures),
+            findsOneWidget,
+            reason: '$name $figures',
+          );
+        }
+        for (final text in ['Case #2']) {
           expect(find.text(text), findsOneWidget, reason: text);
         }
         expect(find.byType(LineProgressBars), findsOneWidget);
@@ -442,7 +461,7 @@ void main() {
       );
       await openTab(tester, 'Items 2');
       await tapLine(tester, 'Belt');
-      expect(find.text('0 of 240 in Packing Slips · 0%'), findsOneWidget);
+      expect(_caption('Packing Slips', '0 of 240 · 0%'), findsOneWidget);
     });
 
     testWidgets('lines not on the Delivery Note fold into one row', (
@@ -843,7 +862,12 @@ void main() {
       testWidgets('no warning $name', (tester) async {
         api.existingNote = note;
         await openForm(tester);
-        expect(find.textContaining('in Delivery Note · '), findsNWidgets(2));
+        expect(
+          find.byWidgetPredicate(
+            (widget) => widget is BarCaption && widget.name == 'Delivery Note',
+          ),
+          findsNWidgets(2),
+        );
         expect(find.textContaining('must match'), findsNothing);
       });
     }
@@ -874,7 +898,7 @@ void main() {
       _expectSummary(['24 of 264 packed', '240 not packed']);
       expect(find.textContaining('Case #'), findsNothing);
       expect(
-        find.text('24 of 24 in submitted Packing Slips · 100%'),
+        _caption('Submitted Packing Slips', '24 of 24 · 100%'),
         findsOneWidget,
       );
       expect(find.byType(SnackBar), findsNothing);
@@ -886,7 +910,7 @@ void main() {
       api.existingNote = _note(docstatus: 1);
       await openForm(tester);
       _expectSummary(['24 of 264 packed', '240 not started', '1 Case']);
-      expect(find.text('0 of 240 in Packing Slips · 0%'), findsOneWidget);
+      expect(_caption('Packing Slips', '0 of 240 · 0%'), findsOneWidget);
       expect(find.text('Case #2'), findsNothing);
     });
 

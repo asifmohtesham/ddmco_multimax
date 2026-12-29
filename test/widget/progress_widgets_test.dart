@@ -283,8 +283,10 @@ void main() {
           _bars(24, whole, [_slip('S1', 1, 1, 12), _slip('S2', 0, 2, 6)]),
         ),
         [
-          '24 of 24 in Delivery Note · 100%',
-          '18 of 24 in Packing Slips · 75%',
+          'Delivery Note',
+          '24 of 24 · 100%',
+          'Packing Slips',
+          '18 of 24 · 75%',
           '✓ Case #1 · 12',
           'Case #2 · 6',
         ],
@@ -317,21 +319,26 @@ void main() {
       expect(find.text('✓ Cases #3–5'), findsOneWidget);
       // One that was never packed has nothing to say about packing.
       expect(await texts(tester, _bars(24, whole, [], docstatus: 1)), [
-        '24 of 24 in Delivery Note · 100%',
+        'Delivery Note',
+        '24 of 24 · 100%',
       ]);
     });
 
     testWidgets('problems', (tester) async {
       expect(await texts(tester, _bars(48, whole, [])), [
-        '24 of 48 in Delivery Note · 50%',
+        'Delivery Note',
+        '24 of 48 · 50%',
         'Short by 24',
-        '0 of 48 in Packing Slips · 0%',
+        'Packing Slips',
+        '0 of 48 · 0%',
       ]);
       expect(await texts(tester, _bars(12, whole, [])), contains('Over by 12'));
       expect(await texts(tester, _bars(24, [], [])), [
-        '0 of 24 in Delivery Note · 0%',
+        'Delivery Note',
+        '0 of 24 · 0%',
         'Missing',
-        '0 of 24 in Packing Slips · 0%',
+        'Packing Slips',
+        '0 of 24 · 0%',
       ]);
       expect(
         await texts(tester, _bars(24, whole, [_slip('S1', 0, 1, 36)])),
@@ -339,9 +346,36 @@ void main() {
       );
       expect(
         await texts(tester, _bars(24, whole, null)),
-        contains('0 of 24 in submitted Packing Slips · 0%'),
+        containsAllInOrder(['Submitted Packing Slips', '0 of 24 · 0%']),
       );
     });
+
+    for (final (name, width, scale, oneLine) in [
+      ('one line', 600.0, 1.0, true),
+      ('two lines when there is no room', 300.0, 2.0, false),
+    ]) {
+      testWidgets('captions: $name', (tester) async {
+        await _pump(
+          tester,
+          _bars(1200, [_row('a', 1200)], null),
+          width: width,
+          textScale: scale,
+        );
+        expect(tester.takeException(), isNull);
+        final name = tester.getRect(find.text('Submitted Packing Slips'));
+        final figures = tester.getRect(find.text('0 of 1,200 · 0%'));
+        if (oneLine) {
+          expect(figures.center.dy, moreOrLessEquals(name.center.dy));
+          // Both captions end at the same edge.
+          expect(
+            figures.right,
+            tester.getRect(find.text('1,200 of 1,200 · 100%')).right,
+          );
+        } else {
+          expect(figures.top, greaterThanOrEqualTo(name.bottom));
+        }
+      });
+    }
 
     testWidgets('a cancelled note is grey', (tester) async {
       await _pump(tester, _bars(24, whole, [], docstatus: 2));
@@ -358,13 +392,15 @@ void main() {
 
     testWidgets('straps without buckles', (tester) async {
       final straps = [_row('a', 24, 'Straps')];
-      expect((await texts(tester, _bars(24, straps, []))).take(3), [
-        '12 of 24 in Delivery Note · 50%',
+      expect((await texts(tester, _bars(24, straps, []))).take(4), [
+        'Delivery Note',
+        '12 of 24 · 50%',
         'Check Buckles',
         'Straps without buckles count half.',
       ]);
-      expect((await texts(tester, _bars(48, straps, []))).take(3), [
-        '12 of 48 in Delivery Note · 25%',
+      expect((await texts(tester, _bars(48, straps, []))).take(4), [
+        'Delivery Note',
+        '12 of 48 · 25%',
         'Short by 24',
         'Check Buckles',
       ]);

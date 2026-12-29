@@ -239,6 +239,56 @@ String? overDnQtyText(PackingLine line) => line.unclear || line.overDnQty <= 0
     ? null
     : '${_exact.format(line.overDnQty)} over DN Qty';
 
+/// What stands above a line's bar: the document on the left, how much of the line
+/// is in it on the right. Two lines when the text is large.
+class BarCaption extends StatelessWidget {
+  const BarCaption({
+    super.key,
+    required this.name,
+    this.figures = '',
+    this.opens = false,
+  });
+
+  final String name;
+  final String figures;
+
+  /// Whether a tap opens the document.
+  final bool opens;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = context.scheme.textMuted;
+    final small = Theme.of(context).textTheme.bodySmall;
+    return MergeSemantics(
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    name,
+                    style: small?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                if (opens) Icon(Icons.chevron_right, size: 16, color: muted),
+              ],
+            ),
+            if (figures.isNotEmpty)
+              Text(figures, style: small?.copyWith(color: muted)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// How far one POS Upload line is: a bar for what is in the Delivery Note, red
 /// while the note is a draft and blue once submitted, and one for what is in
 /// Packing Slips, by the state of the slips. Only problems and cases are pills.
@@ -271,25 +321,19 @@ class LineProgressBars extends StatelessWidget {
     final small = theme.textTheme.bodySmall?.copyWith(color: muted);
     const qty = PackingOverview.formatQty;
 
-    String caption(double part, double whole, String where) =>
-        '${qty(part)} of ${qty(whole)} in $where · ${stagePercent(part, whole)}%';
+    String figures(double part, double whole) =>
+        '${qty(part)} of ${qty(whole)} · ${stagePercent(part, whole)}%';
     // [colour] is a status that has the colour wanted.
     Widget pill(String text, String colour) =>
         StatusPill(status: text, colorStatus: colour, wrapLabel: true);
     Widget part(
-      String text,
+      BarCaption caption,
       List<StageFill>? fills,
-      List<Widget> pills, {
-      bool opens = false,
-    }) => Column(
+      List<Widget> pills,
+    ) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(child: Text(text, style: small)),
-            if (opens) Icon(Icons.chevron_right, size: 16, color: muted),
-          ],
-        ),
+        caption,
         if (fills != null) ...[
           const SizedBox(height: 3),
           ProgressBar(fills: fills),
@@ -303,9 +347,12 @@ class LineProgressBars extends StatelessWidget {
     );
 
     final inNote = part(
-      line.unclear
-          ? 'The UOMs do not compare'
-          : caption(line.picked, line.ordered, 'Delivery Note'),
+      BarCaption(
+        name: 'Delivery Note',
+        figures: line.unclear
+            ? 'The UOMs do not compare'
+            : figures(line.picked, line.ordered),
+      ),
       line.unclear
           ? null
           : [
@@ -341,13 +388,11 @@ class LineProgressBars extends StatelessWidget {
     final slips = line.slips;
     final opens = onSlipsTap != null && slips.isNotEmpty;
     Widget inSlips = part(
-      line.unclear
-          ? 'Packing Slips'
-          : caption(
-              onSlips,
-              line.whole,
-              overview.slipsRead ? 'Packing Slips' : 'submitted Packing Slips',
-            ),
+      BarCaption(
+        name: overview.slipsRead ? 'Packing Slips' : 'Submitted Packing Slips',
+        figures: line.unclear ? '' : figures(onSlips, line.whole),
+        opens: opens,
+      ),
       line.unclear
           ? null
           : [
@@ -372,7 +417,6 @@ class LineProgressBars extends StatelessWidget {
           ),
         if (overDnQtyText(line) case final over?) pill(over, 'Draft'),
       ],
-      opens: opens,
     );
     if (opens) {
       inSlips = Tooltip(
