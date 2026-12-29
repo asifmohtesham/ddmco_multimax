@@ -7,7 +7,11 @@ permission changed with it; actions still come from the server
 
 ## What is on the screen
 
-1. **Track:** status, "Step 4 of 7", one part per stage, customer and customer note. A status
+1. **Track:** status, "Step 4 of 7", the stages, customer and customer note. Below 600 px of
+   screen width the stages stand under each other (`OrderSteps`): a mark on a line, the stage and
+   its state or time; a document under way also has its bar and figures. From 600 px (a tablet, or a
+   phone on its side) they are one horizontal track (`OrderTrack`). The line that stays under the
+   header while scrolling is horizontal everywhere. A status
    without a place on the track (Cancelled, or one this app does not know) stands alone as text.
 2. **Notices:** a refused action (red, can be dismissed), "Returned: ..." while the order is To
    Deliver again, a contradiction between status and Delivery Note, and a Delivery Note that is

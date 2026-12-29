@@ -116,7 +116,8 @@ their data. The full Order Progress card stays, but only in the Details tab.
   card says what is missing instead of guessing.
 - **What the old card also says** must stay reachable: each stage's state, percent, quantities,
   cases and time, and "Picked up" or "Not recorded". Built: the Order Progress card in the
-  Details tab. The track itself is not tappable.
+  Details tab. The track itself is not tappable. Since then the track is vertical on a narrow
+  screen and says each stage's state itself (`pos_upload_form.md`).
 - **Items:** a DN / Draft / Packed table in POS line order, with search. Its figures come from
   the same `PackingLine` as the bars. Problem pills (Missing, Short by, Over by, Check UOM,
   Check Buckles, over DN Qty) stay visible on the row. Built: `LineProgressBars`, with its

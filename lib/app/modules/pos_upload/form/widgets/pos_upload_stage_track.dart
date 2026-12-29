@@ -25,12 +25,17 @@ class PosUploadStageTrack extends StatelessWidget {
 
   final PosUploadFormController controller;
 
+  /// From this width, a tablet or a phone on its side, the stages stand next to
+  /// each other; below it, one under the other.
+  static const double wideFrom = 600;
+
   @override
   Widget build(BuildContext context) => Obx(() {
     final upload = controller.posUpload.value;
     if (upload == null) return const SizedBox.shrink();
     final text = Theme.of(context).textTheme;
     final scheme = context.scheme;
+    final wide = MediaQuery.sizeOf(context).width >= wideFrom;
     final progress = _onTrack(controller);
     final note = posUploadCustomerNote(upload);
     return Container(
@@ -63,7 +68,9 @@ class PosUploadStageTrack extends StatelessWidget {
           ),
           if (progress != null) ...[
             const SizedBox(height: AppSpace.s3),
-            OrderTrack(progress: progress),
+            wide
+                ? OrderTrack(progress: progress)
+                : OrderSteps(progress: progress),
           ],
           if (upload.customer.isNotEmpty) ...[
             const SizedBox(height: AppSpace.s3),

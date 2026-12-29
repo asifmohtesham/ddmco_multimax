@@ -161,39 +161,47 @@ void main() {
   for (final brightness in Brightness.values) {
     group(brightness.name, () {
       for (final MapEntry(key: name, value: progress) in states.entries) {
-        testWidgets('$name is readable and fits', (tester) async {
-          for (final (width, scale) in [(360.0, 1.0), (320.0, 2.0)]) {
-            await _pump(
-              tester,
-              OrderProgressCard(progress: progress),
-              brightness: brightness,
-              width: width,
-              textScale: scale,
-            );
-            expect(tester.takeException(), isNull);
-          }
-          final surface = Theme.of(
-            tester.element(find.byType(OrderProgressCard)),
-          ).colorScheme.surface;
-          for (final text in tester.widgetList<RichText>(
-            find.descendant(
-              of: find.byType(OrderProgressCard),
-              matching: find.byType(RichText),
-            ),
-          )) {
-            text.text.visitChildren((span) {
-              final ink = span.style?.color;
-              if (span is TextSpan && span.text != null && ink != null) {
-                expect(
-                  _contrast(ink, surface),
-                  greaterThanOrEqualTo(4.5),
-                  reason: '"${span.text}"',
-                );
-              }
-              return true;
-            });
-          }
-        });
+        for (final (kind, widget) in [
+          ('card', OrderProgressCard(progress: progress)),
+          ('steps', OrderSteps(progress: progress)),
+        ])
+          testWidgets('$name is readable and fits, $kind', (tester) async {
+            final shown = find.byWidget(widget);
+            for (final (width, scale) in [(360.0, 1.0), (320.0, 2.0)]) {
+              await _pump(
+                tester,
+                widget,
+                brightness: brightness,
+                width: width,
+                textScale: scale,
+              );
+              expect(tester.takeException(), isNull);
+            }
+            final surface = Theme.of(tester.element(shown)).colorScheme.surface;
+            for (final text in tester.widgetList<RichText>(
+              find.descendant(
+                of: shown,
+                matching: find.byWidgetPredicate(
+                  // Not the marks: their icons say nothing the text does not.
+                  (widget) =>
+                      widget is RichText &&
+                      widget.text.style?.fontFamily != 'MaterialIcons',
+                ),
+              ),
+            )) {
+              text.text.visitChildren((span) {
+                final ink = span.style?.color;
+                if (span is TextSpan && span.text != null && ink != null) {
+                  expect(
+                    _contrast(ink, surface),
+                    greaterThanOrEqualTo(4.5),
+                    reason: '"${span.text}"',
+                  );
+                }
+                return true;
+              });
+            }
+          });
       }
 
       testWidgets('a line fits a narrow screen with large text', (
@@ -249,6 +257,48 @@ void main() {
       [(AppColors.blue500, 31), (AppColors.red500, 7), (track, 62)],
       for (var i = 0; i < 4; i++) [(track, 100)],
     ]);
+  });
+
+  testWidgets('the steps of an order in the making', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, OrderSteps(progress: states['draft']!));
+    expect(_texts<OrderSteps>(tester), [
+      'Pending',
+      '1 Dec 09:05',
+      'Delivery Note',
+      'In Progress · 62%',
+      '960 of 1,560',
+      'Packing',
+      'Draft · 38%',
+      '600 of 1,560 · 480 submitted · 31% · 2 cases',
+      'To Deliver',
+      'Out for Delivery',
+      'Delivered',
+      'Completed',
+    ]);
+    // A bar only where something is under way.
+    expect(_fills(tester), [
+      [(AppColors.red500, 62), (AppColors.gray200, 38)],
+      [(AppColors.blue500, 31), (AppColors.red500, 7), (AppColors.gray200, 62)],
+    ]);
+    for (final label in [
+      'Done\nPending\n1 Dec 09:05',
+      'Under way\nDelivery Note\nIn Progress · 62%\n960 of 1,560',
+      'Not started\nTo Deliver',
+    ]) {
+      expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('the steps of a finished order', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, OrderSteps(progress: states['completed']!));
+    // Nothing is under way, so no bar, and the last mark is a tick.
+    expect(find.bySemanticsLabel('Done\nCompleted'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Under way')), findsNothing);
+    expect(find.byType(ProgressBar), findsNothing);
+    semantics.dispose();
   });
 
   testWidgets('a contradiction is a warning, not a next step', (tester) async {

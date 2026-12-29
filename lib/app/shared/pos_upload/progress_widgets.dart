@@ -82,6 +82,150 @@ class OrderTrack extends StatelessWidget {
   );
 }
 
+/// The stages of the order below each other, for a narrow screen: a mark on a
+/// line, the stage and its state or time. A document that is under way also has
+/// its bar and its figures. [OrderTrack] is the same on a wide one.
+class OrderSteps extends StatelessWidget {
+  const OrderSteps({super.key, required this.progress});
+
+  final OrderProgress progress;
+
+  static const double _mark = 18;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final (index, stage) in progress.stages.indexed)
+        _step(context, stage, last: index == progress.stages.length - 1),
+    ],
+  );
+
+  Widget _step(BuildContext context, OrderStage stage, {required bool last}) {
+    final theme = Theme.of(context);
+    final scheme = context.scheme;
+    final small = theme.textTheme.bodySmall?.copyWith(color: scheme.textMuted);
+    // Nothing follows the last stage: there the order is finished.
+    final done = stage.done || (last && stage.current);
+    final underWay = !done && (stage.current || stage.reached);
+    final details = stage.details.join(' · ');
+    // Without a state it is a time, or a word such as "Picked up".
+    final brief = stage.state.isEmpty ? details : stage.state;
+    final figures = underWay && stage.state.isNotEmpty;
+    final line =
+        MediaQuery.textScalerOf(context).scale(small?.fontSize ?? 12) *
+        (small?.height ?? 1.4);
+    return MergeSemantics(
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: _mark,
+              child: Column(
+                children: [
+                  // Level with the first line of the text.
+                  SizedBox(height: ((line - _mark) / 2).clamp(0, _mark)),
+                  _markOf(context, stage, done: done, underWay: underWay),
+                  if (!last)
+                    Expanded(
+                      child: Container(
+                        width: 2,
+                        color: stage.done ? _fill(stage.colour) : scheme.border,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: last ? 0 : 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: 12,
+                        children: [
+                          Text(
+                            stage.name,
+                            style: small?.copyWith(
+                              color: done || underWay
+                                  ? scheme.text
+                                  : scheme.textMuted,
+                              fontWeight: stage.current
+                                  ? FontWeight.w700
+                                  : null,
+                            ),
+                          ),
+                          if (brief.isNotEmpty)
+                            Text(
+                              brief,
+                              style: stage.state.isEmpty
+                                  ? small
+                                  : small?.copyWith(
+                                      color: stageInk(context, stage.colour),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (figures && stage.fills.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      ProgressBar(fills: stage.fills),
+                    ],
+                    if (figures && details.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(details, style: small),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _markOf(
+    BuildContext context,
+    OrderStage stage, {
+    required bool done,
+    required bool underWay,
+  }) {
+    final colour = done || underWay
+        ? _fill(stage.colour)
+        : context.scheme.textSubtle;
+    return Semantics(
+      label: stage.skipped
+          ? 'Skipped'
+          : done
+          ? 'Done'
+          : underWay
+          ? 'Under way'
+          : 'Not started',
+      child: Container(
+        width: _mark,
+        height: _mark,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: done && !stage.skipped ? colour : null,
+          border: Border.all(color: colour, width: underWay ? 5 : 2),
+        ),
+        child: stage.skipped
+            ? Icon(Icons.remove, size: 12, color: context.scheme.textMuted)
+            : done
+            ? const Icon(Icons.check, size: 12, color: Colors.white)
+            : null,
+      ),
+    );
+  }
+}
+
 /// How far the whole order is: a bar with one part per stage, a row for every
 /// stage that has something to say, and what comes next. The narrow layout of
 /// the Desk forms. Used by the POS Upload and the Delivery Note form.

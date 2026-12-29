@@ -404,7 +404,13 @@ void main() {
       expect(tester.takeException(), isNull);
       // The figures go under the name.
       final belt = find.text('Belt', skipOffstage: false);
+      await tester.scrollUntilVisible(
+        belt,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.ensureVisible(belt);
+      await tester.pumpAndSettle();
       await tapLine(tester, 'Belt');
       expect(find.text('Draft '), findsWidgets);
       expect(tester.takeException(), isNull);

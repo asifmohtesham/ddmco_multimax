@@ -193,7 +193,12 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: track, matching: find.byType(OrderTrack)),
+        find.descendant(
+          of: track,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is OrderTrack || widget is OrderSteps,
+          ),
+        ),
         findsNothing,
       );
       expect(find.textContaining('Step '), findsNothing);
@@ -201,6 +206,30 @@ void main() {
         inCard(find.text(status == 'Cancelled' ? 'Status' : 'Next step')),
         findsOneWidget,
       );
+    });
+  }
+
+  for (final (name, size, wide) in [
+    ('a phone', const Size(412, 915), false),
+    ('just below the limit', const Size(599, 900), false),
+    ('a small tablet', const Size(600, 960), true),
+    ('a tablet on its side', const Size(1280, 800), true),
+    ('a phone on its side', const Size(915, 412), true),
+  ]) {
+    testWidgets('the stages on $name', (tester) async {
+      await pumpForm(tester, size: size);
+      Finder inTrack(Type type) => find.descendant(
+        of: find.byType(PosUploadStageTrack),
+        matching: find.byType(type),
+      );
+      expect(inTrack(OrderTrack), wide ? findsOneWidget : findsNothing);
+      expect(inTrack(OrderSteps), wide ? findsNothing : findsOneWidget);
+      expect(find.text('Step 4 of 7'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      // The line under the header is the same everywhere.
+      await scrollTo(tester, 900);
+      expect(inBar(find.byType(OrderTrack)), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   }
 
@@ -340,6 +369,7 @@ void main() {
   testWidgets('no lines, and a document that cannot be read', (tester) async {
     provider.lines = 0;
     await pumpForm(tester);
+    await scrollTo(tester, 200);
     expect(find.text('No items'), findsOneWidget);
     Get.back<void>();
     await tester.pumpAndSettle();
