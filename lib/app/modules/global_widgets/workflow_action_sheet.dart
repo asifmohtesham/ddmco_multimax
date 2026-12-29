@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/workflow_action.dart';
+import 'package:multimax/app/modules/global_widgets/link_field_widget.dart';
+import 'package:multimax/app/modules/global_widgets/link_search_sheet.dart';
 
 /// Confirms a workflow [action] and collects its inputs, drawn from the
 /// server's description of the action (see [WorkflowAction]). With no
@@ -55,6 +58,9 @@ class _WorkflowActionSheetState extends State<WorkflowActionSheet> {
   final _text = <String, TextEditingController>{};
   final _choice = <String, String?>{};
 
+  /// What each Link field shows: the label of its choice, not the ID.
+  final _linkText = <String, TextEditingController>{};
+
   List<WorkflowActionInput> get _inputs => widget.action.inputs;
 
   @override
@@ -77,18 +83,60 @@ class _WorkflowActionSheetState extends State<WorkflowActionSheet> {
         case WorkflowInputType.link:
           final loaded = widget.options[input.fieldname];
           final value = loaded?.defaultValue;
-          _choice[input.fieldname] = loaded?.contains(value) == true
-              ? value
-              : null;
+          final chosen = loaded?.contains(value) == true ? value : null;
+          _choice[input.fieldname] = chosen;
+          _linkText[input.fieldname] = TextEditingController(
+            text: chosen == null ? '' : _linkLabel(input, chosen),
+          );
       }
     }
   }
 
   void _changed() => setState(() {});
 
+  String _linkLabel(WorkflowActionInput input, String value) {
+    for (final option in widget.options[input.fieldname]?.options ?? const []) {
+      if (option.value == value) return option.label;
+    }
+    return value;
+  }
+
+  void _setLink(WorkflowActionInput input, String? value) {
+    if (!mounted) return;
+    setState(() {
+      _choice[input.fieldname] = value;
+      _linkText[input.fieldname]!.text = value == null
+          ? ''
+          : _linkLabel(input, value);
+    });
+  }
+
+  /// The search sheet every Link field of the app opens. It searches the
+  /// loaded choices, by name and by ID: the server already limited them.
+  void _pickLink(WorkflowActionInput input, List<WorkflowInputOption> choices) {
+    Get.bottomSheet<void>(
+      LinkSearchSheet(
+        title: 'Select ${input.label}',
+        onSearch: (query) async {
+          final text = query.trim().toLowerCase();
+          return [
+            for (final option in choices)
+              if (option.label.toLowerCase().contains(text) ||
+                  option.value.toLowerCase().contains(text))
+                option.value,
+          ];
+        },
+        titleOf: (value) => _linkLabel(input, value),
+        subtitleOf: (value) => _linkLabel(input, value) == value ? null : value,
+        onSelected: (value) => _setLink(input, value),
+      ),
+      isScrollControlled: true,
+    );
+  }
+
   @override
   void dispose() {
-    for (final controller in _text.values) {
+    for (final controller in [..._text.values, ..._linkText.values]) {
       controller.dispose();
     }
     super.dispose();
@@ -187,7 +235,25 @@ class _WorkflowActionSheetState extends State<WorkflowActionSheet> {
               style: muted,
             );
           }
-          return dropdown(input, choices);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LinkFieldWidget(
+                key: ValueKey('workflow-input-${input.fieldname}'),
+                controller: _linkText[input.fieldname]!,
+                labelText: input.label,
+                hintText: 'Select ${input.label}',
+                prefixIcon: Icons.search,
+                onTap: () => _pickLink(input, choices),
+                onClear: input.required ? null : () => _setLink(input, null),
+              ),
+              if (input.description != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, left: 12),
+                  child: Text(input.description!, style: muted),
+                ),
+            ],
+          );
       }
     }
 

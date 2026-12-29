@@ -16,7 +16,8 @@ permission changed with it; actions still come from the server
 2. **Notices:** a refused action (red, can be dismissed), "Returned: ..." while the order is To
    Deliver again, a contradiction between status and Delivery Note, and a Delivery Note that is
    ambiguous or cannot be read.
-3. **Next step card** (titled "Status" once Completed or Cancelled) with every action the server
+3. **Next step card** (titled "Status" once Completed or Cancelled; from To Deliver on, its title is the status
+   itself, word for word) with every action the server
    offers. "Try again" when they could not be loaded, "Open Delivery Note" while it is being
    prepared, "Change status" (opens Details) on a site without the workflow.
    While the Delivery Note or its slips are loading or cannot be read the card says so and

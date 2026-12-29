@@ -46,9 +46,7 @@ WorkflowAction? primaryDeliveryAction(Iterable<WorkflowAction> actions) =>
       'Submit the Stock Entry',
     'In Progress' when next.isNotEmpty =>
       '${next[0].toUpperCase()}${next.substring(1)}',
-    'To Deliver' when primary != null => 'Ready to deliver',
-    'To Deliver' => 'Waiting for dispatch',
-    'Out for Delivery' => 'On the way',
+    // From here the title is the status itself, never other words for it.
     _ => status,
   };
   final closed = status == 'Completed' || status == 'Cancelled';

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:multimax/app/core/widgets/sheet_status_bar_gap.dart';
 import 'package:multimax/app/data/providers/api_provider.dart';
 
 /// Debounced search-as-you-type picker over a Link doctype's names.
@@ -28,6 +29,10 @@ class LinkSearchSheet extends StatefulWidget {
   final ValueChanged<String> onSelected;
   final String hintText;
 
+  /// What a listed value reads as, when the value itself is an opaque ID.
+  /// Null shows the value.
+  final String Function(String value)? titleOf;
+
   /// A second line for a listed value, such as its title. Null shows none.
   final String? Function(String value)? subtitleOf;
   const LinkSearchSheet({
@@ -36,6 +41,7 @@ class LinkSearchSheet extends StatefulWidget {
     required this.onSearch,
     required this.onSelected,
     this.hintText = 'Search...',
+    this.titleOf,
     this.subtitleOf,
   });
 
@@ -82,6 +88,8 @@ class _LinkSearchSheetState extends State<LinkSearchSheet> {
     final cs = Theme.of(context).colorScheme;
     return Container(
       height: MediaQuery.of(context).size.height * 0.7,
+      // The keyboard pushes the sheet up; keep its title below the status bar.
+      margin: EdgeInsets.only(top: sheetStatusBarInset(context)),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: cs.surface,
@@ -118,7 +126,7 @@ class _LinkSearchSheetState extends State<LinkSearchSheet> {
                             final value = _options[i];
                             final subtitle = widget.subtitleOf?.call(value);
                             return ListTile(
-                              title: Text(value),
+                              title: Text(widget.titleOf?.call(value) ?? value),
                               subtitle:
                                   subtitle == null ? null : Text(subtitle),
                               onTap: () {

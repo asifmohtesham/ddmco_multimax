@@ -85,6 +85,7 @@ Shared form components (used across modules) live in `lib/app/modules/global_wid
 - `DocTypeListHeader` — standard AppBar for list screens; see `docs/app_bar_conventions.md`
 - `ItemSheet` — bottom-sheet for inline item selection within form screens
 - `RackField` / `SharedRackField` — warehouse rack picker (universal delegate pattern)
+- `LinkFieldWidget` + `showLinkSearchSheet` / `LinkSearchSheet` — every field of type `Link` is this field and opens the bottom sheet with search, never a dropdown. When the value is an opaque ID, show its title first and the ID below (`titleOf`, `subtitleOf`). A dropdown is for `Select` only
 - `DocTypeGuard` — wraps a widget and hides it when the user lacks access to a DocType
 - `DocumentPrintButton` / `startDocumentPrint` — print any DocType through the ERP's print formats (server-chosen formats, Role Permission Manager decides who may print); see `docs/document_printing.md`
 - `AsyncIconButton` / `AsyncFilledButton` — action controls that bake in spinner + disabled state + repaint-safe loading feedback (see Async feedback below)
@@ -118,6 +119,12 @@ Never hardcode surface or ink colours — they break in the other theme mode. Th
 - **Status colours as text**: use the `AppColors` ramp — x700 in light mode, x300 in dark (`isDark ? AppColors.orange300 : AppColors.orange700`). The x500 bases and material shades (`green.shade600`, `amber.shade700`) fall below 4.5:1 on light surfaces.
 - **Status tints**: fill = `x500.withValues(alpha: 0.13)` over the surface, border ≈ alpha 0.35 — the StatusPill convention. Never pastel `shade50` fills (light islands in dark mode).
 - **Filled buttons/snackbars on status colours**: fill with x700 + white foreground (all ≥4.9:1). White-on-`orange.shade700` is 2.9:1; white-on-`amber.shade700` is 1.75:1.
+
+## Status wording
+
+A title, label or step that names a document's status uses the status exactly as the server has it
+(`To Deliver`, not "Ready to deliver"; `Out for Delivery`, not "On the way"). An instruction for
+what to do next ("Prepare the Delivery Note") is not a status and keeps its own words.
 
 ## Versioning
 

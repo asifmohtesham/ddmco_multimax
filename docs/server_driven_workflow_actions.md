@@ -48,6 +48,10 @@ gets one transition row per role from Frappe; fill both rows the same way.
 | `filters` | Link: filters for the standard Link search. |
 | `options_method` | Link: a method returning `{options: [{value, label}], default}`. The app calls it only if it is in `PosUploadProvider.optionMethods` (today `pos_upload_delivery_drivers`, a site method the app already called; CLAUDE.md forbids new ones). Any other name falls back to the standard Link search, without a default. |
 
+A `Link` input is the app's standard Link field: a tap opens the bottom sheet with search, which
+lists the name with the ID below and finds either. It searches the choices already loaded; the
+standard Link search loads at most 200. A `Select` input is a dropdown.
+
 ## What the app calls
 
 All standard frappe methods, on v15 and v16:

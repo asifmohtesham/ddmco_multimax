@@ -13,6 +13,8 @@ import 'package:multimax/app/data/providers/customer_provider.dart';
 import 'package:multimax/app/data/providers/pos_upload_provider.dart';
 import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/modules/global_widgets/async_action_buttons.dart';
+import 'package:multimax/app/modules/global_widgets/link_field_widget.dart';
+import 'package:multimax/app/modules/global_widgets/link_search_sheet.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_binding.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
@@ -304,7 +306,41 @@ Finder _dropdown(String fieldname) => find.descendant(
   matching: find.byType(DropdownButton<String>),
 );
 
-final _driver = _dropdown('pos_delivery_driver');
+/// The standard Link field of the driver input, and the name it shows.
+final _driver = find.byKey(
+  const ValueKey('workflow-input-pos_delivery_driver'),
+);
+String _driverShown(WidgetTester tester) =>
+    tester.widget<LinkFieldWidget>(_driver).controller.text;
+
+Finder _driverRow(String name) => find.descendant(
+  of: find.byType(LinkSearchSheet),
+  matching: find.widgetWithText(ListTile, name),
+);
+
+/// Opens the search sheet, types [query] and picks [name].
+Future<void> _pickDriver(
+  WidgetTester tester,
+  String name, {
+  String query = '',
+}) async {
+  await tester.tap(_driver);
+  await _animateOverlay(tester);
+  if (query.isNotEmpty) {
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(LinkSearchSheet),
+        matching: find.byType(TextField),
+      ),
+      query,
+    );
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+  }
+  await tester.tap(_driverRow(name));
+  await _animateOverlay(tester);
+}
+
 final _reason = _dropdown('pos_delivery_reason');
 
 Finder _action(WorkflowAction action) => find.byWidgetPredicate(
@@ -493,15 +529,11 @@ void main() {
 
     await tester.tap(_action(_deliveryReturn));
     await _animateOverlay(tester);
-    final driver = _driver;
-    expect(tester.widget<DropdownButton<String>>(driver).value, 'DRV-1');
+    expect(_driverShown(tester), 'Driver One');
     expect(tester.widget<FilledButton>(_confirm).onPressed, isNull);
 
-    await tester.tap(driver);
-    await _animateOverlay(tester);
-    await tester.tap(find.text('Driver Two').last);
-    await _animateOverlay(tester);
-    expect(tester.widget<DropdownButton<String>>(driver).value, 'DRV-2');
+    await _pickDriver(tester, 'Driver Two');
+    expect(_driverShown(tester), 'Driver Two');
     expect(tester.widget<FilledButton>(_confirm).onPressed, isNull);
 
     await tester.tap(_reason);
@@ -515,6 +547,79 @@ void main() {
     expect(action, _deliveryReturn);
     expect(selection['pos_delivery_driver'], 'DRV-2');
     expect(selection['pos_delivery_reason'], 'Rejected');
+  });
+
+  testWidgets('Driver is a Link field with a searchable sheet', (tester) async {
+    final provider = _DeliveryProvider();
+    await pumpForm(tester, provider);
+
+    await tester.ensureVisible(_action(_delivered));
+    await tester.tap(_action(_delivered));
+    await _animateOverlay(tester);
+    await tester.tap(_driver);
+    await _animateOverlay(tester);
+    expect(
+      find.descendant(
+        of: find.byType(LinkSearchSheet),
+        matching: find.text('Select Driver'),
+      ),
+      findsOneWidget,
+    );
+    // The name first, its ID below.
+    expect(_driverRow('Driver One'), findsOneWidget);
+    expect(_driverRow('DRV-1'), findsOneWidget);
+    final search = find.descendant(
+      of: find.byType(LinkSearchSheet),
+      matching: find.byType(TextField),
+    );
+    for (final (query, found) in [
+      ('two', true),
+      ('drv-2', true),
+      ('nobody', false),
+    ]) {
+      await tester.enterText(search, query);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      expect(_driverRow('Driver One'), findsNothing);
+      expect(_driverRow('Driver Two'), found ? findsOneWidget : findsNothing);
+      expect(find.text('No matches'), found ? findsNothing : findsOneWidget);
+    }
+
+    // Leaving the search keeps the driver.
+    Navigator.of(tester.element(search)).pop();
+    await _animateOverlay(tester);
+    expect(_driverShown(tester), 'Driver One');
+
+    await _pickDriver(tester, 'Driver Two', query: 'two');
+    expect(_driverShown(tester), 'Driver Two');
+    await tester.tap(_confirm);
+    await tester.pumpAndSettle();
+    expect(provider.applied.single.$2['pos_delivery_driver'], 'DRV-2');
+  });
+
+  testWidgets('the driver search stays below the status bar with a keyboard', (
+    tester,
+  ) async {
+    await pumpForm(tester, _DeliveryProvider());
+    tester.view.padding = const FakeViewPadding(top: 90);
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: tester.view.physicalSize.height * 0.45,
+    );
+    addTearDown(tester.view.reset);
+
+    await tester.ensureVisible(_action(_delivered));
+    await tester.tap(_action(_delivered));
+    await _animateOverlay(tester);
+    await tester.tap(_driver);
+    await _animateOverlay(tester);
+    final title = find.descendant(
+      of: find.byType(LinkSearchSheet),
+      matching: find.text('Select Driver'),
+    );
+    expect(
+      tester.getTopLeft(title).dy,
+      greaterThanOrEqualTo(90 / tester.view.devicePixelRatio),
+    );
   });
 
   testWidgets('dismissing a driver sheet sends no action', (tester) async {
@@ -1013,10 +1118,7 @@ void main() {
 
         await tester.tap(_action(action));
         await _animateOverlay(tester);
-        await tester.tap(_driver);
-        await _animateOverlay(tester);
-        await tester.tap(find.text('Driver Two').last);
-        await _animateOverlay(tester);
+        await _pickDriver(tester, 'Driver Two');
 
         if (revisionChanged) {
           provider.modified = '2026-11-25 19:20:12.654321';
@@ -1245,26 +1347,22 @@ void main() {
         _contrast(title.style!.color!, sheetFill),
         greaterThanOrEqualTo(4.5),
       );
-      final select = tester.widget<DropdownButton<String>>(_driver);
-      expect(
-        _contrast(select.style!.color!, select.dropdownColor!),
-        greaterThanOrEqualTo(4.5),
+      final driverText = tester.widget<EditableText>(
+        find.descendant(of: _driver, matching: find.byType(EditableText)),
       );
-      final field = tester.widget<InputDecorator>(
-        find.descendant(
-          of: sheet,
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is InputDecorator &&
-                widget.decoration.labelText == 'Driver',
-          ),
-        ),
-      );
+      final driverFill =
+          tester
+              .widget<InputDecorator>(
+                find.descendant(
+                  of: _driver,
+                  matching: find.byType(InputDecorator),
+                ),
+              )
+              .decoration
+              .fillColor ??
+          sheetFill;
       expect(
-        _contrast(
-          field.decoration.labelStyle!.color!,
-          field.decoration.fillColor!,
-        ),
+        _contrast(driverText.style.color!, driverFill),
         greaterThanOrEqualTo(4.5),
       );
 

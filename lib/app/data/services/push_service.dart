@@ -31,7 +31,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 const String kPushChannelId = 'pos_delivery';
 const String _kPushChannelName = 'POS delivery';
 const String _kPushChannelDescription =
-    'POS Upload delivery updates: ready to dispatch, delivered, returned, overdue';
+    'POS Upload delivery updates: To Deliver, Delivered, returned, overdue';
 
 /// Channel for the server's backup alerts, so muting one kind keeps the other.
 const String kBackupChannelId = 'backups';
