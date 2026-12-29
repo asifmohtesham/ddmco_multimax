@@ -69,6 +69,9 @@ Notes:
 > **Exception: POS Upload.** Its form is one `CustomScrollView` with a track and a card above
 > pinned tabs, not a `NestedScrollView` with a `TabBarView`. See `pos_upload_form.md`.
 
+> **Exception: Packing Slip.** No tabs: one `CustomScrollView` under a compact header, with the
+> Details in the ⋮ menu and Save beside the scan field in a dock. See `packing_slip_form.md`.
+
 ---
 
 ## 3. Tab controller — `DefaultTabController` vs explicit

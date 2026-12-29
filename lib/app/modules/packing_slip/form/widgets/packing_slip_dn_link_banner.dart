@@ -47,12 +47,14 @@ class PackingSlipDnLinkBanner extends StatelessWidget {
         children: [
           Icon(Icons.check_circle, size: 16, color: greenInk),
           const SizedBox(width: 8),
-          Text(
-            'All items linked to Delivery Note',
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: greenInk),
+          Expanded(
+            child: Text(
+              'All items linked to Delivery Note',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: greenInk),
+            ),
           ),
         ],
       ),

@@ -32,6 +32,10 @@ class BarcodeInputWidget extends StatefulWidget {
   final String? activeRoute;
   final bool isEmbedded;
 
+  /// Only the field, for a parent such as `FormBottomDock` that has its own
+  /// surface, padding and room for the navigation bar.
+  final bool isDocked;
+
   /// Extra controls shown before the camera and send buttons, on every
   /// platform.
   final List<Widget> trailingActions;
@@ -46,6 +50,7 @@ class BarcodeInputWidget extends StatefulWidget {
     this.hintText = 'Scan or enter barcode',
     this.activeRoute,
     this.isEmbedded = false,
+    this.isDocked = false,
     this.trailingActions = const [],
   });
 
@@ -147,13 +152,13 @@ class _BarcodeInputWidgetState extends State<BarcodeInputWidget> {
     );
 
     return Container(
-      padding: const EdgeInsets.all(16.0),
-      decoration: decoration,
+      padding: widget.isDocked ? null : const EdgeInsets.all(16.0),
+      decoration: widget.isDocked ? null : decoration,
       child: SafeArea(
         top: false,
         left: false,
         right: false,
-        bottom: !widget.isEmbedded,
+        bottom: !widget.isEmbedded && !widget.isDocked,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

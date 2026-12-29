@@ -2,8 +2,9 @@
 
 Status: layouts chosen on 27 December 2026; POS Upload changed from Action dock to Stage
 track on 29 December 2026. Steps 0 (shared dock) and 1 (CRM Lead) are in 2.92.0, step 2
-(POS Upload) is in 2.93.0; the others have not been started. In section 3, questions 4 and 7
-are settled and the rest are open.
+(POS Upload) is in 2.93.0, and step 5 (Packing Slip) is built but not released; the others have
+not been started. In section 3, questions 4 and 7 are settled, 5 is settled for Packing Slip, and
+the rest are open.
 
 Six screens were prototyped in Frappe Sketch with three layouts each. The prototypes are
 private (sign in to Sketch as the owner), use made-up data, and are a design reference only:
@@ -22,7 +23,8 @@ they are Vue, so nothing is copied into the app.
 
 The layouts were chosen on the prototype sessions' recommendations, except Stage track, which
 the user chose over the recommended Action dock. The CRM Lead form in 2.92.0 has all three of its
-layouts, with Call card as the default. Of the six, only Stage track has been tried on a phone,
+layouts, with Call card as the default. The Packing Slip form has Case and rest as the default and
+Checklist beside it, as the user asked on 29 December 2026. Of the six, only Stage track has been tried on a phone,
 and none with a scanner, so each step below ends with a device check.
 
 ## 2. Rules for every step
@@ -48,7 +50,7 @@ and none with a scanner, so each step below ends with a device check.
 | 2 | May a Packing Slip be submitted in the app? The form has no Submit today. | Nothing; same | No, until question 1 is a yes |
 | 3 | The backup card is always first on Home (`backup_monitor.md`). Do next puts a failed backup in the work list and a healthy one near the bottom. | Home | Failed: first row under Now. Healthy: card lower down |
 | 4 | Does Call card apply to deals too? Leads and deals share `CrmRecordFormScreen`. | Nothing now | **Settled by 2.92.0: leads only.** Deals keep the tabs |
-| 5 | Do forms without a Details tab become the standard? `doctype_form_view_conventions.md` prescribes Details and Items tabs. | Delivery Note, Packing Slip, Stock Entry | Yes for these three (POS Upload keeps its Details tab); update that document in the first of them |
+| 5 | Do forms without a Details tab become the standard? `doctype_form_view_conventions.md` prescribes Details and Items tabs. | Delivery Note, Packing Slip, Stock Entry | Yes for these three (POS Upload keeps its Details tab); update that document in the first of them. **Done for Packing Slip:** Details are in its ⋮ menu |
 | 6 | Do `Quick Create` columns and manager-first ordering go? Do next replaces both. | Home | Yes |
 | 7 | Does POS Upload get a slim pinned bar and a progress track that shrinks on scroll? Without them the next action scrolls away and the list starts low. Both are in the prototype since 29 December 2026. | Nothing now | **Agreed on 29 December 2026: yes** |
 
@@ -61,12 +63,13 @@ and none with a scanner, so each step below ends with a device check.
 | 2 | POS Upload: **in 2.93.0**, part of the device check left | None |
 | 3 | Delivery Note | 0, question 5 |
 | 4 | Stock Entry | 0, question 5 |
-| 5 | Packing Slip | 0, question 5 (the fully-packed-row limit fix is in 2.90.1) |
+| 5 | Packing Slip: **built, not released**, device check left | None |
 | 6 | Home | Questions 3 and 6 |
 
 CRM went first because it is self-contained and newly released, so habits were not set.
 POS Upload came second: it mostly rearranged actions and rows that already existed. The scanning
-forms are next, with Packing Slip last because it adds case switching. Home is last: everybody
+forms are next. Packing Slip was meant to be the last of them because it adds case switching, but
+the user asked for it first. Home is last: everybody
 uses it, and it needs the most new data.
 
 ## 5. Plan per screen
@@ -76,10 +79,10 @@ uses it, and it needs the most new data.
 - `FormBottomDock` in `lib/app/modules/global_widgets/form_bottom_dock.dart`: surface fill, top
   border, and room for the keyboard and the system navigation bar. Give it to
   `Scaffold.bottomNavigationBar`. It takes one `child`; all CRM lead layouts use it.
-- **Left for the first scanning form that uses it:** the message row and the scan field go
-  inside `child`. Reuse `BarcodeInputWidget`; do not write a second scan field.
-- **Tests:** the CRM lead tests cover light, dark and large text. The dock has no test of its
-  own for an open keyboard or the navigation bar inset: add one with the first scanning form.
+- **With a scan field:** put `BarcodeInputWidget(isDocked: true)` inside `child`, as
+  `PackingSlipDock` does; do not write a second scan field.
+- **Tests:** the CRM lead tests cover light, dark and large text; `packing_slip_layouts_test.dart`
+  covers an open keyboard and the navigation bar inset.
 
 ### Step 1: CRM Lead (in 2.92.0, device check left)
 
@@ -191,7 +194,11 @@ their data. The full Order Progress card stays, but only in the Details tab.
 - **Tests:** every entry type, rack scan order, same rack refused, no stock, narrow screens
   and large text, where two lanes are tightest.
 
-### Step 5: Packing Slip, Case and rest
+### Step 5: Packing Slip, Case and rest and Checklist (built, device check left)
+
+Both layouts are built, with a per-user choice, and with case switching in the same step.
+`packing_slip_form.md` describes them and is the document to keep up to date. The rest of this
+step is the plan they were built from. Share is not on the form: it had no share button before.
 
 - **Layout:** the open case on top, "Still to pack" tiles below, scan field and Save docked.
 - **Files:** `packing_slip/form/packing_slip_form_screen.dart`, its `widgets/`, and

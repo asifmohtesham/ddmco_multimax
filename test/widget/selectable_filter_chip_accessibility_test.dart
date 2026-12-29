@@ -33,6 +33,7 @@ import 'package:multimax/app/modules/item/form/item_form_screen.dart';
 import 'package:multimax/app/modules/item/form/item_tab_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_screen.dart';
+import 'package:multimax/app/modules/packing_slip/form/packing_slip_layout.dart';
 import 'package:multimax/app/modules/pos_upload/pos_upload_controller.dart';
 import 'package:multimax/app/modules/pos_upload/pos_upload_open_age.dart';
 import 'package:multimax/app/modules/pos_upload/pos_upload_screen.dart';
@@ -159,6 +160,7 @@ class _PackingSlip extends PackingSlipFormController {
     });
     linkedDeliveryNote.value = _note();
     itemFilter.value = 'All';
+    layout.value = PackingSlipLayout.checklist;
     isLoading.value = false;
   }
 
@@ -575,8 +577,10 @@ void main() {
           arguments: {'name': 'FIXTURE', 'mode': 'view'},
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Items'));
-        await tester.pumpAndSettle();
+        if (route == '/note') {
+          await tester.tap(find.text('Items'));
+          await tester.pumpAndSettle();
+        }
         final selections = route == '/note'
             ? delivery.selections
             : packing.selections;

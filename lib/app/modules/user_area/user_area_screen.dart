@@ -8,6 +8,7 @@ import 'package:multimax/app/data/providers/crm_provider.dart';
 import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/data/services/permission_service.dart';
 import 'package:multimax/app/modules/crm/lead/form/crm_lead_layout.dart';
+import 'package:multimax/app/modules/packing_slip/form/packing_slip_layout.dart';
 import 'package:multimax/app/modules/global_widgets/app_avatar.dart';
 import 'package:multimax/app/modules/global_widgets/main_app_bar.dart';
 import 'package:multimax/app/modules/global_widgets/settings_group.dart';
@@ -75,7 +76,21 @@ class UserAreaScreen extends GetView<UserAreaController> {
                 if (Get.find<PermissionService>()
                         .hasAccess(CrmProvider.lead) ==
                     true)
-                  const _LeadLayoutRow(),
+                  _LayoutRow(
+                    title: 'Lead screen',
+                    iconTint: AppColors.green500,
+                    value: () => CrmLeadLayout.saved.label,
+                    choose: chooseCrmLeadLayout,
+                  ),
+                if (Get.find<PermissionService>()
+                        .hasAccess('Packing Slip') ==
+                    true)
+                  _LayoutRow(
+                    title: 'Packing Slip screen',
+                    iconTint: AppColors.blue500,
+                    value: () => PackingSlipLayout.saved.label,
+                    choose: choosePackingSlipLayout,
+                  ),
               ],
             )),
             const SizedBox(height: AppSpace.s4),
@@ -108,23 +123,33 @@ class UserAreaScreen extends GetView<UserAreaController> {
   }
 }
 
-/// Picks the layout of the CRM lead screen.
-class _LeadLayoutRow extends StatefulWidget {
-  const _LeadLayoutRow();
+/// Picks the layout of a form.
+class _LayoutRow extends StatefulWidget {
+  const _LayoutRow({
+    required this.title,
+    required this.iconTint,
+    required this.value,
+    required this.choose,
+  });
+
+  final String title;
+  final Color iconTint;
+  final String Function() value;
+  final Future<void> Function() choose;
 
   @override
-  State<_LeadLayoutRow> createState() => _LeadLayoutRowState();
+  State<_LayoutRow> createState() => _LayoutRowState();
 }
 
-class _LeadLayoutRowState extends State<_LeadLayoutRow> {
+class _LayoutRowState extends State<_LayoutRow> {
   @override
   Widget build(BuildContext context) => SettingsRow(
         icon: Icons.dashboard_customize_outlined,
-        iconTint: AppColors.green500,
-        title: 'Lead screen',
-        value: CrmLeadLayout.saved.label,
+        iconTint: widget.iconTint,
+        title: widget.title,
+        value: widget.value(),
         onTap: () async {
-          await chooseCrmLeadLayout();
+          await widget.choose();
           if (mounted) setState(() {});
         },
       );

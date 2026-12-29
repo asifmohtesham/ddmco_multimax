@@ -1,0 +1,357 @@
+// The two layouts of the Packing Slip form, and moving between the cases of a
+// Delivery Note. The open slip is PS-1; see the kit for the server.
+import 'dart:async';
+
+// Keep the app's shared Material APIs until its Material migration.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:multimax/app/data/services/storage_service.dart';
+import 'package:multimax/app/modules/global_widgets/barcode_input_widget.dart';
+import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
+import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
+import 'package:multimax/app/modules/packing_slip/form/packing_slip_layout.dart';
+import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dock.dart';
+
+import '../support/packing_slip_form_kit.dart';
+
+const _phone = Size(390, 844);
+
+/// PS-1 holds 156 of the first row, PS-2 100, and PS-3 is submitted.
+PackingSlipApi _threeCases() => PackingSlipApi([
+  slipRow('PS-1', 'row-1', 156),
+  slipRow('PS-2', 'row-1', 100),
+  slipRow('PS-3', 'row-2', 12, docstatus: 1),
+], serials: 2);
+
+Future<PackingSlipFormController> _open(
+  WidgetTester tester,
+  PackingSlipApi api, {
+  PackingSlipLayout layout = PackingSlipLayout.caseAndRest,
+  String mode = 'edit',
+}) => openPackingSlip(tester, api, layout: layout, mode: mode, size: _phone);
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.tap(finder);
+  await settle(tester);
+}
+
+/// Changes the quantity of the only row without saving it.
+void _change(PackingSlipFormController form, double qty) {
+  final slip = form.packingSlip.value!;
+  form.packingSlip.value = slip.copyWith(
+    items: [slip.items.single.copyWith(qty: qty)],
+  );
+  form.isDirty.value = true;
+}
+
+bool _enabled(WidgetTester tester, String tooltip) =>
+    tester
+        .widget<IconButton>(
+          find.ancestor(
+            of: find.byTooltip(tooltip),
+            matching: find.byType(IconButton),
+          ),
+        )
+        .onPressed !=
+    null;
+
+void main() {
+  tearDown(Get.reset);
+
+  group('cases', () {
+    testWidgets('next and previous load the case in place', (tester) async {
+      final form = await _open(tester, _threeCases());
+      final note = form.linkedDeliveryNote.value;
+      expect(find.text('Case 1'), findsOneWidget);
+      expect(_enabled(tester, 'Previous case'), isFalse);
+
+      await _tap(tester, find.byTooltip('Next case'));
+      expect((form.name, form.mode), ('PS-2', 'edit'));
+      expect(find.text('Case 2'), findsOneWidget);
+      expect(find.text('Total Qty in Case 2'), findsOneWidget);
+      expect(form.isDirty.value, isFalse);
+      expect(form.linkedDeliveryNote.value, same(note));
+      // The case left behind still counts.
+      expect(form.getPackedQtyForDnItem('row-1'), 256);
+
+      await _tap(tester, find.byTooltip('Previous case'));
+      expect(form.packingSlip.value!.name, 'PS-1');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a submitted case can be read, not changed', (tester) async {
+      final form = await _open(tester, _threeCases());
+      await form.openCase(form.cases.last);
+      await settle(tester);
+      expect(form.packingSlip.value!.status, 'Submitted');
+      expect(find.byType(BarcodeInputWidget), findsNothing);
+      expect(find.text('Save'), findsNothing);
+      expect(find.text('Saved'), findsNothing);
+
+      await _tap(tester, find.text('56 left'));
+      expect(form.isItemSheetOpen.value, isFalse);
+      await form.scanBarcode('BELT');
+      await tester.pump();
+      expect(form.isItemSheetOpen.value, isFalse);
+      expect(find.textContaining('Case 3 is Submitted'), findsOneWidget);
+      await closeSheet(tester);
+    });
+
+    testWidgets('unsaved changes are saved before the case is left', (
+      tester,
+    ) async {
+      final api = _threeCases();
+      final form = await _open(tester, api);
+      _change(form, 150);
+      await form.openCase(form.cases[1]);
+      await settle(tester);
+      expect(api.saved, ['PS-1']);
+      expect(form.packingSlip.value!.name, 'PS-2');
+      expect(form.getPackedQtyForDnItem('row-1'), 250);
+      await closeSheet(tester);
+    });
+
+    for (final leave in [false, true]) {
+      testWidgets('a failed save asks first, leave: $leave', (tester) async {
+        final api = _threeCases()..saveError = 500;
+        final form = await _open(tester, api);
+        _change(form, 150);
+        unawaited(form.openCase(form.cases[1]));
+        await settle(tester);
+        expect(find.text('Leave without saving?'), findsOneWidget);
+        if (leave) {
+          await _tap(tester, find.text('Leave'));
+        } else {
+          Get.back<void>();
+          await settle(tester);
+        }
+        expect(form.packingSlip.value!.name, leave ? 'PS-2' : 'PS-1');
+        expect(form.isDirty.value, !leave);
+        expect(form.switchingTo.value, isNull);
+        await closeSheet(tester);
+      });
+    }
+
+    testWidgets('a scan waits for the case that is being opened', (
+      tester,
+    ) async {
+      final api = _threeCases();
+      // The test font is wide: the item sheet needs the room.
+      final form = await openPackingSlip(
+        tester,
+        api,
+        layout: PackingSlipLayout.caseAndRest,
+      );
+      api.openGate = Completer();
+      unawaited(form.openCase(form.cases[1]));
+      unawaited(form.scanBarcode('BELT'));
+      await settle(tester);
+      expect(form.isItemSheetOpen.value, isFalse);
+      expect(form.packingSlip.value!.name, 'PS-1');
+
+      api.openGate!.complete();
+      await settle(tester);
+      expect(form.packingSlip.value!.name, 'PS-2');
+      expect(form.isItemSheetOpen.value, isTrue);
+      await closeSheet(tester);
+    });
+
+    testWidgets('a case that does not open keeps the old one', (tester) async {
+      final api = _threeCases();
+      final form = await _open(tester, api);
+      api.openError = 500;
+      unawaited(form.openCase(form.cases[1]));
+      unawaited(form.scanBarcode('BELT'));
+      await settle(tester);
+      expect((form.name, form.packingSlip.value!.name), ('PS-1', 'PS-1'));
+      expect(form.isItemSheetOpen.value, isFalse, reason: 'the scan is dropped');
+      expect(form.canSwitchCase, isTrue);
+      await closeSheet(tester);
+    });
+
+    testWidgets('a new case takes the number after the highest', (
+      tester,
+    ) async {
+      final api = _threeCases()..caseNos['PS-3'] = 7;
+      final form = await _open(tester, api);
+      // Somebody else starts case 8 meanwhile.
+      api.caseNos['PS-9'] = 8;
+      api.rows = [...api.rows, slipRow('PS-9', 'row-2', 10)];
+      await form.newCase();
+      await settle(tester);
+      expect(form.packingSlip.value!.fromCaseNo, 9);
+      expect(find.text('Case 9 is empty'), findsOneWidget);
+      expect(form.cases.last.isOpen, isTrue);
+      // An empty case cannot be followed by another.
+      expect(_enabled(tester, 'New case'), isFalse);
+      expect(api.created, isEmpty);
+
+      // It is left without a question: nothing was packed.
+      await _tap(tester, find.byTooltip('Previous case'));
+      expect(form.packingSlip.value!.name, 'PS-9');
+      expect(api.created, isEmpty);
+      await closeSheet(tester);
+    });
+
+    testWidgets('a new case is created with its first item', (tester) async {
+      final api = _threeCases();
+      final form = await _open(tester, api);
+      await form.newCase();
+      await settle(tester);
+      await _tap(tester, find.text('56 left'));
+      expect(itemSheet.qtyInfoText, 'Remaining: 56.00');
+      expect(acceptsQty(57), isFalse);
+      expect(acceptsQty(20), isTrue);
+      unawaited(form.addItem());
+      await settle(tester);
+      await closeSheet(tester);
+      expect(api.created.single['from_case_no'], 4);
+      expect((form.name, form.mode), ('PS-4', 'edit'));
+      expect(form.cases, hasLength(4));
+      expect(form.getPackedQtyForDnItem('row-1'), 276);
+    });
+
+    testWidgets('the case list opens the case picked', (tester) async {
+      final form = await _open(tester, _threeCases());
+      await _tap(tester, find.text('Case 1'));
+      expect(find.text('Cases of DN-1'), findsOneWidget);
+      expect(find.text('Submitted'), findsOneWidget);
+      await _tap(tester, find.text('PS-2'));
+      expect(form.packingSlip.value!.name, 'PS-2');
+      await closeSheet(tester);
+    });
+
+    testWidgets('unreadable slips leave the open case alone', (tester) async {
+      final form = await _open(tester, _threeCases()..error = 403);
+      expect(form.cases.single.slip, 'PS-1');
+      expect(form.canStartNewCase, isFalse);
+      expect(find.textContaining('You may not read'), findsOneWidget);
+    });
+  });
+
+  testWidgets('Case and rest: contents above, the rest below', (tester) async {
+    final form = await _open(tester, _threeCases());
+    expect(find.text('156'), findsNWidgets(2), reason: 'the row and the total');
+    expect(find.text('Still to pack'), findsOneWidget);
+    expect(find.text('356 of 624'), findsOneWidget);
+    expect(find.text('56 left'), findsOneWidget);
+    expect(find.text('300 left'), findsOneWidget);
+    // Side by side.
+    expect(
+      tester.getTopLeft(find.text('56 left')).dy,
+      tester.getTopLeft(find.text('300 left')).dy,
+    );
+    await _tap(tester, find.text('300 left'));
+    expect(form.currentItemDnDetail, 'row-2');
+    await closeSheet(tester);
+  });
+
+  testWidgets('Case and rest: nothing left', (tester) async {
+    final form = await _open(
+      tester,
+      PackingSlipApi([slipRow('PS-1', 'row-1', 312)]),
+    );
+    expect(find.text('Everything is in a case'), findsOneWidget);
+    expect(form.canStartNewCase, isFalse);
+    await _tap(tester, find.text('Completed (1)'));
+    expect(find.text('312 / 312'), findsOneWidget);
+  });
+
+  testWidgets('Checklist: what is left and which case has the rest', (
+    tester,
+  ) async {
+    final form = await _open(
+      tester,
+      _threeCases(),
+      layout: PackingSlipLayout.checklist,
+    );
+    expect(find.text('356 of 624 left'), findsOneWidget);
+    expect(find.text('Case 1: 156'), findsOneWidget);
+    expect(find.text('Other cases: 112'), findsOneWidget);
+    // On the row, and on the strip as the case total.
+    expect(find.text('Case 2 · 100'), findsNWidgets(2));
+
+    await tester.ensureVisible(find.text('Case 2 · 100').first);
+    await settle(tester);
+    await _tap(tester, find.text('Case 2 · 100').first);
+    expect(form.packingSlip.value!.name, 'PS-2');
+    expect(find.text('Other cases: 168'), findsOneWidget);
+    await closeSheet(tester);
+  });
+
+  testWidgets('the layout is changed from the menu and kept', (tester) async {
+    await _open(tester, _threeCases());
+    await _tap(tester, find.byTooltip('More'));
+    await _tap(tester, find.text('Change layout'));
+    await _tap(tester, find.text('Checklist'));
+    expect(find.text('Still to pack'), findsNothing);
+    expect(find.text('356 of 624 left'), findsOneWidget);
+    expect(Get.find<StorageService>().getPackingSlipLayout(''), 'checklist');
+  });
+
+  testWidgets('Details are in the menu', (tester) async {
+    await _open(tester, _threeCases());
+    await _tap(tester, find.byTooltip('More'));
+    await _tap(tester, find.text('Details'));
+    for (final text in ['Test Customer', 'From Case No', 'Modified', 'DN-1']) {
+      expect(find.text(text), findsWidgets, reason: text);
+    }
+  });
+
+  testWidgets('the header is only a toolbar', (tester) async {
+    await _open(tester, _threeCases());
+    expect(find.byType(DocTypeFormHeader), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Case 1')).dy, lessThan(100));
+  });
+
+  testWidgets('the dock clears the navigation bar and the keyboard', (
+    tester,
+  ) async {
+    await _open(tester, _threeCases());
+    double fieldBottom() =>
+        tester.getBottomLeft(find.byType(BarcodeInputWidget)).dy;
+    final plain = fieldBottom();
+
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    await settle(tester);
+    expect(fieldBottom(), plain - 34);
+    expect(find.text('Total Qty in Case 1'), findsOneWidget);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await settle(tester);
+    expect(fieldBottom(), plain - 300);
+    expect(find.text('Total Qty in Case 1'), findsNothing);
+    expect(find.byType(PackingSlipDock), findsOneWidget);
+  });
+
+  for (final layout in PackingSlipLayout.values) {
+    for (final brightness in Brightness.values) {
+      testWidgets('${layout.label} fits large text, ${brightness.name}', (
+        tester,
+      ) async {
+        await openPackingSlip(
+          tester,
+          _threeCases(),
+          layout: layout,
+          brightness: brightness,
+          textScale: 2,
+          size: const Size(360, 740),
+        );
+        expect(tester.takeException(), isNull);
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+        await tester.drag(
+          find.byType(CustomScrollView),
+          const Offset(0, -2000),
+        );
+        await settle(tester);
+        expect(find.text('End of list'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+}

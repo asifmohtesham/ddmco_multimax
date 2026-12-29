@@ -83,6 +83,9 @@ class DocTypeFormHeader extends StatelessWidget {
   final PreferredSizeWidget? bottom;
   final List<Widget>? extraActions;
 
+  /// Always the collapsed toolbar, for a form that needs the height.
+  final bool compact;
+
   const DocTypeFormHeader({
     super.key,
     required this.title,
@@ -100,6 +103,7 @@ class DocTypeFormHeader extends StatelessWidget {
     this.saveResult   = SaveResult.idle,
     this.bottom,
     this.extraActions,
+    this.compact      = false,
   });
 
   bool get _canSave => canSave && docStatus == 0;
@@ -124,6 +128,7 @@ class DocTypeFormHeader extends StatelessWidget {
         saveResult:      saveResult,
         bottom:          bottom,
         extraActions:    extraActions,
+        compact:         compact,
         statusBarHeight: statusBarHeight,
         theme:           Theme.of(context),
       ),
@@ -148,6 +153,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
   final SaveResult saveResult;
   final PreferredSizeWidget? bottom;
   final List<Widget>? extraActions;
+  final bool compact;
   final double statusBarHeight;
 
   /// Compared in [shouldRebuild]: without it an open form keeps its old
@@ -169,6 +175,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.saveResult,
     required this.bottom,
     required this.extraActions,
+    required this.compact,
     required this.statusBarHeight,
     required this.theme,
   });
@@ -188,7 +195,9 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
   double get minExtent => statusBarHeight + _kCollapsedToolbar + _bottomHeight;
 
   @override
-  double get maxExtent => statusBarHeight + _kMaxContent + _bottomHeight;
+  double get maxExtent => compact
+      ? minExtent
+      : statusBarHeight + _kMaxContent + _bottomHeight;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
@@ -489,6 +498,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
            saveResult     != old.saveResult     ||
            statusBarHeight != old.statusBarHeight ||
            theme          != old.theme          ||
+           compact        != old.compact        ||
            bottom         != old.bottom         ||
            (extraActions?.length ?? 0) != (old.extraActions?.length ?? 0) ||
            (onReload != null) != (old.onReload != null) ||

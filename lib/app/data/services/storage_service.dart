@@ -817,4 +817,13 @@ class StorageService {
 
   String? getCrmLeadLayout(String user) =>
       _box.read<String>('$_crmLeadLayoutKey::$user');
+
+  // --- Packing Slip: the layout of the form (per user) ---
+  static const String _packingSlipLayoutKey = 'packing_slip_layout';
+
+  Future<void> savePackingSlipLayout(String user, String layout) async =>
+      _box.write('$_packingSlipLayoutKey::$user', layout);
+
+  String? getPackingSlipLayout(String user) =>
+      _box.read<String>('$_packingSlipLayoutKey::$user');
 }

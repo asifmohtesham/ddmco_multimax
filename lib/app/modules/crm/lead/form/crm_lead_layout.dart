@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:multimax/app/core/widgets/sheet_status_bar_gap.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/services/storage_service.dart';
 import 'package:multimax/app/modules/auth/authentication_controller.dart';
 import 'package:multimax/app/modules/crm/lead/form/crm_lead_form_controller.dart';
+import 'package:multimax/app/modules/global_widgets/layout_choice_sheet.dart';
 
 /// How the lead form is laid out. Every layout can do the same things; each
 /// user picks one, and it is kept on the phone.
@@ -45,135 +45,11 @@ enum CrmLeadLayout {
     }
     await Get.find<StorageService>().saveCrmLeadLayout(_user, layout.name);
   }
-}
 
-/// Lets the user pick a layout; returns the one in use afterwards.
-Future<CrmLeadLayout> chooseCrmLeadLayout() async {
-  final picked = await Get.bottomSheet<CrmLeadLayout>(
-    SheetStatusBarGap(child: _LayoutSheet(current: CrmLeadLayout.saved)),
-    isScrollControlled: true,
-  );
-  if (picked != null) await CrmLeadLayout._save(picked);
-  return CrmLeadLayout.saved;
-}
-
-class _LayoutSheet extends StatelessWidget {
-  const _LayoutSheet({required this.current});
-
-  final CrmLeadLayout current;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surface,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-      clipBehavior: Clip.antiAlias,
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Lead screen layout', style: theme.textTheme.titleLarge),
-              const SizedBox(height: 4),
-              Text(
-                'Only for you, on this phone. All of them do the same things.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: context.scheme.textMuted,
-                ),
-              ),
-              const SizedBox(height: 16),
-              for (final layout in CrmLeadLayout.values)
-                _option(context, layout),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _option(BuildContext context, CrmLeadLayout layout) {
-    final scheme = context.scheme;
-    final theme = Theme.of(context);
-    final isCurrent = layout == current;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Semantics(
-        selected: isCurrent,
-        button: true,
-        child: Material(
-          color: scheme.fg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            side: BorderSide(
-              color: isCurrent ? scheme.primary : scheme.border,
-              width: isCurrent ? 2 : 1,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => Navigator.of(context).pop(layout),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  _LayoutSketch(layout),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(layout.label, style: theme.textTheme.titleMedium),
-                        const SizedBox(height: 2),
-                        Text(
-                          layout.description,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    isCurrent
-                        ? Icons.check_circle
-                        : Icons.radio_button_unchecked,
-                    color: isCurrent ? scheme.primary : scheme.textSubtle,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A small drawing of the layout: header, content and buttons.
-class _LayoutSketch extends StatelessWidget {
-  const _LayoutSketch(this.layout);
-
-  final CrmLeadLayout layout;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.scheme;
-    Widget box(double height, Color color, {double width = double.infinity}) =>
-        Container(
-          height: height,
-          width: width,
-          margin: const EdgeInsets.only(bottom: 3),
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        );
+  static List<Widget> _sketch(CrmLeadLayout layout, AppScheme scheme) {
+    const box = LayoutSketch.box;
     final line = scheme.border;
-    final body = switch (layout) {
+    return switch (layout) {
       CrmLeadLayout.callCard => [
         box(16, line),
         box(12, line),
@@ -219,28 +95,24 @@ class _LayoutSketch extends StatelessWidget {
         box(7, line),
       ],
     };
-    return ExcludeSemantics(
-      child: Container(
-        width: 58,
-        height: 84,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          border: Border.all(color: scheme.border),
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
-        child: Column(
-          children: [
-            Container(height: 12, color: scheme.primary),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 1),
-                child: Column(children: body),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
+}
+
+/// Lets the user pick a layout; returns the one in use afterwards.
+Future<CrmLeadLayout> chooseCrmLeadLayout() async {
+  final picked = await showLayoutChoice(
+    title: 'Lead screen layout',
+    current: CrmLeadLayout.saved,
+    choices: [
+      for (final layout in CrmLeadLayout.values)
+        LayoutChoice(
+          value: layout,
+          label: layout.label,
+          description: layout.description,
+          sketch: (scheme) => CrmLeadLayout._sketch(layout, scheme),
+        ),
+    ],
+  );
+  if (picked != null) await CrmLeadLayout._save(picked);
+  return CrmLeadLayout.saved;
 }

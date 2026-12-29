@@ -77,6 +77,8 @@ mixin RealtimeSyncMixin on GetxController {
   void disposeRealtimeSync() {
     _autoSaveTimer?.cancel();
     _frappeSocket.dispose();
+    // The next connection may be for another document: not a reconnect.
+    _realtimeEverConnected    = false;
     isRealtimeConnected.value = false;
     isRemoteSyncing.value     = false;
   }

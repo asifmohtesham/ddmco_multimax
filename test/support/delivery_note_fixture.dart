@@ -23,6 +23,15 @@ class _FakeStorage extends Fake implements StorageService {
 
   @override
   String getCompany() => 'Test Company';
+
+  String? packingSlipLayout;
+
+  @override
+  String? getPackingSlipLayout(String user) => packingSlipLayout;
+
+  @override
+  Future<void> savePackingSlipLayout(String user, String layout) async =>
+      packingSlipLayout = layout;
 }
 
 class _FakeDataWedge extends GetxService implements DataWedgeService {
