@@ -857,6 +857,7 @@ class PackingSlipFormController extends GetxController
     isStale.value = false;
     saveResult.value = SaveResult.idle;
     recentlyPackedDnDetail.value = '';
+    _packedHere.clear();
     _saveMessage = null;
     packingSlip.value = slip;
     if (slipMode == 'new') {
@@ -1636,6 +1637,20 @@ class PackingSlipFormController extends GetxController
   /// row. After a scan the form brings the row into view.
   bool packedByScan = false;
 
+  /// Delivery Note rows packed since the case was opened, the last one last.
+  final _packedHere = <String>[];
+
+  /// The rows of the case: what was packed since it was opened, last one
+  /// first, then the others by invoice serial, the order the slip has.
+  List<PackingSlipItem> get rowsLastPackedFirst {
+    final items = packingSlip.value?.items ?? const <PackingSlipItem>[];
+    return [
+      for (final dnDetail in _packedHere.reversed)
+        ...items.where((it) => it.dnDetail == dnDetail),
+      ...items.where((it) => !_packedHere.contains(it.dnDetail)),
+    ];
+  }
+
   void _openSheetForAdd(
     DeliveryNoteItem item, {
     String? scannedBatch,
@@ -2031,6 +2046,11 @@ class PackingSlipFormController extends GetxController
   void _flashRecentlyPacked(String? dnDetail) {
     if (dnDetail == null) return;
     packedByScan = _sheetScan != null;
+    if (packedByScan || !isEditing.value) {
+      _packedHere
+        ..remove(dnDetail)
+        ..add(dnDetail);
+    }
     recentlyPackedDnDetail.value = dnDetail;
     Future.delayed(const Duration(milliseconds: 1800), () {
       if (recentlyPackedDnDetail.value == dnDetail) {

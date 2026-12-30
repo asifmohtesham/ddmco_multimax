@@ -299,6 +299,38 @@ void main() {
       await closeSheet(tester);
     });
 
+    testWidgets('the last one packed is on top, whatever its serial', (
+      tester,
+    ) async {
+      final api = PackingSlipApi([
+        slipRow('PS-1', 'row-5', 100),
+      ], serials: 5);
+      final form = await openPackingSlip(
+        tester,
+        api,
+        layout: PackingSlipLayout.caseAndRest,
+      );
+      for (final index in [3, 1]) {
+        tapRow(form, index);
+        await settle(tester);
+        unawaited(form.addItem());
+        await settle(tester);
+      }
+      List<String> shown() => [
+        for (final row in form.rowsLastPackedFirst) row.dnDetail,
+      ];
+      expect(shown(), ['row-2', 'row-4', 'row-5']);
+      double top(int serial) =>
+          tester.getTopLeft(find.text('#$serial Name of BELT').first).dy;
+      expect(top(2), lessThan(top(4)));
+      expect(top(4), lessThan(top(5)));
+      // The slip comes back sorted by serial.
+      await form.reloadDocument();
+      await settle(tester);
+      expect(shown(), ['row-2', 'row-4', 'row-5']);
+      await closeSheet(tester);
+    });
+
     testWidgets('a tapped item leaves the list where it was', (tester) async {
       final form = await openFull(tester);
       await tester.drag(list, const Offset(0, -600));

@@ -193,8 +193,8 @@ class _PackingSlipCaseAndRestState extends State<PackingSlipCaseAndRest> {
   Widget build(BuildContext context) => Obx(() {
     final items = controller.packingSlip.value!.items;
     final note = controller.linkedDeliveryNote.value;
-    // The last one packed first: it stays in sight however full the case is.
-    final shown = controller.isDraft ? items.reversed.toList() : items;
+    // The last one packed stays in sight however full the case is.
+    final shown = controller.rowsLastPackedFirst;
     final toReveal = shown.firstWhereOrNull((it) => it.dnDetail == _toReveal);
     final rest = controller.rowsIn('Pending');
     final left = controller.leftOnNote;

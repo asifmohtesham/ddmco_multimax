@@ -11,7 +11,7 @@ is kept on the phone (`packing_slip_layout::<user>`). All do the same things.
 
 | Layout | On screen |
 |---|---|
-| **Case and rest** (default) | Case title with previous, next, New case and what is left of the note; what the case holds, on a draft the last row packed first; "Still to pack" and, folded, "Completed", as rows under their invoice serial |
+| **Case and rest** (default) | Case title with previous, next, New case and what is left of the note; what the case holds: rows packed since it was opened first, the last one on top, then the others by invoice serial (`rowsLastPackedFirst`; the slip itself stays sorted by serial); "Still to pack" and, folded, "Completed", as rows under their invoice serial |
 | **Checklist** | A strip of cases with their quantity; what is left of the note, this case beside the others; Pending / This case / Completed / All, which count and list Delivery Note rows; rows by invoice serial, each with the cases that hold it |
 | **Tabs** | The form as it was before 2.95.0: Details and Items in tabs, Save in the header, All / Pending / Completed, a card per invoice serial that opens (one at a time), Total Qty and scan field below |
 
