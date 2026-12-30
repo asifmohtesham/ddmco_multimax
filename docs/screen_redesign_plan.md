@@ -2,7 +2,7 @@
 
 Status: layouts chosen on 27 December 2026; POS Upload changed from Action dock to Stage
 track on 29 December 2026. Steps 0 (shared dock) and 1 (CRM Lead) are in 2.92.0, step 2
-(POS Upload) is in 2.93.0, and step 5 (Packing Slip) is built but not released; the others have
+(POS Upload) is in 2.93.0, and step 5 (Packing Slip) is in 2.95.0; the others have
 not been started. In section 3, questions 4 and 7 are settled, 5 is settled for Packing Slip, and
 the rest are open.
 
@@ -63,7 +63,7 @@ and none with a scanner, so each step below ends with a device check.
 | 2 | POS Upload: **in 2.93.0**, part of the device check left | None |
 | 3 | Delivery Note | 0, question 5 |
 | 4 | Stock Entry | 0, question 5 |
-| 5 | Packing Slip: **built, not released**, device check left | None |
+| 5 | Packing Slip: **released in 2.95.0**, real scanner check left | None |
 | 6 | Home | Questions 3 and 6 |
 
 CRM went first because it is self-contained and newly released, so habits were not set.
@@ -194,7 +194,7 @@ their data. The full Order Progress card stays, but only in the Details tab.
 - **Tests:** every entry type, rack scan order, same rack refused, no stock, narrow screens
   and large text, where two lanes are tightest.
 
-### Step 5: Packing Slip, Case and rest and Checklist (built, device check left)
+### Step 5: Packing Slip, Case and rest and Checklist (released in 2.95.0)
 
 Both layouts are built, with a per-user choice, and with case switching in the same step.
 `packing_slip_form.md` describes them and is the document to keep up to date. The rest of this

@@ -1,4 +1,4 @@
-POS Upload and Delivery Note with the phone on its side: every stage of the order now has its name, with dates, percentage and quantity. The buttons and text no longer sit under the navigation bar.
-An open form's header now changes colour when the phone switches between light and dark.
-Driver and Warehouse fields now open a list you can search. Search a driver by name or ID.
-The clear button (×) on these fields now works.
+Packing Slip has a new screen, in two layouts. Case and rest: the open case on top, what is still to pack below. Checklist: the whole Delivery Note, with the case each item is in.
+Move to the previous or next case, pick one from the list or start a new case without leaving the screen. Changes are saved first.
+Change the layout under ⋮ or in Account. Details are now under ⋮, and Save is at the bottom next to the scan field.
+Delivery Note: every stage has its name with the phone on its side.
