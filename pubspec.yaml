@@ -2,7 +2,7 @@ name: multimax
 description: "Manage stock, order, packing and delivery."
 publish_to: 'none'
 
-version: 2.96.0+217
+version: 2.96.1+218
 
 environment:
   sdk: ^3.8.1

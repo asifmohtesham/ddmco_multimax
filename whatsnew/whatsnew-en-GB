@@ -1,3 +1,4 @@
-Packing Slip: the earlier screen, with Details and Items in tabs, is back as a third layout called Tabs. Choose between Case and rest, Checklist and Tabs under ⋮ > Change layout, or in Account.
-In Tabs you can now open another case or start a new one from ⋮ > All cases.
-Item cards close smoothly, and titles fit when large text is on.
+Error messages from the server are now clear: a title, then the full reason in plain words, without code or cut-off text.
+Longer messages stay on screen longer and can be closed.
+Delivery Note no longer says a customer was not found when the problem is something else.
+Purchase Receipt shows in the item sheet why an item cannot be linked to a Purchase Order.
