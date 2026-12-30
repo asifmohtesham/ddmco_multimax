@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/order_progress.dart';
 import 'package:multimax/app/data/providers/delivery_note_provider.dart';
+import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_customer_note.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
@@ -19,25 +20,11 @@ OrderProgress? _onTrack(PosUploadFormController controller) {
       : progress;
 }
 
-/// What the system covers at the sides: on a phone on its side the navigation
-/// bar and the camera. Colours still fill the full width.
-EdgeInsets sideInsets(BuildContext context) {
-  final insets = MediaQuery.paddingOf(context);
-  return EdgeInsets.only(left: insets.left, right: insets.right);
-}
-
 /// Where the order is, and whose it is.
 class PosUploadStageTrack extends StatelessWidget {
   const PosUploadStageTrack({super.key, required this.controller});
 
   final PosUploadFormController controller;
-
-  /// From this width, a tablet or a phone on its side, the stages stand next to
-  /// each other; below it, one under the other.
-  static const double wideFrom = 600;
-
-  static bool isWide(BuildContext context) =>
-      MediaQuery.sizeOf(context).width >= wideFrom;
 
   @override
   Widget build(BuildContext context) => Obx(() {
@@ -77,7 +64,7 @@ class PosUploadStageTrack extends StatelessWidget {
           ),
           if (progress != null) ...[
             const SizedBox(height: AppSpace.s3),
-            isWide(context)
+            OrderStepper.isWide(context)
                 ? OrderStepper(progress: progress)
                 : OrderSteps(progress: progress),
           ],
@@ -377,7 +364,7 @@ class PosUploadPinnedBar extends StatelessWidget {
     double line(TextStyle? style, double size) =>
         scaler.scale(style?.fontSize ?? size) * (style?.height ?? 1.4);
     final named =
-        PosUploadStageTrack.isWide(context) &&
+        OrderStepper.isWide(context) &&
         (withAction ? line(text.bodyMedium, 14) + 4 : 0) +
                 8 +
                 line(text.bodySmall, 12) <=

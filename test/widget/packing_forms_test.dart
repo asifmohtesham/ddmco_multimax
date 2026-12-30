@@ -741,7 +741,7 @@ void main() {
       Get.find<DeliveryNoteFormController>().setWarehouse.value = 'WH-Pick';
       await tester.tap(find.byType(Tab).last);
       await tester.pumpAndSettle();
-      _expectProgress(['Draft · 0%\n0 of 264', 'No Packing Slips']);
+      _expectProgress(['Draft · 0%', '0 of 264', 'No Packing Slips']);
       expect(find.textContaining('could not be read'), findsNothing);
       expect(find.text('Missing'), findsNWidgets(2));
       expect(api.slipReads, 0);

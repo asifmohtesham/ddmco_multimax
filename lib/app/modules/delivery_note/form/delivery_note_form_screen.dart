@@ -51,6 +51,8 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                 DocTypeFormHeader(
                   title:       note?.name ?? 'Loading...',
                   docType:     'Delivery Note',
+                  avoidSideInsets:   true,
+                  collapseWhenShort: true,
                   statusLabel: note?.status,
                   canSave:    isDirty || (controller.mode == 'new' && note != null),
                   docStatus:  note?.docstatus ?? 0,
@@ -127,7 +129,7 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
     final bool isEditable = note.docstatus == 0;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(12.0),
+      padding: const EdgeInsets.all(12.0) + sideInsets(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -324,30 +326,38 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
 
       return Column(
         children: [
-          _buildBanner(),
-
-          if (controller.salesOrder.value != null)
-            SoPickHeader(
-              order:      controller.salesOrder.value!,
-              progress:   controller.soProgress,
-              isEditable: controller.deliveryNote.value?.docstatus == 0,
-              uploadName: controller.uploadLink.value == SoUploadLink.linked
-                  ? controller.posUpload.value?.name
-                  : null,
+          Padding(
+            padding: sideInsets(context),
+            child: Column(
+              children: [
+                _buildBanner(),
+                if (controller.salesOrder.value != null)
+                  SoPickHeader(
+                    order:      controller.salesOrder.value!,
+                    progress:   controller.soProgress,
+                    isEditable: controller.deliveryNote.value?.docstatus == 0,
+                    uploadName:
+                        controller.uploadLink.value == SoUploadLink.linked
+                            ? controller.posUpload.value?.name
+                            : null,
+                  ),
+                if (controller.salesOrder.value != null &&
+                    controller.deliveryNote.value?.docstatus == 0)
+                  SoUploadLinkBanner(
+                    link:     controller.uploadLink.value,
+                    soPoNo:   controller.salesOrder.value!.poNo,
+                    onAssign: controller.openVoucherAssignment,
+                  ),
+              ],
             ),
-          if (controller.salesOrder.value != null &&
-              controller.deliveryNote.value?.docstatus == 0)
-            SoUploadLinkBanner(
-              link:     controller.uploadLink.value,
-              soPoNo:   controller.salesOrder.value!.poNo,
-              onAssign: controller.openVoucherAssignment,
-            ),
+          ),
 
           // ── Filters ──────────────────────────────────────────────────────
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(
-                horizontal: 16.0, vertical: 8.0),
+                    horizontal: 16.0, vertical: 8.0) +
+                sideInsets(context),
             child: Obx(() => Row(
                   children: [
                     _buildFilterChip('All', controller.allCount),
@@ -393,7 +403,7 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                   return const Center(
                       child: Text('No items to display.'));
                 }
-                return _pullToRefresh(ListView.builder(
+                return _pullToRefresh(context, ListView.builder(
                   controller: controller.scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.only(
@@ -489,7 +499,7 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                 return _emptyList(context, 'No items match the filter.');
               }
 
-              return _pullToRefresh(ListView.builder(
+              return _pullToRefresh(context, ListView.builder(
                 controller: controller.scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.only(
@@ -499,7 +509,7 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                     bottom: 80.0),
                 itemCount: filteredItems.length + 1,
                 itemBuilder: (context, index) {
-                  if (index == 0) return _buildOverview();
+                  if (index == 0) return _buildOverview(context);
                   final posItem      = filteredItems[index - 1];
                   final serialNumber = posItem.idx.toString();
                   final dnItemsForThisPosItem =
@@ -610,12 +620,14 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
                 isSuccess:   controller.isAddingItem.value,
                 controller:  controller.barcodeController,
                 activeRoute: AppRoutes.DELIVERY_NOTE_FORM,
+                avoidSideInsets: true,
               );
             }
             return BarcodeInputWidget(
               onScan:      (code) => controller.scanBarcode(code),
               controller:  controller.barcodeController,
               activeRoute: AppRoutes.DELIVERY_NOTE_FORM,
+              avoidSideInsets: true,
             );
           }),
           SizedBox(height: MediaQuery.viewInsetsOf(context).bottom),
@@ -671,13 +683,13 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
       );
     }
 
-    return _pullToRefresh(ListView.builder(
+    return _pullToRefresh(context, ListView.builder(
       controller: controller.scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(left: 8, right: 8, top: 4, bottom: 80),
       itemCount: lines.length + orphans.length + 1,
       itemBuilder: (context, position) {
-        if (position == 0) return _buildOverview();
+        if (position == 0) return _buildOverview(context);
         final index = position - 1;
         if (index >= lines.length) {
           final item = orphans[index - lines.length];
@@ -745,7 +757,7 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
 
   /// How far the order and its packing are. The first row of the list, so that
   /// it scrolls away and leaves the screen to the lines.
-  Widget _buildOverview() => Obx(() {
+  Widget _buildOverview(BuildContext context) => Obx(() {
         final progress = controller.orderProgress;
         final packing = controller.packing;
         final showPacking =
@@ -755,7 +767,10 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
           child: Column(
             children: [
               if (progress != null) ...[
-                OrderProgressCard(progress: progress),
+                OrderProgressCard(
+                  progress: progress,
+                  wide: OrderStepper.isWide(context),
+                ),
                 const SizedBox(height: 8),
               ],
               if (showPacking) ...[
@@ -771,12 +786,12 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
       });
 
   Widget _emptyList(BuildContext context, String text) =>
-      _pullToRefresh(ListView(
+      _pullToRefresh(context, ListView(
         controller: controller.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(left: 8, right: 8, top: 8, bottom: 80),
         children: [
-          _buildOverview(),
+          _buildOverview(context),
           Padding(
             padding: const EdgeInsets.all(32),
             child: Text(
@@ -788,9 +803,12 @@ class DeliveryNoteFormScreen extends GetView<DeliveryNoteFormController> {
         ],
       ));
 
-  Widget _pullToRefresh(Widget list) => RefreshIndicator(
-        onRefresh: controller.refreshFromPull,
-        child: list,
+  Widget _pullToRefresh(BuildContext context, Widget list) => Padding(
+        padding: sideInsets(context),
+        child: RefreshIndicator(
+          onRefresh: controller.refreshFromPull,
+          child: list,
+        ),
       );
 
   // ── Shared helpers ────────────────────────────────────────────────────────────

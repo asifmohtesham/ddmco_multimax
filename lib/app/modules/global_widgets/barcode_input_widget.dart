@@ -32,6 +32,10 @@ class BarcodeInputWidget extends StatefulWidget {
   final String? activeRoute;
   final bool isEmbedded;
 
+  /// Keeps the field clear of a navigation bar or camera at the side of the
+  /// screen. For a form whose content does the same.
+  final bool avoidSideInsets;
+
   /// Extra controls shown before the camera and send buttons, on every
   /// platform.
   final List<Widget> trailingActions;
@@ -46,6 +50,7 @@ class BarcodeInputWidget extends StatefulWidget {
     this.hintText = 'Scan or enter barcode',
     this.activeRoute,
     this.isEmbedded = false,
+    this.avoidSideInsets = false,
     this.trailingActions = const [],
   });
 
@@ -151,8 +156,8 @@ class _BarcodeInputWidgetState extends State<BarcodeInputWidget> {
       decoration: decoration,
       child: SafeArea(
         top: false,
-        left: false,
-        right: false,
+        left: widget.avoidSideInsets,
+        right: widget.avoidSideInsets,
         bottom: !widget.isEmbedded,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

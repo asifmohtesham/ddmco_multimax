@@ -229,6 +229,13 @@ class OrderStepper extends StatelessWidget {
 
   static const double _gap = 8;
 
+  /// From this width, a tablet or a phone on its side, the stages stand next to
+  /// each other; below it, one under the other.
+  static const double wideFrom = 600;
+
+  static bool isWide(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= wideFrom;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {

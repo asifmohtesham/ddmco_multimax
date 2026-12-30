@@ -35,7 +35,7 @@ permission changed with it; actions still come from the server
 
 On a phone on its side the navigation bar and the camera cover the sides. All content, the header's
 title and actions included, stays clear of them (`sideInsets`, and `avoidSideInsets` of
-`DocTypeFormHeader`, off for other forms); the colours fill the full width.
+`DocTypeFormHeader`, which the Delivery Note form uses too and other forms leave off); the colours fill the full width.
 
 With large text or a narrow screen the figures go under the item name, each with its label.
 

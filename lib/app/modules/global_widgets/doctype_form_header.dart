@@ -25,6 +25,17 @@ const double _kMaxContent = _kExpandedToolbar + _kExpandedExtra; // 152dp
 /// Minimum font size for AutoSizeText in the collapsed toolbar doc-name line.
 const double _kAutoSizeMinFont = 11.0;
 
+/// Below this screen height, a phone on its side, a tall header leaves no room
+/// for the content.
+const double _kShortScreen = 480.0;
+
+/// What the system covers at the sides: on a phone on its side the navigation
+/// bar and the camera. Colours still fill the full width.
+EdgeInsets sideInsets(BuildContext context) {
+  final insets = MediaQuery.paddingOf(context);
+  return EdgeInsets.only(left: insets.left, right: insets.right);
+}
+
 // ── Public widget ─────────────────────────────────────────────────────────────
 
 /// A standalone sliver header for DocType **form** screens.
@@ -88,6 +99,9 @@ class DocTypeFormHeader extends StatelessWidget {
   /// whose content does the same.
   final bool avoidSideInsets;
 
+  /// Keeps the header collapsed on a screen as short as a phone on its side.
+  final bool collapseWhenShort;
+
   const DocTypeFormHeader({
     super.key,
     required this.title,
@@ -106,14 +120,14 @@ class DocTypeFormHeader extends StatelessWidget {
     this.bottom,
     this.extraActions,
     this.avoidSideInsets = false,
+    this.collapseWhenShort = false,
   });
 
   bool get _canSave => canSave && docStatus == 0;
 
   @override
   Widget build(BuildContext context) {
-    final insets = MediaQuery.paddingOf(context);
-    final statusBarHeight = insets.top;
+    final statusBarHeight = MediaQuery.paddingOf(context).top;
     return SliverPersistentHeader(
       pinned: true,
       delegate: _DocTypeFormHeaderDelegate(
@@ -132,9 +146,10 @@ class DocTypeFormHeader extends StatelessWidget {
         bottom:          bottom,
         extraActions:    extraActions,
         statusBarHeight: statusBarHeight,
-        sideInsets:      avoidSideInsets
-            ? EdgeInsets.only(left: insets.left, right: insets.right)
-            : EdgeInsets.zero,
+        sideInsets:
+            avoidSideInsets ? sideInsets(context) : EdgeInsets.zero,
+        alwaysCollapsed: collapseWhenShort &&
+            MediaQuery.sizeOf(context).height < _kShortScreen,
         theme:           Theme.of(context),
       ),
     );
@@ -160,6 +175,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
   final List<Widget>? extraActions;
   final double statusBarHeight;
   final EdgeInsets sideInsets;
+  final bool alwaysCollapsed;
 
   /// Compared in [shouldRebuild]: without it an open form keeps its old
   /// colours when the phone switches between light and dark.
@@ -182,6 +198,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.extraActions,
     required this.statusBarHeight,
     required this.sideInsets,
+    required this.alwaysCollapsed,
     required this.theme,
   });
 
@@ -200,7 +217,9 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
   double get minExtent => statusBarHeight + _kCollapsedToolbar + _bottomHeight;
 
   @override
-  double get maxExtent => statusBarHeight + _kMaxContent + _bottomHeight;
+  double get maxExtent => alwaysCollapsed
+      ? minExtent
+      : statusBarHeight + _kMaxContent + _bottomHeight;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
@@ -504,6 +523,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
            saveResult     != old.saveResult     ||
            statusBarHeight != old.statusBarHeight ||
            sideInsets     != old.sideInsets     ||
+           alwaysCollapsed != old.alwaysCollapsed ||
            theme          != old.theme          ||
            bottom         != old.bottom         ||
            (extraActions?.length ?? 0) != (old.extraActions?.length ?? 0) ||
