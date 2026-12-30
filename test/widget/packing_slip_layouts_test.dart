@@ -19,6 +19,7 @@ import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_control
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_layout.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_case_strip.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dock.dart';
+import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_row.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_tabs.dart';
 import 'package:multimax/app/shared/pos_upload/item_group_card.dart';
 
@@ -1067,6 +1068,86 @@ void main() {
     tester.view.physicalSize = _phone;
     await settle(tester);
     expect(tester.getTopRight(chip).dx, lessThan(_phone.width));
+  });
+
+  group('Variant Of and Item Group of what the case holds', () {
+    PackingSlipApi api() {
+      final api = PackingSlipApi([slipRow('PS-1', 'row-1', 156)], serials: 2);
+      for (final row in api.existingNote!['items'] as List) {
+        (row as Map)['custom_variant_of'] = 'ZK-309';
+      }
+      return api;
+    }
+
+    Finder inCase(Finder what) => find.descendant(
+      of: find.ancestor(
+        of: find.byIcon(Icons.edit_outlined),
+        matching: find.byType(PackingRowShell),
+      ),
+      matching: what,
+    );
+
+    testWidgets('come from the Delivery Note row', (tester) async {
+      await _open(tester, api());
+      expect(inCase(find.text('BELT · ZK-309')), findsOneWidget);
+      expect(inCase(find.text('Belts')), findsOneWidget);
+    });
+
+    testWidgets('are there for a row that is not saved yet', (tester) async {
+      final form = await _open(tester, api());
+      final slip = form.packingSlip.value!;
+      form.packingSlip.value = slip.copyWith(
+        items: [
+          ...slip.items,
+          PackingSlipItem.fromJson({
+            'dn_detail': 'row-2',
+            'item_code': 'NEW',
+            'qty': 5,
+          }),
+        ],
+      );
+      await settle(tester);
+      expect(inCase(find.text('NEW · ZK-309')), findsOneWidget);
+      expect(inCase(find.text('Belts')), findsNWidgets(2));
+    });
+
+    testWidgets('the slip has the last word on Variant Of', (tester) async {
+      final form = await _open(tester, api());
+      final slip = form.packingSlip.value!;
+      form.packingSlip.value = slip.copyWith(
+        items: [slip.items.single.copyWith(customVariantOf: 'OWN')],
+      );
+      await settle(tester);
+      expect(inCase(find.text('BELT · OWN')), findsOneWidget);
+    });
+
+    testWidgets('without the note the code stands alone', (tester) async {
+      final form = await _open(tester, api());
+      form.linkedDeliveryNote.value = null;
+      await settle(tester);
+      expect(inCase(find.text('BELT')), findsOneWidget);
+      expect(inCase(find.text('Belts')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('long ones wrap on a small screen with large text', (
+      tester,
+    ) async {
+      final long = api();
+      for (final row in long.existingNote!['items'] as List) {
+        (row as Map)
+          ..['custom_variant_of'] = 'STATE MILLED REVERSIBLE'
+          ..['item_group'] = 'Straps and Buckles';
+      }
+      await openPackingSlip(
+        tester,
+        long,
+        size: const Size(360, 800),
+        textScale: 2,
+      );
+      expect(inCase(find.text('Straps and Buckles')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('the case that was opened is whole in the strip', (tester) async {

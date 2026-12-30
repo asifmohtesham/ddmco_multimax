@@ -1711,6 +1711,23 @@ class PackingSlipFormController extends GetxController
       linkedDeliveryNote.value?.items
           .firstWhereOrNull((d) => d.name == slipItem.dnDetail);
 
+  static String? _filled(String? text) =>
+      (text ?? '').isEmpty ? null : text;
+
+  /// Variant Of of [item]; from its Delivery Note row until the server has
+  /// filled it in.
+  String variantOf(PackingSlipItem item) =>
+      _filled(item.customVariantOf) ??
+      _resolveDnItemForSlipItem(item)?.customVariantOf ??
+      '';
+
+  /// Item Group of [item]. A Packing Slip row has no such field on the
+  /// server, its Delivery Note row does.
+  String itemGroupOf(PackingSlipItem item) =>
+      _filled(item.itemGroup) ??
+      _resolveDnItemForSlipItem(item)?.itemGroup ??
+      '';
+
   // ── Edit-mode session state reset ──────────────────────────────────────────
 
   /// Resets all session-context fields to their edit-mode values.

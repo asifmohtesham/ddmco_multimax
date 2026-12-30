@@ -280,6 +280,8 @@ class _CaseRow extends GetView<PackingSlipFormController> {
     final text = Theme.of(context).textTheme;
     final small = text.bodySmall?.copyWith(color: scheme.textMuted);
     final about = serialAndName(item.customInvoiceSerialNumber, item.itemName);
+    final variantOf = controller.variantOf(item);
+    final itemGroup = controller.itemGroupOf(item);
     return Material(
       color: scheme.fg,
       child: PackingRowShell(
@@ -314,9 +316,21 @@ class _CaseRow extends GetView<PackingSlipFormController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      item.itemCode,
-                      style: text.titleSmall?.copyWith(color: scheme.text),
+                    // As in the item sheet.
+                    Wrap(
+                      spacing: AppSpace.s2,
+                      runSpacing: AppSpace.s1,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          [
+                            item.itemCode,
+                            if (variantOf.isNotEmpty) variantOf,
+                          ].join(' · '),
+                          style: text.titleSmall?.copyWith(color: scheme.text),
+                        ),
+                        if (itemGroup.isNotEmpty) PackingTag(itemGroup),
+                      ],
                     ),
                     if (about.isNotEmpty) Text(about, style: small),
                     if (item.batchNo.isNotEmpty)

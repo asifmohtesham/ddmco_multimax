@@ -36,6 +36,10 @@ Combined:
 - **Side bars:** on a phone on its side everything stays clear of the camera and navigation bar
   (`sideInsets`), and the strip keeps the open case in view when the phone is turned.
 - **Rows:** tap to pack or to change what the case holds, swipe to remove.
+- **What the case holds** shows Variant Of beside the item code and Item Group as a tag, as the
+  item sheet does (required by the user, 30 December 2026). Variant Of is a field of the slip's row
+  (`custom_variant_of`); Item Group is not, so it comes from the Delivery Note row by `dn_detail`
+  and is missing when the note cannot be read or no longer has the row.
 
 There is no Submit in the app (`screen_redesign_plan.md`, question 2).
 
