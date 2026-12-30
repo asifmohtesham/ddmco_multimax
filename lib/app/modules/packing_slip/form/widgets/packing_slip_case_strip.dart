@@ -106,7 +106,9 @@ class _CaseChipState extends State<_CaseChip> {
     // Only along the strip: ensureVisible would scroll the form as well.
     if (!mounted) return;
     final box = context.findRenderObject();
-    if (box != null) Scrollable.of(context).position.ensureVisible(box);
+    if (box == null) return;
+    // In the middle: the chips still change width as the tick moves over.
+    Scrollable.of(context).position.ensureVisible(box, alignment: 0.5);
   });
 
   @override

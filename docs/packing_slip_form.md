@@ -126,4 +126,10 @@ saved from it), a full row refused, All cases, and landscape.
 "Auto-submit valid items" (Session Defaults) does nothing on this form: `setupAutoSubmit` waits
 for a successful save, not for a valid sheet. It was so before the layouts.
 
-Still to check: Combined on a phone, a real scanner, an ordinary user (the account used has wide rights), iPhone.
+Combined, Pixel 7 against erp-testing, 30 December 2026 (evening): a saved Checklist opens Combined;
+switching cases, All cases, filters, dark mode, landscape, Tabs and back; a new case, adding by tap
+and by typed scan, a scan refused while the sheet is open, change, remove, one item split over two
+cases; the list stays still while adding below. Quantities matched the ERP; the test slips were
+deleted. Found and fixed: the open case was cut off at the left of the strip after switching.
+
+Still to check: a real scanner, an ordinary user (the account used has wide rights), iPhone.

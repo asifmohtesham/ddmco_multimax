@@ -1069,6 +1069,31 @@ void main() {
     expect(tester.getTopRight(chip).dx, lessThan(_phone.width));
   });
 
+  testWidgets('the case that was opened is whole in the strip', (tester) async {
+    final api = PackingSlipApi([
+      for (var i = 1; i <= 6; i++) slipRow('PS-$i', 'row-1', 10),
+    ], serials: 2);
+    final form = await _open(tester, api);
+    final strip = tester.getRect(
+      find.descendant(
+        of: find.byType(PackingSlipCaseStrip),
+        matching: find.byType(SingleChildScrollView),
+      ),
+    );
+    for (final index in [1, 2, 3, 4, 5, 3, 0]) {
+      await form.openCase(form.cases[index]);
+      await settle(tester);
+      final chip = tester.getRect(
+        find.ancestor(
+          of: _case('Case ${index + 1} · 10'),
+          matching: find.byType(SelectableFilterChip),
+        ),
+      );
+      expect(chip.left, greaterThanOrEqualTo(strip.left), reason: '$index');
+      expect(chip.right, lessThanOrEqualTo(strip.right), reason: '$index');
+    }
+  });
+
   testWidgets('an empty case says nothing about linked items', (tester) async {
     final form = await _open(tester, _threeCases());
     expect(find.text('All items linked to Delivery Note'), findsOneWidget);
