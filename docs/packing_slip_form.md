@@ -136,4 +136,7 @@ and by typed scan, a scan refused while the sheet is open, change, remove, one i
 cases; the list stays still while adding below. Quantities matched the ERP; the test slips were
 deleted. Found and fixed: the open case was cut off at the left of the strip after switching.
 
+Variant Of and Item Group on the case rows, Pixel 7, 31 December 2026: two cases of a real note in light
+and dark, and an item just added by typed scan.
+
 Still to check: a real scanner, an ordinary user (the account used has wide rights), iPhone.
