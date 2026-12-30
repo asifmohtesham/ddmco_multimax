@@ -849,6 +849,9 @@ class PackingSlipFormController extends GetxController
     return leave == true;
   }
 
+  /// Counts the cases opened in place; one that does not open leaves it.
+  final casesEntered = 0.obs;
+
   void _enterCase(PackingSlip slip, String slipMode) {
     disposeRealtimeSync();
     final note = packingSlip.value?.deliveryNote;
@@ -878,6 +881,7 @@ class PackingSlipFormController extends GetxController
       _fetchLinkedDocumentsIfPresent(slip.deliveryNote);
     }
     if (slipMode != 'new') initRealtimeSync();
+    casesEntered.value++;
   }
 
   /// 'Case 3', 'Cases 3–6', or the slip's name when it has no number.
@@ -902,11 +906,10 @@ class PackingSlipFormController extends GetxController
     ];
   }
 
-  /// The Delivery Note rows [filter] shows in the checklist.
+  /// The Delivery Note rows [filter] shows.
   bool isRowIn(String filter, DeliveryNoteItem row) => switch (filter) {
     'Pending' => leftOnRow(row) > 0,
     'Completed' => leftOnRow(row) <= 0,
-    thisCase => getCurrentSlipItem(row.name) != null,
     _ => true,
   };
 
@@ -1065,12 +1068,8 @@ class PackingSlipFormController extends GetxController
 
   void setFilter(String filter) => itemFilter.value = filter;
 
-  /// The checklist's filter for what the open case holds.
-  static const thisCase = 'This case';
-
   /// The filter in use: until one is picked, what is left of a draft. The tabs
   /// start with everything, as they always did.
-
   String get shownFilter => itemFilter.value.isNotEmpty
       ? itemFilter.value
       : layout.value != PackingSlipLayout.tabs &&
@@ -1080,11 +1079,7 @@ class PackingSlipFormController extends GetxController
           : 'All';
 
   /// Lays the open form out anew, wherever the choice was made.
-  void useLayout(PackingSlipLayout picked) {
-    // Only the checklist has it.
-    if (itemFilter.value == thisCase) itemFilter.value = '';
-    layout.value = picked;
-  }
+  void useLayout(PackingSlipLayout picked) => layout.value = picked;
 
   // ---------------------------------------------------------------------------
   // Grouping & counting

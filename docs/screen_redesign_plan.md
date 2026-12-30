@@ -17,14 +17,14 @@ they are Vue, so nothing is copied into the app.
 | Home | **Do next** | [multimax-home](https://sketch.frappe.io/u/asifmohtesham/multimax-home) | Scan dock, Tabbed |
 | POS Upload form | **Stage track** | [multimax-pos-upload](https://sketch.frappe.io/u/asifmohtesham/multimax-pos-upload) | Action dock, Case board |
 | Delivery Note form | **Checklist** | [multimax-delivery-note](https://sketch.frappe.io/u/asifmohtesham/multimax-delivery-note) | One at a time, By rack |
-| Packing Slip form | **Case and rest** | [multimax-packing-slip](https://sketch.frappe.io/u/asifmohtesham/multimax-packing-slip) | Checklist, One at a time |
+| Packing Slip form | **Case and rest**, since joined with Checklist | [multimax-packing-slip](https://sketch.frappe.io/u/asifmohtesham/multimax-packing-slip) | Checklist, One at a time |
 | Stock Entry form | **Two lanes** | [multimax-stock-entry](https://sketch.frappe.io/u/asifmohtesham/multimax-stock-entry) | One step at a time, Take then put |
 | CRM Lead form | **Call card** | [multimax-crm-lead](https://sketch.frappe.io/u/asifmohtesham/multimax-crm-lead) | Tabs and dock, One timeline |
 
 The layouts were chosen on the prototype sessions' recommendations, except Stage track, which
 the user chose over the recommended Action dock. The CRM Lead form in 2.92.0 has all three of its
-layouts, with Call card as the default. The Packing Slip form has Case and rest as the default and
-Checklist beside it, as the user asked on 29 December 2026. Of the six, only Stage track has been tried on a phone,
+layouts, with Call card as the default. The Packing Slip form got Case and rest and
+Checklist, as the user asked on 29 December 2026, and one layout from both, Combined, the day after. Of the six, only Stage track has been tried on a phone,
 and none with a scanner, so each step below ends with a device check.
 
 ## 2. Rules for every step
@@ -63,7 +63,7 @@ and none with a scanner, so each step below ends with a device check.
 | 2 | POS Upload: **in 2.93.0**, part of the device check left | None |
 | 3 | Delivery Note | 0, question 5 |
 | 4 | Stock Entry | 0, question 5 |
-| 5 | Packing Slip: **released in 2.95.0**, real scanner check left | None |
+| 5 | Packing Slip: **released in 2.95.0**; Combined not released, phone and real scanner check left | None |
 | 6 | Home | Questions 3 and 6 |
 
 CRM went first because it is self-contained and newly released, so habits were not set.
@@ -197,10 +197,11 @@ their data. The full Order Progress card stays, but only in the Details tab.
 ### Step 5: Packing Slip, Case and rest and Checklist (released in 2.95.0)
 
 The screen from before 2.95.0 was added back as a third choice, **Tabs**, on 30 December 2026 at
-the user's request (released in 2.96.0).
+the user's request (released in 2.96.0). The same day the user had Case and rest and Checklist
+joined into one layout, **Combined**, which replaced both.
 
-Both layouts are built, with a per-user choice, and with case switching in the same step.
-`packing_slip_form.md` describes them and is the document to keep up to date. The rest of this
+Both layouts were built with a per-user choice, and with case switching in the same step.
+`packing_slip_form.md` describes the form as it is now and is the document to keep up to date. The rest of this
 step is the plan they were built from. Share is not on the form: it had no share button before.
 
 - **Layout:** the open case on top, "Still to pack" tiles below, scan field and Save docked.

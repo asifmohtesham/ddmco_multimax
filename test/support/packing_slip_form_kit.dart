@@ -217,7 +217,7 @@ Future<PackingSlipFormController> openPackingSlip(
   Brightness brightness = Brightness.light,
   double textScale = 1,
   Size size = const Size(800, 1400),
-  PackingSlipLayout layout = PackingSlipLayout.checklist,
+  PackingSlipLayout layout = PackingSlipLayout.combined,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;

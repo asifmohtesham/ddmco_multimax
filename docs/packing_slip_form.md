@@ -7,24 +7,26 @@ Tried on a Pixel 7 against erp-testing the same day (see the end). Not tried wit
 ## Layouts
 
 Each user picks one under ⋮ > Change layout on the form, or Account > Packing Slip screen. It
-is kept on the phone (`packing_slip_layout::<user>`). All do the same things.
+is kept on the phone (`packing_slip_layout::<user>`). Both do the same things.
 
 | Layout | On screen |
 |---|---|
-| **Case and rest** (default) | Case title with previous, next, New case and what is left of the note; what the case holds: rows packed since it was opened first, the last one on top, then the others by invoice serial (`rowsLastPackedFirst`; the slip itself stays sorted by serial); "Still to pack" and, folded, "Completed", as rows under their invoice serial |
-| **Checklist** | A strip of cases with their quantity; what is left of the note, this case beside the others; Pending / This case / Completed / All, which count and list Delivery Note rows; rows by invoice serial, each with the cases that hold it |
+| **Combined** (default) | A strip of cases with their quantity, All cases before it and New case after it; every item the open case holds: rows packed since it was opened first, the last one on top, then the others by invoice serial (`rowsLastPackedFirst`; the slip itself stays sorted by serial); "Case 3: 120 · 4920 of 5580 left" over a bar of all that is packed; Pending / Completed / All, which count and list Delivery Note rows; those rows by invoice serial, each with the cases that hold it |
 | **Tabs** | The form as it was before 2.95.0: Details and Items in tabs, Save in the header, All / Pending / Completed, a card per invoice serial that opens (one at a time), Total Qty and scan field below |
 
-After a scan Case and rest scrolls to the row that was packed; after a tap the list stays where it
-is. Until a filter is picked, a draft
-opens on Pending while something is pending, and on All otherwise. Tabs always starts on All, as
-it did.
+Combined replaced two layouts of 2.95.0, **Case and rest** and **Checklist**, on 30 December 2026.
+A phone that still has one of them saved opens Combined.
+
+In Combined a scan scrolls to the row that was packed. After a tap the list stays where it is, also
+when the row goes into the case out of sight above it (`_SteadySliver`). Another case starts at
+its top; one that does not open leaves the list alone. Until a filter is picked, a draft opens on Pending while something is pending,
+and on All otherwise. Tabs always starts on All, as it did.
 
 Tabs uses the same controller, so everything under "Cases" holds for it too: ⋮ > All cases opens
 another case or starts a new one. On a phone on its side the filters scroll with the list and the
-dock of the other layouts takes the place of the two bars.
+dock of Combined takes the place of the two bars.
 
-Shared by Case and rest and Checklist:
+Combined:
 
 - **Header:** toolbar only (`DocTypeFormHeader.compact`), with reload, sync state and ⋮. There
   are no tabs; ⋮ > Details has the customer, case numbers, Delivery Note, PO, owner and dates.
@@ -62,14 +64,20 @@ and the other slips' rows stay, so nothing flashes.
 - Autosave is held back during a switch, the realtime connection moves to the new slip, and a
   late answer for the case that was left is not applied to the open one.
 
-## Why Case and rest is the default
+## How Combined came about
 
-The three were compared on 30 December 2026 at the size of the Zebra TC15 (360 x 800), with packing
-figures from erp-testing (median 3 rows a case; 90% of cases are on notes with several). Case and
-rest won narrowly: only it showed what is in the carton at once. The faults found were fixed the
-same day: full cases hid what is left and the row just packed, the two-column tiles cut names and
-batches, and the checklist could not show one case. Nobody has watched a packer yet. If they
-mostly tap instead of scan, or often ask what is left, the checklist may be the better default.
+Case and rest, Checklist and Tabs were compared on 30 December 2026 at the size of the Zebra TC15
+(360 x 800). Case and rest showed what is in the carton at once; Checklist showed the cases and
+the whole note. After trying both on a phone the user chose parts of each the same day:
+
+- from Checklist the strip of cases, the filters and the rows; from Case and rest what the case
+  holds, always in full;
+- no "Still to pack" list and no "Other cases" quantity, so the bar has one colour for all that
+  is packed;
+- no "This case" filter: its rows are on top.
+
+A full case pushes the list below it down. Most cases are short (median 3 rows on erp-testing).
+Nobody has watched a packer use it yet.
 
 ## Scans and saves
 
@@ -90,11 +98,11 @@ In `lib/app/modules/packing_slip/form/`:
 
 | File | What |
 |---|---|
-| `packing_slip_form_screen.dart` | Frame of the first two layouts, loading and error states |
+| `packing_slip_form_screen.dart` | Frame of Combined, loading and error states |
 | `packing_slip_layout.dart` | The choice and its sheet (`global_widgets/layout_choice_sheet.dart`, shared with CRM Lead) |
 | `packing_case.dart` | `PackingCase` and `packingCases` |
 | `packing_slip_form_controller.dart` | "Cases of the note" and "What is still to pack" |
-| `widgets/packing_slip_case_and_rest.dart`, `widgets/packing_slip_checklist.dart` | Case and rest, Checklist |
+| `widgets/packing_slip_combined.dart`, `widgets/packing_slip_case_strip.dart` | Combined, and its strip of cases |
 | `widgets/packing_slip_tabs.dart`, `widgets/packing_slip_total_qty_bar.dart` | Tabs |
 | `widgets/packing_slip_more_menu.dart`, `widgets/packing_slip_note_state.dart` | ⋮ menu; what shows while the Delivery Note is not there |
 | `widgets/packing_slip_dock.dart` | Total, Save and scan field |
@@ -107,7 +115,7 @@ Tests: `test/widget/packing_slip_layouts_test.dart`, `test/unit/packing_slip_oth
 
 ## Checked on a device
 
-Pixel 7, erp-testing, 30 December 2026, scans sent as key presses: both layouts in light and
+Pixel 7, erp-testing, 30 December 2026, scans sent as key presses: Case and rest and Checklist in light and
 dark, next, previous and the case list, a scan while a case is opening (it lands in the new
 case), a scan of a row that is fully packed, new cases, leaving a case right after an item was
 added (it is saved first), a changed quantity, the keyboard, and landscape.
@@ -118,4 +126,4 @@ saved from it), a full row refused, All cases, and landscape.
 "Auto-submit valid items" (Session Defaults) does nothing on this form: `setupAutoSubmit` waits
 for a successful save, not for a valid sheet. It was so before the layouts.
 
-Still to check: a real scanner, an ordinary user (the account used has wide rights), iPhone.
+Still to check: Combined on a phone, a real scanner, an ordinary user (the account used has wide rights), iPhone.

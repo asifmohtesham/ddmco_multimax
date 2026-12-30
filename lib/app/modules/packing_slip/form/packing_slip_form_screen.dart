@@ -6,13 +6,11 @@ import 'package:multimax/app/modules/global_widgets/list_end_footer.dart';
 import 'package:multimax/app/modules/global_widgets/realtime_sync_status_icon.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_layout.dart';
-import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_case_and_rest.dart';
-import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_checklist.dart';
-import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dn_link_banner.dart';
+import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_case_strip.dart';
+import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_combined.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dock.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_more_menu.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_note_state.dart';
-import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_other_slips_banner.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_tabs.dart';
 
 /// The cases of a Delivery Note, one Packing Slip at a time, in the layout the
@@ -32,15 +30,9 @@ class _PackingSlipFormScreenState extends State<PackingSlipFormScreen> {
   @override
   void initState() {
     super.initState();
-    // Another case starts at its top. The checklist is the same list for every
-    // case and stays where it is, unless it shows only the open case.
-    _caseWorker = ever(controller.switchingTo, (slip) {
-      if (slip == null &&
-          _scroll.hasClients &&
-          (controller.layout.value == PackingSlipLayout.caseAndRest ||
-              controller.shownFilter == PackingSlipFormController.thisCase)) {
-        _scroll.jumpTo(0);
-      }
+    // Another case starts at its top.
+    _caseWorker = ever(controller.casesEntered, (_) {
+      if (_scroll.hasClients) _scroll.jumpTo(0);
     });
   }
 
@@ -114,32 +106,16 @@ class _PackingSlipFormScreenState extends State<PackingSlipFormScreen> {
                         ),
                       )
                     else ...[
-                      PinnedHeaderSliver(
-                        child: switch (layout) {
-                          PackingSlipLayout.caseAndRest =>
-                            const PackingSlipCaseBar(),
-                          _ => const PackingSlipCaseStrip(),
-                        },
-                      ),
+                      const PinnedHeaderSliver(child: PackingSlipCaseStrip()),
                       SliverPadding(
                         padding: sideInsets(context),
                         sliver: SliverMainAxisGroup(
-                          slivers: [
-                            const SliverToBoxAdapter(
-                              child: PackingSlipOtherSlipsBanner(),
-                            ),
-                            const SliverToBoxAdapter(
-                              child: PackingSlipDnLinkBanner(),
-                            ),
-                            switch (layout) {
-                              PackingSlipLayout.caseAndRest =>
-                                const PackingSlipCaseAndRest(),
-                              _ => const PackingSlipChecklist(),
-                            },
-                            const SliverToBoxAdapter(
+                          slivers: const [
+                            PackingSlipCombined(),
+                            SliverToBoxAdapter(
                               child: PackingSlipNoteState(),
                             ),
-                            const SliverToBoxAdapter(
+                            SliverToBoxAdapter(
                               child: ListEndFooter(
                                 hasMore: false,
                                 label: 'End of list',

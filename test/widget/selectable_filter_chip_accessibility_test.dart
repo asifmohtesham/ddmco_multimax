@@ -160,7 +160,7 @@ class _PackingSlip extends PackingSlipFormController {
     });
     linkedDeliveryNote.value = _note();
     itemFilter.value = 'All';
-    layout.value = PackingSlipLayout.checklist;
+    layout.value = PackingSlipLayout.combined;
     isLoading.value = false;
   }
 

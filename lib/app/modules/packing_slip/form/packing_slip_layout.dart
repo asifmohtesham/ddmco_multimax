@@ -6,16 +6,12 @@ import 'package:multimax/app/modules/auth/authentication_controller.dart';
 import 'package:multimax/app/modules/global_widgets/layout_choice_sheet.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 
-/// How the Packing Slip form is laid out. All can do the same things; each
+/// How the Packing Slip form is laid out. Both can do the same things; each
 /// user picks one, and it is kept on the phone.
 enum PackingSlipLayout {
-  caseAndRest(
-    'Case and rest',
-    'The open case on top, what is still to pack below it.',
-  ),
-  checklist(
-    'Checklist',
-    'The whole Delivery Note in one list, with the cases along the top.',
+  combined(
+    'Combined',
+    'What the case holds on top, the whole Delivery Note below it.',
   ),
   tabs(
     'Tabs',
@@ -31,10 +27,11 @@ enum PackingSlipLayout {
       ? Get.find<AuthenticationController>().currentUser.value?.id ?? ''
       : '';
 
-  /// The signed-in user's choice.
+  /// The signed-in user's choice. Case and rest and Checklist, which Combined
+  /// replaced, may still be saved on a phone; they open Combined.
   static PackingSlipLayout get saved {
     final name = Get.find<StorageService>().getPackingSlipLayout(_user);
-    return values.asNameMap()[name] ?? caseAndRest;
+    return values.asNameMap()[name] ?? combined;
   }
 
   static Future<void> _save(PackingSlipLayout layout) async {
@@ -55,18 +52,12 @@ enum PackingSlipLayout {
       ],
     );
     return switch (this) {
-      caseAndRest => [
-        box(5, scheme.primary, width: 20),
-        box(5, line),
-        box(5, line),
-        const Spacer(),
-        box(9, line),
-        box(9, line),
-        box(6, scheme.primary),
-      ],
-      checklist => [
-        pair(5, line, scheme.primary),
-        for (var row = 0; row < 5; row++) box(6, line),
+      combined => [
+        pair(5, scheme.primary, line),
+        box(4, line),
+        box(4, line),
+        box(3, scheme.primary),
+        for (var card = 0; card < 2; card++) box(10, line),
         const Spacer(),
         box(6, scheme.primary),
       ],
