@@ -344,28 +344,5 @@ void main() {
 
       expect(ctrl.isSavingReorder.value, isFalse);
     });
-
-    test('extracts a Frappe _server_messages payload, stripped of HTML', () {
-      final msg = ItemFormController.parseServerMessage({
-        '_server_messages':
-            '["{\\"message\\": \\"Row #1: The warehouse <b>WH-A</b> is not a child warehouse of a group warehouse <b>G</b>\\"}"]'
-      });
-
-      expect(
-        msg,
-        'Row #1: The warehouse WH-A is not a child warehouse of a group warehouse G',
-      );
-    });
-
-    test('falls back to exception when _server_messages is absent', () {
-      final msg = ItemFormController.parseServerMessage(
-          {'exception': 'frappe.exceptions.ValidationError: Something broke'});
-      expect(msg, 'Something broke');
-    });
-
-    test('falls back to a generic message for an unparseable body', () {
-      expect(ItemFormController.parseServerMessage(null), 'Save failed');
-      expect(ItemFormController.parseServerMessage({}), 'Save failed');
-    });
   });
 }

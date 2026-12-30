@@ -15,6 +15,7 @@ import 'package:multimax/app/shared/item_sheet/rack_picker_result.dart';
 import 'package:multimax/app/shared/item_sheet/rack_picker_sheet.dart';
 import 'package:multimax/app/modules/purchase_receipt/form/purchase_receipt_form_controller.dart';
 import 'package:multimax/app/modules/purchase_receipt/form/po_link_resolver.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 /// Item-level sheet controller for Purchase Receipt.
 ///
@@ -272,11 +273,11 @@ class PurchaseReceiptItemFormController extends ItemSheetControllerBase
           itemCode: itemCode.value,
           candidates: result.candidates,
         );
-        if (chosen == null) throw const PoLinkAbortedException();
+        if (chosen == null) throw const ItemSheetSubmissionCancelled();
         parent.applyPoLink(this, chosen);
       case PoLinkOutcome.blocked:
-        GlobalSnackbar.error(message: result.reason!);
-        throw const PoLinkAbortedException();
+        // Shown in the sheet, which covers a snackbar.
+        throw Exception(result.reason!);
     }
 
     parent.addItem(
@@ -427,7 +428,7 @@ class PurchaseReceiptItemFormController extends ItemSheetControllerBase
       validateSheet();
     } catch (e) {
       log('[PR-Item] validateBatch error: $e', name: 'PR-Item');
-      batchError.value = 'Validation error: $e';
+      batchError.value = readFrappeError(e, 'Batch check failed').message;
       validateSheet();
     } finally {
       isValidatingBatch.value = false;
@@ -509,7 +510,7 @@ class PurchaseReceiptItemFormController extends ItemSheetControllerBase
       validateSheet();
     } catch (e) {
       log('[PR-Item] validateRack error: $e', name: 'PR-Item');
-      rackError.value = 'Rack validation error: $e';
+      rackError.value = readFrappeError(e, 'Rack check failed').message;
       validateSheet();
     } finally {
       isValidatingRack.value = false;

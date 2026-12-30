@@ -55,7 +55,7 @@ mixin BarcodeScanMixin on GetxController {
       final result = await _scanSvc.processScan(barcode);
       await onScanResult(result);
     } catch (e) {
-      GlobalSnackbar.error(message: 'Scan processing error: $e');
+      GlobalSnackbar.failure(e, 'Scan failed');
     } finally {
       isScanning.value = false;
     }

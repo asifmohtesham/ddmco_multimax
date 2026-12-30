@@ -229,7 +229,7 @@ class ItemFormController extends GetxController with OptimisticLockingMixin {
         GlobalSnackbar.error(message: 'Item not found');
       }
     } catch (e) {
-      GlobalSnackbar.error(message: e.toString());
+      GlobalSnackbar.failure(e, 'Could not load Item');
     } finally {
       isLoading.value = false;
     }
@@ -498,47 +498,6 @@ class ItemFormController extends GetxController with OptimisticLockingMixin {
     }
   }
 
-  /// Extracts a human-readable message from a Frappe error body.
-  ///
-  /// Frappe returns validation throws in `_server_messages` — a JSON-encoded
-  /// list of JSON-encoded maps each carrying a `message`. The reorder
-  /// descendant check (item.py:523-534) arrives this way, and its text is
-  /// specific enough to be worth surfacing verbatim rather than replacing with
-  /// a generic string. Public and static so it is unit-testable directly.
-  static String parseServerMessage(dynamic data) {
-    if (data is! Map) return 'Save failed';
-
-    final raw = data['_server_messages'];
-    if (raw is String && raw.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(raw);
-        if (decoded is List && decoded.isNotEmpty) {
-          final messages = <String>[];
-          for (final entry in decoded) {
-            final m = entry is String ? jsonDecode(entry) : entry;
-            final text = m is Map ? m['message'] : null;
-            if (text != null) messages.add(text.toString());
-          }
-          if (messages.isNotEmpty) {
-            // Frappe embeds <b>/<br> in throw messages.
-            return messages
-                .join('\n')
-                .replaceAll(RegExp(r'<br\s*/?>'), '\n')
-                .replaceAll(RegExp(r'<[^>]*>'), '')
-                .trim();
-          }
-        }
-      } catch (_) {
-        // Malformed payload — fall through to the exception key.
-      }
-    }
-
-    if (data['exception'] != null) {
-      return data['exception'].toString().split(':').last.trim();
-    }
-    return 'Save failed';
-  }
-
   /// Writes [reorderRows] back to `Item.reorder_levels`.
   ///
   /// The full array is sent: Frappe replaces the child table wholesale, so an
@@ -573,9 +532,9 @@ class ItemFormController extends GetxController with OptimisticLockingMixin {
       }
     } on DioException catch (e) {
       if (handleVersionConflict(e)) return;
-      GlobalSnackbar.error(message: parseServerMessage(e.response?.data));
+      GlobalSnackbar.failure(e, 'Save failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Save failed: $e');
+      GlobalSnackbar.failure(e, 'Save failed');
     } finally {
       isSavingReorder.value = false;
     }

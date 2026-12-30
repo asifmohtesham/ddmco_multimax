@@ -177,7 +177,7 @@ class BatchController extends GetxController {
         _currentPage++;
       }
     } catch (e) {
-      AppNotification.error('Failed to fetch batches: $e');
+      AppNotification.failure(e, 'Failed to fetch batches');
     } finally {
       isLoading.value = false;
       isFetchingMore.value = false;

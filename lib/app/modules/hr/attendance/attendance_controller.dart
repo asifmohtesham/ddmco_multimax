@@ -7,6 +7,7 @@ import 'package:multimax/app/data/providers/attendance_provider.dart';
 import 'package:multimax/app/modules/auth/authentication_controller.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
 import 'package:multimax/app/modules/hr/attendance/attendance_logic.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 /// Drives the Attendance list for one selected day.
 ///
@@ -308,8 +309,8 @@ class AttendanceController extends GetxController {
       loadedAt.value = DateTime.now();
       clock.value = loadedAt.value!;
     } catch (e) {
-      loadError.value = e.toString();
-      if (!silent) GlobalSnackbar.error(message: 'Could not load attendance: $e');
+      loadError.value = readFrappeError(e, 'Could not load attendance').message;
+      if (!silent) GlobalSnackbar.failure(e, 'Could not load attendance');
     } finally {
       isLoading.value = false;
     }

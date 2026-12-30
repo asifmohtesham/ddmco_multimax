@@ -6,7 +6,6 @@ import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:dio/dio.dart';
 import 'package:intl/intl.dart';
 import 'package:multimax/app/data/mixins/barcode_scan_mixin.dart';
-import 'package:multimax/app/data/mixins/dio_error_mixin.dart';
 import 'package:multimax/app/data/models/bom_model.dart';
 import 'package:multimax/app/data/models/item_model.dart';
 import 'package:multimax/app/data/models/work_order_item_model.dart';
@@ -25,7 +24,7 @@ import 'package:multimax/app/data/models/job_card_model.dart';
 import 'package:multimax/app/data/models/scan_result_model.dart';
 import 'package:multimax/app/data/enums/save_result.dart';
 
-class WorkOrderFormController extends GetxController with BarcodeScanMixin, DioErrorMixin {
+class WorkOrderFormController extends GetxController with BarcodeScanMixin {
   final WorkOrderProvider _provider = Get.find<WorkOrderProvider>();
   final ApiProvider _apiProvider = Get.find<ApiProvider>();
 
@@ -752,10 +751,10 @@ class WorkOrderFormController extends GetxController with BarcodeScanMixin, DioE
       saveResult.value = SaveResult.success;
     } on DioException catch (e) {
       saveResult.value = SaveResult.error;
-      GlobalSnackbar.error(message: _extractErrorMessage(e, 'Save failed'));
+      GlobalSnackbar.failure(e, 'Save failed');
     } catch (e) {
       saveResult.value = SaveResult.error;
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Save failed');
     } finally {
       isSaving.value = false;
     }
@@ -812,9 +811,9 @@ class WorkOrderFormController extends GetxController with BarcodeScanMixin, DioE
         GlobalSnackbar.error(message: 'Failed to submit Work Order');
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(message: _extractErrorMessage(e, 'Submit failed'));
+      GlobalSnackbar.failure(e, 'Submit failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Submit failed');
     } finally {
       isSubmitting.value = false;
     }
@@ -925,8 +924,7 @@ class WorkOrderFormController extends GetxController with BarcodeScanMixin, DioE
         );
       }
     } on DioException catch (e) {
-      GlobalSnackbar.warning(
-          message: _extractErrorMessage(e, 'Job Card creation failed'));
+      GlobalSnackbar.failure(e, 'Job Card creation failed');
     } catch (_) {
       GlobalSnackbar.warning(
           message: 'Job Card creation failed — please try again.');
@@ -943,26 +941,6 @@ class WorkOrderFormController extends GetxController with BarcodeScanMixin, DioE
       confirmText: 'Discard',
     );
     if (confirmed == true) Get.back();
-  }
-
-  // ── Error extraction helper ───────────────────────────────────────────────
-  String _extractErrorMessage(DioException e, String fallback) {
-    try {
-      final data = e.response?.data;
-      if (data is Map) {
-        final exc = data['exception'] as String? ?? '';
-        if (exc.isNotEmpty) {
-          final colonIdx = exc.indexOf(':');
-          if (colonIdx != -1 && colonIdx < exc.length - 1) {
-            return exc.substring(colonIdx + 1).trim();
-          }
-          return exc.trim();
-        }
-        final msg = data['message'] as String? ?? '';
-        if (msg.isNotEmpty) return msg.trim();
-      }
-    } catch (_) {}
-    return fallback;
   }
 
   // ── Set workstation on an operation row ──────────────────────────────────
@@ -1009,7 +987,7 @@ class WorkOrderFormController extends GetxController with BarcodeScanMixin, DioE
         GlobalSnackbar.success(message: 'Workstation set to $newWorkstation');
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(message: _extractErrorMessage(e, 'Save failed'));
+      GlobalSnackbar.failure(e, 'Save failed');
       operations[idx] = op;
       operations.refresh();
     }
@@ -1058,7 +1036,7 @@ class WorkOrderFormController extends GetxController with BarcodeScanMixin, DioE
         GlobalSnackbar.success(message: 'Source warehouse set');
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(message: _extractErrorMessage(e, 'Save failed'));
+      GlobalSnackbar.failure(e, 'Save failed');
       operations[idx] = op;
       operations.refresh();
     }
@@ -1095,7 +1073,7 @@ class WorkOrderFormController extends GetxController with BarcodeScanMixin, DioE
         GlobalSnackbar.success(message: 'Workstation Type set to $newType');
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(message: _extractErrorMessage(e, 'Save failed'));
+      GlobalSnackbar.failure(e, 'Save failed');
       operations[idx] = op; operations.refresh();
     }
   }
@@ -1120,7 +1098,7 @@ class WorkOrderFormController extends GetxController with BarcodeScanMixin, DioE
         operations[idx] = op; operations.refresh();
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(message: _extractErrorMessage(e, 'Save failed'));
+      GlobalSnackbar.failure(e, 'Save failed');
       operations[idx] = op; operations.refresh();
     }
   }
@@ -1171,7 +1149,7 @@ class WorkOrderFormController extends GetxController with BarcodeScanMixin, DioE
         operations[idx] = op; operations.refresh();
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(message: _extractErrorMessage(e, 'Save failed'));
+      GlobalSnackbar.failure(e, 'Save failed');
       operations[idx] = op; operations.refresh();
     }
   }

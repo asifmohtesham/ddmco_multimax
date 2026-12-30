@@ -7,6 +7,7 @@ import 'package:multimax/app/data/services/link_title_cache.dart';
 import 'package:multimax/app/modules/global_widgets/async_action_buttons.dart';
 import 'package:multimax/app/modules/global_widgets/filter_focus.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_controller.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 // ---------------------------------------------------------------------------
 // ReportFilterField descriptor
@@ -1158,7 +1159,7 @@ class _DoctypeLinkSheetState extends State<_DoctypeLinkSheet> {
       if (isCurrent()) {
         setState(() {
           _loading  = false;
-          _errorMsg = 'Failed to load ${widget.doctype}: $e';
+          _errorMsg = readFrappeError(e, 'Failed to load ${widget.doctype}').text;
         });
       }
     }

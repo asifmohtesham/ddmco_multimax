@@ -165,6 +165,7 @@ class _BannerContent extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(leadIcon, size: 18, color: fg),
           const SizedBox(width: 8),
@@ -175,7 +176,8 @@ class _BannerContent extends StatelessWidget {
                 color:      fg,
                 fontWeight: FontWeight.w600,
               ),
-              maxLines: 2,
+              // Enough for a title and a full server reason.
+              maxLines: 12,
               overflow: TextOverflow.ellipsis,
             ),
           ),

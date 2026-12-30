@@ -1,5 +1,5 @@
-import 'dart:async';
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
@@ -8,7 +8,6 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:multimax/app/data/mixins/dio_error_mixin.dart';
 import 'package:multimax/app/data/mixins/optimistic_locking_mixin.dart';
 import 'package:multimax/app/data/mixins/realtime_sync_mixin.dart';
 import 'package:multimax/app/data/models/delivery_note_model.dart';
@@ -28,6 +27,7 @@ import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_item_fields.dart';
 import 'package:multimax/app/modules/pos_upload/pos_upload_controller.dart';
 import 'package:multimax/app/shared/pos_upload/packing_slip_loader.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 enum LinkedDocType { deliveryNote, stockEntry, none }
 
@@ -426,7 +426,7 @@ List<int> buildDeliveryNoteExcelBytes(DeliveryNoteExcelParams p) {
 }
 
 class PosUploadFormController extends GetxController
-    with OptimisticLockingMixin, RealtimeSyncMixin, DioErrorMixin {
+    with OptimisticLockingMixin, RealtimeSyncMixin {
   static const manualStatusOptions = [
     'Pending',
     'In Progress',
@@ -1075,25 +1075,7 @@ class PosUploadFormController extends GetxController
 
   String? _deliveryServerMessage(DioException error) {
     final data = error.response?.data;
-    if (data is Map) {
-      try {
-        final raw = data['_server_messages'];
-        final messages = raw is String ? jsonDecode(raw) : raw;
-        if (messages is List) {
-          for (final entry in messages.reversed) {
-            final detail = entry is String ? jsonDecode(entry) : entry;
-            final message = detail is Map ? detail['message'] : null;
-            if (message is String && message.trim().isNotEmpty) {
-              return message.trim();
-            }
-          }
-        }
-      } on FormatException {
-        // Frappe also reports the exception on the outer response.
-      }
-    }
-    final message = extractDioError(error, '');
-    return message.isEmpty ? null : message;
+    return data is Map ? frappeReason(data) : null;
   }
 
   // ── Linked document ────────────────────────────────────────────────────────
@@ -1474,7 +1456,7 @@ class PosUploadFormController extends GetxController
       if (!_isCurrentDocument(generation)) return;
       statusEditRevision.value++;
       if (!handleVersionConflict(e)) {
-        GlobalSnackbar.error(message: 'Failed to update status: $e');
+        GlobalSnackbar.failure(e, 'Failed to update status');
       }
     } finally {
       isSaving.value = false;

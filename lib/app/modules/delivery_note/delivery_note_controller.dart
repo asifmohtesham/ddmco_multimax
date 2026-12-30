@@ -15,6 +15,7 @@ import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/delivery_note/delivery_note_status_filter.dart';
 import 'package:multimax/app/core/utils/app_notification.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 class DeliveryNoteController extends GetxController {
   final DeliveryNoteProvider _provider = Get.find<DeliveryNoteProvider>();
@@ -167,7 +168,7 @@ class DeliveryNoteController extends GetxController {
     } catch (e) {
       GlobalDialog.showError(
         title: 'Could not load Delivery Notes',
-        message: e.toString(),
+        message: readFrappeError(e, 'Could not load Delivery Notes').message,
         onRetry: () => fetchDeliveryNotes(isLoadMore: isLoadMore, clear: clear),
       );
     } finally {
@@ -247,7 +248,7 @@ class DeliveryNoteController extends GetxController {
     } catch (e) {
       GlobalDialog.showError(
         title: 'Could not load DN details',
-        message: e.toString(),
+        message: readFrappeError(e, 'Could not load DN details').message,
         onRetry: () => _fetchAndCacheNoteDetails(name),
       );
     } finally {
@@ -296,7 +297,7 @@ class DeliveryNoteController extends GetxController {
       posUploadsForSelection.assignAll(_allFetchedPosUploads);
       posUploadSearchQuery.value = '';
     } catch (e) {
-      AppNotification.error('Failed to fetch POS Uploads: $e');
+      AppNotification.failure(e, 'Failed to fetch POS Uploads');
     } finally {
       isFetchingPosUploads.value = false;
     }

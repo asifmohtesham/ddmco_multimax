@@ -128,7 +128,7 @@ class ToDoController extends GetxController {
         AppNotification.error('Failed to fetch ToDos');
       }
     } catch (e) {
-      AppNotification.error(e.toString());
+      AppNotification.failure(e, 'Could not load ToDos');
     } finally {
       if (isLoadMore) {
         isFetchingMore.value = false;
@@ -151,7 +151,7 @@ class ToDoController extends GetxController {
         AppNotification.error('Failed to fetch ToDo details');
       }
     } catch (e) {
-      AppNotification.error(e.toString());
+      AppNotification.failure(e, 'Could not load ToDo');
     } finally {
       isLoadingDetails.value = false;
     }
@@ -199,10 +199,10 @@ class ToDoController extends GetxController {
       if (e.response?.statusCode == 404) {
         _evictTodo(name);
       } else {
-        AppNotification.error(e.toString());
+        AppNotification.failure(e, 'Could not refresh ToDo');
       }
     } catch (e) {
-      AppNotification.error(e.toString());
+      AppNotification.failure(e, 'Could not refresh ToDo');
     }
   }
 
@@ -251,7 +251,8 @@ class ToDoController extends GetxController {
             close ? 'Failed to close ToDo' : 'Failed to reopen ToDo');
       }
     } catch (e) {
-      AppNotification.error(e.toString());
+      AppNotification.failure(
+          e, close ? 'Could not close ToDo' : 'Could not reopen ToDo');
     } finally {
       closingTodoName.value = null;
     }

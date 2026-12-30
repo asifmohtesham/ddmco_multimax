@@ -254,7 +254,7 @@ class MaterialRequestFormController extends GetxController
         GlobalSnackbar.error(message: 'Failed to fetch document');
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Could not load Material Request');
     } finally {
       isLoading.value = false;
     }
@@ -606,7 +606,7 @@ class MaterialRequestFormController extends GetxController
         GlobalSnackbar.error(message: result.message ?? 'Item not found');
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Scan Error: $e');
+      GlobalSnackbar.failure(e, 'Scan failed');
     } finally {
       isScanning.value = false;
       barcodeController.clear();
@@ -675,22 +675,10 @@ class MaterialRequestFormController extends GetxController
       if (handleVersionConflict(e)) return;
 
       saveResult.value = SaveResult.error;
-      String errorMessage = 'Save failed';
-      if (e.response?.data is Map) {
-        if (e.response!.data['exception'] != null) {
-          errorMessage = e.response!.data['exception']
-              .toString()
-              .split(':')
-              .last
-              .trim();
-        } else if (e.response!.data['_server_messages'] != null) {
-          errorMessage = 'Validation Error: Check form details';
-        }
-      }
-      GlobalSnackbar.error(message: errorMessage);
+      GlobalSnackbar.failure(e, 'Save failed');
     } catch (e) {
       saveResult.value = SaveResult.error;
-      GlobalSnackbar.error(message: 'Save failed: $e');
+      GlobalSnackbar.failure(e, 'Save failed');
     } finally {
       isSaving.value = false;
     }

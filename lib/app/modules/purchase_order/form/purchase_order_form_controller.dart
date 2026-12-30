@@ -23,6 +23,7 @@ import 'package:multimax/app/data/mixins/realtime_sync_mixin.dart';
 import 'package:multimax/app/data/services/permission_service.dart';
 import 'package:multimax/app/modules/purchase_order/form/po_receipt_helpers.dart';
 import 'package:multimax/app/modules/purchase_order/form/widgets/purchase_receipt_resume_sheet.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 class PurchaseOrderFormController extends GetxController
     with OptimisticLockingMixin, RealtimeSyncMixin {
@@ -353,7 +354,7 @@ class PurchaseOrderFormController extends GetxController
     } catch (e) {
       GlobalDialog.showError(
         title:   'Could not load Purchase Order',
-        message: e.toString(),
+        message: readFrappeError(e, 'Could not load Purchase Order').message,
         onRetry: fetchDocument,
       );
     } finally {
@@ -624,7 +625,7 @@ class PurchaseOrderFormController extends GetxController
         GlobalSnackbar.error(message: result.message ?? 'Item not found');
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Scan failed: $e');
+      GlobalSnackbar.failure(e, 'Scan failed');
     } finally {
       isScanning.value = false;
       barcodeController.clear();
@@ -785,14 +786,14 @@ class PurchaseOrderFormController extends GetxController
       if (handleVersionConflict(e)) return;
       GlobalDialog.showError(
         title:   'Could not save Purchase Order',
-        message: e.toString(),
+        message: readFrappeError(e, 'Could not save Purchase Order').message,
         onRetry: saveDocument,
       );
       _setSaveResult(SaveResult.error);
     } catch (e) {
       GlobalDialog.showError(
         title:   'Could not save Purchase Order',
-        message: e.toString(),
+        message: readFrappeError(e, 'Could not save Purchase Order').message,
         onRetry: saveDocument,
       );
       _setSaveResult(SaveResult.error);

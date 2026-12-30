@@ -298,9 +298,9 @@ class _SimpleField extends StatelessWidget {
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               isDense:       true,
               errorText:     isHardError ? errorMsg : null,
-              errorMaxLines: 2,
+              errorMaxLines: 5,
               helperText:    isWarning ? errorMsg : null,
-              helperMaxLines: 2,
+              helperMaxLines: 5,
               helperStyle: isWarning
                   ? TextStyle(
                       color:      context.warningInk,

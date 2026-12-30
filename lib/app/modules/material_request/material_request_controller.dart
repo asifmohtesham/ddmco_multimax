@@ -109,7 +109,7 @@ class MaterialRequestController extends GetxController {
         GlobalSnackbar.error(message: 'Failed to fetch request details');
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Could not load Material Request');
     } finally {
       isLoadingDetails.value = false;
     }
@@ -212,7 +212,7 @@ class MaterialRequestController extends GetxController {
             GlobalSnackbar.error(message: 'Failed to delete document');
           }
         } catch (e) {
-          GlobalSnackbar.error(message: 'Error: $e');
+          GlobalSnackbar.failure(e, 'Delete failed');
         }
       },
     );

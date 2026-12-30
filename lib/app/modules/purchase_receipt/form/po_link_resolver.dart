@@ -150,11 +150,3 @@ Set<String> parseInvalidPoItemRefs(String message) {
   final re = RegExp(r'Invalid reference Purchase Order Item ([\w-]+)');
   return re.allMatches(message).map((m) => m.group(1)!).toSet();
 }
-
-/// Thrown from item-sheet submit when the user cancels the link picker or the
-/// item is blocked — keeps the sheet open (submitWithFeedback returns false).
-class PoLinkAbortedException implements Exception {
-  const PoLinkAbortedException();
-  @override
-  String toString() => 'PoLinkAbortedException';
-}

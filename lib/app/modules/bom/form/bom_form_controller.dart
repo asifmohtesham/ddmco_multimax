@@ -100,15 +100,10 @@ class BomFormController extends GetxController {
       isDirty.value    = false;
     } on DioException catch (e) {
       saveResult.value = SaveResult.error;
-      String msg = 'Save failed';
-      if (e.response?.data is Map) {
-        final ex = e.response!.data['exception']?.toString() ?? '';
-        if (ex.isNotEmpty) msg = ex.split(':').last.trim();
-      }
-      GlobalSnackbar.error(message: msg);
+      GlobalSnackbar.failure(e, 'Save failed');
     } catch (e) {
       saveResult.value = SaveResult.error;
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Save failed');
     } finally {
       isSaving.value = false;
     }

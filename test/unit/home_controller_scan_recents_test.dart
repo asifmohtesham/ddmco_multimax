@@ -451,7 +451,10 @@ void main() {
       await home.onScan('offline');
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Scan Error:'), findsOneWidget);
+      expect(
+        find.textContaining(throws ? 'Scan failed' : 'Scan Error:'),
+        findsOneWidget,
+      );
       await expectRecorded(
         'offline',
         throws ? ScanType.unknown : ScanType.error,

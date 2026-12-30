@@ -44,6 +44,8 @@ import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
 import 'delivery_note_item_form_controller.dart';
 import 'so_pick.dart';
 import 'widgets/voucher_assignment_sheet.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
+import 'package:multimax/app/core/utils/app_notification.dart';
 
 class DeliveryNoteFormController extends GetxController
     with OptimisticLockingMixin, ControllerFeedbackMixin, RealtimeSyncMixin {
@@ -453,7 +455,7 @@ class DeliveryNoteFormController extends GetxController
         showBanner('Failed to fetch delivery note', type: BannerType.error);
       }
     } catch (e) {
-      showBanner('Failed to load data: $e', type: BannerType.error);
+      _showFailure(e, 'Could not load Delivery Note');
     } finally {
       isLoading.value = false;
     }
@@ -1009,29 +1011,18 @@ class DeliveryNoteFormController extends GetxController
       if (isClosed) return;
       _setSaveResult(SaveResult.error);
       if (handleVersionConflict(e)) return;
-      final int? statusCode = e.response?.statusCode;
-      final String rawError = (() {
-        final data = e.response?.data;
-        if (data is Map) return data.toString();
-        return data?.toString() ?? '';
-      })();
-
-      final bool isCustomerNotFound =
-          (statusCode == 417 || statusCode == 400) &&
-          (rawError.toLowerCase().contains('customer') ||
-          rawError.toLowerCase().contains('does not exist') ||
-          rawError.toLowerCase().contains('link validation'));
+      final reason = readFrappeError(e, 'Save failed');
+      // The server's own sentence only: the traceback beside it names the
+      // customer for unrelated errors too.
+      final said = reason.message.toLowerCase();
+      final isCustomerNotFound = said.contains('could not find customer') ||
+          RegExp(r'^customer .*(not found|does not exist)').hasMatch(said);
 
       if (isCustomerNotFound) {
         _handleCustomerNotFound(
             deliveryNote.value?.customer ?? posUploadCustomer ?? '');
       } else {
-        final message = e.response?.data is Map
-            ? (e.response!.data['exception'] ??
-               e.response!.data['message'] ??
-               'An unexpected error occurred.')
-            : 'An unexpected error occurred.';
-        showBanner(message.toString(), type: BannerType.error);
+        _showFailure(e, 'Save failed');
       }
     } on FormatException catch (e) {
       if (isClosed) return;
@@ -1040,10 +1031,17 @@ class DeliveryNoteFormController extends GetxController
     } catch (e) {
       if (isClosed) return;
       _setSaveResult(SaveResult.error);
-      showBanner('An unexpected error occurred: $e', type: BannerType.error);
+      _showFailure(e, 'Save failed');
     } finally {
       if (!isClosed) isSaving.value = false;
     }
+  }
+
+  /// Shows the reason for [error] for as long as it takes to read.
+  void _showFailure(Object error, String action) {
+    final text = readFrappeError(error, action).text;
+    showBanner(text,
+        type: BannerType.error, duration: AppNotification.readingTime(text));
   }
 
   static String? _warehouse(String? value) {
@@ -1298,7 +1296,7 @@ class DeliveryNoteFormController extends GetxController
           break;
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Scan error: $e');
+      GlobalSnackbar.failure(e, 'Scan failed');
     } finally {
       isScanning.value = false;
       barcodeController.clear();

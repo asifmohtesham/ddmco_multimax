@@ -102,6 +102,14 @@ When hand-rolling instead of using those widgets, three things must hold:
 
 Verify by toggling the flag in a widget test or on-device — a clean `flutter analyze` proves nothing here.
 
+### Server error messages
+
+Anything caught from a server call is shown through `lib/app/data/utils/frappe_error.dart`, never as `'$e'` or a cut of `exception` (its text holds HTML and colons of its own, so `split(':').last` loses the reason):
+
+- Snackbar: `GlobalSnackbar.failure(e, 'Save failed')` or `AppNotification.failure(...)`. Bold title (the server's, such as "Insufficient Stock", else the action), then the full reason; longer text stays up longer and can be closed.
+- Banner or inline text: `readFrappeError(e, 'Save failed').text`; `.message` alone where the place already names what failed (`GlobalDialog.showError`, a field's error).
+- `_server_messages` comes first, then `exception`. A 5xx shows only its error type, except read-only mode. An `Exception('…')` the app throws is shown as written; any other Dart error gives "Something went wrong".
+
 ## List / report screen conventions
 
 Any vertically-scrollable result list (list screens, report screens) MUST:

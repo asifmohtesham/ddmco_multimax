@@ -14,6 +14,7 @@ import 'package:multimax/app/data/models/user_model.dart';
 import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 class StockEntryController extends GetxController {
   final StockEntryProvider _provider = Get.find<StockEntryProvider>();
@@ -164,7 +165,7 @@ class StockEntryController extends GetxController {
     } catch (e) {
       GlobalDialog.showError(
         title: 'Could not load Stock Entries',
-        message: e.toString(),
+        message: readFrappeError(e, 'Could not load Stock Entries').message,
         onRetry: () =>
             fetchStockEntries(isLoadMore: isLoadMore, clear: clear),
       );
@@ -246,7 +247,7 @@ class StockEntryController extends GetxController {
     } catch (e) {
       GlobalDialog.showError(
         title: 'Could not load entry details',
-        message: e.toString(),
+        message: readFrappeError(e, 'Could not load entry details').message,
         onRetry: () => _fetchAndCacheEntryDetails(name),
       );
     } finally {
@@ -302,7 +303,7 @@ class StockEntryController extends GetxController {
     } catch (e) {
       // Selection sheet is still interactive — a non-blocking notification
       // is appropriate here rather than a blocking dialog.
-      AppNotification.error('Failed to fetch POS Uploads: $e');
+      AppNotification.failure(e, 'Failed to fetch POS Uploads');
     } finally {
       isFetchingPosUploads.value = false;
     }
@@ -341,7 +342,7 @@ class StockEntryController extends GetxController {
     } catch (e) {
       // Selection sheet is still interactive — a non-blocking notification
       // is appropriate here rather than a blocking dialog.
-      AppNotification.error('Failed to fetch Material Requests: $e');
+      AppNotification.failure(e, 'Failed to fetch Material Requests');
     } finally {
       isFetchingMaterialRequests.value = false;
     }

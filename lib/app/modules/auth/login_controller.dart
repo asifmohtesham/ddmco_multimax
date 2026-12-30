@@ -210,7 +210,7 @@ class LoginController extends GetxController {
         GlobalSnackbar.error(message: 'Failed to send reset link');
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Reset failed: $e');
+      GlobalSnackbar.failure(e, 'Reset failed');
     } finally {
       isLoading.value = false;
       update();

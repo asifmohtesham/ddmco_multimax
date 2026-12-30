@@ -122,7 +122,7 @@ class PurchaseReceiptController extends GetxController {
         AppNotification.error('Failed to fetch purchase receipts');
       }
     } catch (e) {
-      AppNotification.error(e.toString());
+      AppNotification.failure(e, 'Could not load Purchase Receipts');
     } finally {
       if (isLoadMore) {
         isFetchingMore.value = false;
@@ -146,7 +146,7 @@ class PurchaseReceiptController extends GetxController {
         AppNotification.error('Failed to fetch receipt details');
       }
     } catch (e) {
-      AppNotification.error(e.toString());
+      AppNotification.failure(e, 'Could not load Purchase Receipt');
     } finally {
       isLoadingDetails.value = false;
     }

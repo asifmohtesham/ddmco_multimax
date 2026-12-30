@@ -248,7 +248,7 @@ class ValidatedBatchField extends StatelessWidget {
         hintText:       'Enter or scan batch number',
         helperText:     errorMsg,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        helperMaxLines: 2,
+        helperMaxLines: 5,
         helperStyle: errorMsg != null
             ? TextStyle(
                 color:      _helperColor(theme),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 /// A context-safe notification utility that uses [ScaffoldMessenger]
 /// instead of [Get.snackbar], eliminating LateInitializationError crashes
@@ -16,6 +17,19 @@ abstract class AppNotification {
   /// Shows a red error snackbar.
   static void error(String message) =>
       _show(message, _errorColor, Icons.error_outline);
+
+  /// Shows what went wrong in [error], anything caught from a server call.
+  /// [action] says what failed ('Save failed') and is the title unless the
+  /// server sent its own.
+  static void failure(Object error, String action) {
+    final reason = readFrappeError(error, action);
+    _show(reason.message, _errorColor, Icons.error_outline,
+        title: reason.title);
+  }
+
+  /// How long [message] must stay up to be read.
+  static Duration readingTime(String message) =>
+      Duration(seconds: (message.length / 15).ceil().clamp(3, 15));
 
   /// Shows an orange warning snackbar.
   static void warning(String message) =>
@@ -46,23 +60,56 @@ abstract class AppNotification {
     String message,
     Color bg,
     IconData icon, {
+    String? title,
     SnackBarAction? action,
-    Duration duration = const Duration(seconds: 3),
+    Duration? duration,
   }) {
     final ctx = Get.context;
     if (ctx == null) return;
+    final shownFor = duration ?? readingTime('${title ?? ''}$message');
     ScaffoldMessenger.of(ctx)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(icon, color: Colors.white, size: 18),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  message,
-                  style: const TextStyle(color: Colors.white),
+                // The scroll view would take the text out of the snack bar's
+                // live region, so screen readers would not announce it.
+                child: Semantics(
+                  label: title == null ? message : '$title\n$message',
+                  child: ExcludeSemantics(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.sizeOf(ctx).height * 0.4,
+                      ),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (title != null) ...[
+                              Text(
+                                title,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                            ],
+                            Text(
+                              message,
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -74,7 +121,9 @@ abstract class AppNotification {
             borderRadius: BorderRadius.circular(8),
           ),
           action: action,
-          duration: duration,
+          duration: shownFor,
+          showCloseIcon: action == null && shownFor.inSeconds > 5,
+          closeIconColor: Colors.white,
           // Without this Flutter keeps a message with a button until it is
           // dismissed, over every screen that follows.
           persist: false,

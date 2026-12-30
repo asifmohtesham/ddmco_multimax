@@ -1,7 +1,7 @@
-import 'package:dio/dio.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:multimax/app/data/models/work_order_model.dart';
 import 'package:multimax/app/data/providers/work_order_provider.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 /// Result returned by [WorkOrderExecutionService.execute].
 sealed class ExecuteResult {
@@ -90,10 +90,8 @@ class WorkOrderExecutionService {
       }
 
       return ExecuteSuccess(seName);
-    } on DioException catch (e) {
-      return ExecuteFailure(_extractDioMessage(e));
     } catch (e) {
-      return ExecuteFailure('Unexpected error: $e');
+      return ExecuteFailure(readFrappeError(e, 'Stock Entry failed').text);
     }
   }
 
@@ -146,20 +144,5 @@ class WorkOrderExecutionService {
   Future<bool> _submitStockEntry(String name) async {
     final res = await _provider.submitStockEntry(name);
     return res.statusCode == 200;
-  }
-
-  String _extractDioMessage(DioException e) {
-    try {
-      final data = e.response?.data;
-      if (data is Map) {
-        final exc = data['exception'] as String? ?? '';
-        if (exc.isNotEmpty) {
-          final idx = exc.indexOf(':');
-          return idx != -1 ? exc.substring(idx + 1).trim() : exc.trim();
-        }
-        return (data['message'] as String? ?? '').trim();
-      }
-    } catch (_) {}
-    return 'Request failed (${e.response?.statusCode})';
   }
 }

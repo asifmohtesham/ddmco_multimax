@@ -173,7 +173,7 @@ class _DocTypeImageUploadState extends State<DocTypeImageUpload> {
       );
       if (mounted) widget.onUploaded();
     } catch (e) {
-      GlobalSnackbar.error(message: _errorMessage(e));
+      GlobalSnackbar.failure(e, 'Upload failed');
     } finally {
       if (mounted) setState(() => _isUploading = false);
     }
@@ -190,20 +190,10 @@ class _DocTypeImageUploadState extends State<DocTypeImageUpload> {
       );
       if (mounted) widget.onUploaded();
     } catch (e) {
-      GlobalSnackbar.error(message: _errorMessage(e));
+      GlobalSnackbar.failure(e, 'Upload failed');
     } finally {
       if (mounted) setState(() => _isUploading = false);
     }
-  }
-
-  String _errorMessage(Object e) {
-    if (e is DioException) {
-      if (e.response?.statusCode == 403) {
-        return 'You do not have permission to edit this document';
-      }
-      return 'Upload failed. Check your connection.';
-    }
-    return 'An unexpected error occurred.';
   }
 }
 

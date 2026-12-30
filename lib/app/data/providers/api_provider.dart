@@ -3000,10 +3000,10 @@ class ApiProvider {
       final response = await _dio.post('/api/method/login', data: {'usr': email, 'pwd': password}, options: SessionExpiryInterceptor.unchecked());
       return response;
     } on DioException catch (e) {
-      GlobalSnackbar.error(title: 'Login Error', message: e.message ?? 'An unknown error occurred');
+      GlobalSnackbar.failure(e, 'Login failed');
       rethrow;
     } catch (e) {
-      GlobalSnackbar.error(title: 'Login Error', message: 'An unexpected error occurred: $e');
+      GlobalSnackbar.failure(e, 'Login failed');
       rethrow;
     }
   }

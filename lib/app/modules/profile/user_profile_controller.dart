@@ -63,7 +63,7 @@ class UserProfileController extends GetxController {
         GlobalSnackbar.error(message: 'Failed to update mobile number');
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Update failed: $e');
+      GlobalSnackbar.failure(e, 'Update failed');
     } finally {
       isUpdating.value = false;
     }
@@ -82,7 +82,7 @@ class UserProfileController extends GetxController {
         GlobalSnackbar.error(message: 'Failed to change password');
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Change password failed: ${e.toString()}');
+      GlobalSnackbar.failure(e, 'Change password failed');
     } finally {
       isUpdating.value = false;
     }

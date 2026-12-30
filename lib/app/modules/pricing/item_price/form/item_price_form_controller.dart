@@ -12,11 +12,11 @@ import 'package:multimax/app/data/services/permission_service.dart';
 import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
 import 'package:multimax/app/modules/global_widgets/option_picker_sheet.dart';
-import 'package:multimax/app/modules/item/form/item_form_controller.dart';
 import 'package:multimax/app/modules/pricing/pricing_logic.dart';
 import 'package:multimax/app/shared/doctype_picker/doctype_picker_bottom_sheet.dart';
 import 'package:multimax/app/shared/doctype_picker/doctype_picker_column.dart';
 import 'package:multimax/app/shared/doctype_picker/doctype_picker_config.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 /// Item Price form. Modes from `Get.arguments`: `new` (optionally with
 /// `item_code` prefill from the Item form), `edit`, `view`. Users without
@@ -373,14 +373,14 @@ class ItemPriceFormController extends GetxController with OptimisticLockingMixin
     } on DioException catch (e) {
       if (handleVersionConflict(e)) return;
       saveResult.value = SaveResult.error;
-      serverError.value = ItemFormController.parseServerMessage(e.response?.data);
+      serverError.value = readFrappeError(e, 'Save failed').message;
       // The banner alone is easy to miss (it sits above the fold of a scrolled
       // form), and a silent failure reads as a successful save.
-      GlobalSnackbar.error(message: serverError.value);
+      GlobalSnackbar.failure(e, 'Save failed');
     } catch (e) {
       saveResult.value = SaveResult.error;
-      serverError.value = e.toString();
-      GlobalSnackbar.error(message: serverError.value);
+      serverError.value = readFrappeError(e, 'Save failed').message;
+      GlobalSnackbar.failure(e, 'Save failed');
     } finally {
       isSaving.value = false;
     }
@@ -424,7 +424,7 @@ class ItemPriceFormController extends GetxController with OptimisticLockingMixin
       }
       return ok;
     } catch (e) {
-      GlobalSnackbar.error(message: 'Failed to delete item price: $e');
+      GlobalSnackbar.failure(e, 'Failed to delete item price');
       return false;
     } finally {
       isDeleting.value = false;

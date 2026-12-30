@@ -12,12 +12,12 @@ import 'package:multimax/app/data/providers/pricing_rule_provider.dart';
 import 'package:multimax/app/data/services/permission_service.dart';
 import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
-import 'package:multimax/app/modules/item/form/item_form_controller.dart';
 import 'package:multimax/app/modules/pricing/pricing_logic.dart';
 import 'package:multimax/app/modules/pricing/widgets/priority_picker_sheet.dart';
 import 'package:multimax/app/shared/doctype_picker/doctype_picker_bottom_sheet.dart';
 import 'package:multimax/app/shared/doctype_picker/doctype_picker_column.dart';
 import 'package:multimax/app/shared/doctype_picker/doctype_picker_config.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 /// Pricing Rule form (modes `new`/`edit`/`view`). Price-discount rules are
 /// editable; promotional-scheme and free-item (Product) rules are read-only.
@@ -445,13 +445,13 @@ class PricingRuleFormController extends GetxController with OptimisticLockingMix
     } on DioException catch (e) {
       if (handleVersionConflict(e)) return;
       saveResult.value = SaveResult.error;
-      serverError.value = ItemFormController.parseServerMessage(e.response?.data);
+      serverError.value = readFrappeError(e, 'Save failed').message;
       // A silent failure reads as a successful save; the banner can be off-screen.
-      GlobalSnackbar.error(message: serverError.value);
+      GlobalSnackbar.failure(e, 'Save failed');
     } catch (e) {
       saveResult.value = SaveResult.error;
-      serverError.value = e.toString();
-      GlobalSnackbar.error(message: serverError.value);
+      serverError.value = readFrappeError(e, 'Save failed').message;
+      GlobalSnackbar.failure(e, 'Save failed');
     } finally {
       isSaving.value = false;
     }
@@ -492,7 +492,7 @@ class PricingRuleFormController extends GetxController with OptimisticLockingMix
       }
       return ok;
     } catch (e) {
-      GlobalSnackbar.error(message: 'Failed to delete pricing rule: $e');
+      GlobalSnackbar.failure(e, 'Failed to delete pricing rule');
       return false;
     } finally {
       isDeleting.value = false;

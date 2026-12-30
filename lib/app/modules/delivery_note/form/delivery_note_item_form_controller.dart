@@ -33,6 +33,7 @@ import 'package:multimax/app/data/models/delivery_note_model.dart';
 import 'package:multimax/app/modules/delivery_note/form/delivery_note_form_controller.dart';
 import 'package:multimax/app/modules/delivery_note/form/so_pick.dart';
 import 'package:multimax/app/shared/item_sheet/serial_number_field_delegate.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 /// Item-level sheet controller for Delivery Note.
 ///
@@ -1461,7 +1462,7 @@ class DeliveryNoteItemFormController extends ItemSheetControllerBase
       _applyRackValidationResult(rackName: verdict.rack, balance: balance);
     } catch (e) {
       if (!current()) return;
-      rackError.value = 'Error validating rack: $e';
+      rackError.value = readFrappeError(e, 'Rack check failed').message;
       log('[DN-Item] validateRack error: $e', name: 'DN-Item');
     } finally {
       if (current()) {

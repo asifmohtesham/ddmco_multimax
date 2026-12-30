@@ -11,6 +11,7 @@ import 'package:multimax/app/modules/auth/authentication_controller.dart';
 import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 import 'package:multimax/app/modules/home/widgets/dashboard_actionable_strip.dart';
 import 'package:multimax/app/modules/selling/sales_order/sales_order_logic.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 class SalesOrderController extends GetxController {
   final SalesOrderProvider _provider = Get.find<SalesOrderProvider>();
@@ -247,7 +248,8 @@ class SalesOrderController extends GetxController {
       }
     } catch (e) {
       if (_ownsPage(generation, page, append)) {
-        _error(criteria, generation, page, append, e.toString());
+        _error(criteria, generation, page, append,
+            readFrappeError(e, 'Could not load Sales Orders').message);
       }
     } finally {
       if (!isClosed && generation == _generation) {

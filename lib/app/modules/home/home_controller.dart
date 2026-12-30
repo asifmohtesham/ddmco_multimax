@@ -1121,7 +1121,7 @@ class HomeController extends GetxController {
         outcome = await _showDashboardScanResult(result);
       }
     } catch (e) {
-      GlobalSnackbar.error(title: 'Scan Error', message: '$e');
+      GlobalSnackbar.failure(e, 'Scan failed');
     } finally {
       if (!isPosUpload) {
         final item = result?.itemData;
@@ -1406,7 +1406,7 @@ class HomeController extends GetxController {
           await SoDeliveryLauncher.open(so.name, beforeNavigate: Get.back);
       if (draft != null) GlobalSnackbar.info(message: 'Resuming draft $draft');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Could not open ${so.name}: $e');
+      GlobalSnackbar.failure(e, 'Could not open ${so.name}');
     } finally {
       openingSalesOrder.value = null;
     }

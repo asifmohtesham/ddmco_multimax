@@ -212,7 +212,7 @@ class ToDoFormController extends GetxController with OptimisticLockingMixin {
         GlobalSnackbar.error(message: 'Failed to fetch ToDo');
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Could not load ToDo');
     } finally {
       isLoading.value = false;
     }
@@ -333,7 +333,7 @@ class ToDoFormController extends GetxController with OptimisticLockingMixin {
         );
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Failed to fetch users: $e');
+      GlobalSnackbar.failure(e, 'Failed to fetch users');
     } finally {
       isFetchingUsers.value = false;
     }
@@ -411,19 +411,10 @@ class ToDoFormController extends GetxController with OptimisticLockingMixin {
       if (handleVersionConflict(e)) return;
 
       saveResult.value = SaveResult.error;
-      String errorMessage = 'Save failed';
-      if (e.response?.data is Map) {
-        if (e.response!.data['exception'] != null) {
-          errorMessage =
-              e.response!.data['exception'].toString().split(':').last.trim();
-        } else if (e.response!.data['_server_messages'] != null) {
-          errorMessage = 'Validation Error: Check form details';
-        }
-      }
-      GlobalSnackbar.error(message: errorMessage);
+      GlobalSnackbar.failure(e, 'Save failed');
     } catch (e) {
       saveResult.value = SaveResult.error;
-      GlobalSnackbar.error(message: 'Save failed: $e');
+      GlobalSnackbar.failure(e, 'Save failed');
     } finally {
       isSaving.value = false;
     }
@@ -463,9 +454,9 @@ class ToDoFormController extends GetxController with OptimisticLockingMixin {
       }
     } on DioException catch (e) {
       if (handleVersionConflict(e)) return;
-      GlobalSnackbar.error(message: 'Failed to update ToDo status: ${e.message}');
+      GlobalSnackbar.failure(e, 'Failed to update ToDo status');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Failed to update ToDo status: $e');
+      GlobalSnackbar.failure(e, 'Failed to update ToDo status');
     } finally {
       isClosing.value = false;
     }
@@ -515,10 +506,10 @@ class ToDoFormController extends GetxController with OptimisticLockingMixin {
       GlobalSnackbar.error(message: 'Failed to delete ToDo');
       return false;
     } on DioException catch (e) {
-      GlobalSnackbar.error(message: 'Failed to delete ToDo: ${e.message}');
+      GlobalSnackbar.failure(e, 'Failed to delete ToDo');
       return false;
     } catch (e) {
-      GlobalSnackbar.error(message: 'Failed to delete ToDo: $e');
+      GlobalSnackbar.failure(e, 'Failed to delete ToDo');
       return false;
     } finally {
       isDeleting.value = false;

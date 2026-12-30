@@ -108,7 +108,7 @@ class AttendanceMonthController extends GetxController {
       assignments.assignAll(asg);
       records.assignAll(recs);
     } catch (e) {
-      GlobalSnackbar.error(message: 'Could not load month: $e');
+      GlobalSnackbar.failure(e, 'Could not load month');
     } finally {
       isLoading.value = false;
     }

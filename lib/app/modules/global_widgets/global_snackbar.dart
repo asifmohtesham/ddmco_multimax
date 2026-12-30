@@ -29,6 +29,13 @@ class GlobalSnackbar {
     AppNotification.error(_format(title, message));
   }
 
+  /// Shows what went wrong in [error], anything caught from a server call.
+  /// [action] says what failed, such as 'Save failed'.
+  static void failure(Object error, String action) {
+    HapticFeedback.lightImpact();
+    AppNotification.failure(error, action);
+  }
+
   static void warning({
     String title = 'Warning',
     required String message,

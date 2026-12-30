@@ -42,6 +42,7 @@ import 'package:multimax/app/shared/item_sheet/widgets/item_sheet_widgets.dart';
 // ── SE-module-local widgets ───────────────────────────────────────────────────────────────────────────
 
 import 'widgets/item_form_sheet/rack_section.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 class StockEntryFormController extends GetxController
     with OptimisticLockingMixin, BarcodeScanMixin, RealtimeSyncMixin {
@@ -670,7 +671,7 @@ class StockEntryFormController extends GetxController
               message: 'Failed to fetch Material Request details');
         }
       } catch (e) {
-        GlobalSnackbar.error(message: 'Error fetching Material Request: $e');
+        GlobalSnackbar.failure(e, 'Could not load Material Request');
       }
     }
   }
@@ -772,9 +773,7 @@ class StockEntryFormController extends GetxController
         );
       }));
     } on DioException catch (e) {
-      GlobalSnackbar.warning(
-        message: 'Could not fetch BOM items: ${e.response?.statusCode}',
-      );
+      GlobalSnackbar.failure(e, 'Could not load BOM items');
       return [];
     }
   }
@@ -845,7 +844,7 @@ class StockEntryFormController extends GetxController
     } catch (e) {
       GlobalDialog.showError(
         title:   'Could not load Stock Entry',
-        message: e.toString(),
+        message: readFrappeError(e, 'Could not load Stock Entry').message,
         onRetry: fetchDocument,
       );
     } finally {
@@ -1600,7 +1599,7 @@ class StockEntryFormController extends GetxController
         GlobalSnackbar.error(message: result.message ?? 'Scan failed');
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Scan processing error: $e');
+      GlobalSnackbar.failure(e, 'Scan failed');
     } finally {
       isScanning.value = false;
       barcodeController.clear();
@@ -1850,8 +1849,7 @@ class StockEntryFormController extends GetxController
       return true;
     } else {
       _setSaveResult(SaveResult.error);
-      GlobalSnackbar.error(
-          message: 'Failed to create: ${res.data['exception'] ?? 'Unknown error'}');
+      GlobalSnackbar.error(message: 'Failed to create Stock Entry');
       return false;
     }
   }
@@ -1868,32 +1866,17 @@ class StockEntryFormController extends GetxController
       return true;
     } else {
       _setSaveResult(SaveResult.error);
-      GlobalSnackbar.error(
-          message: 'Failed to update: ${res.data['exception'] ?? 'Unknown error'}');
+      GlobalSnackbar.error(message: 'Failed to update Stock Entry');
       return false;
     }
   }
 
   // ── Error handler ─────────────────────────────────────────────────────────
 
-  /// Extracts a user-facing message from an ERPNext error response.
-  /// Pure: no state mutation, no snackbar.
-  String _extractDioErrorMessage(DioException e, String fallback) {
-    final data = e.response?.data;
-    if (data is Map) {
-      if (data['exception'] != null) {
-        return data['exception'].toString().split(':').last.trim();
-      } else if (data['_server_messages'] != null) {
-        return 'Validation Error: Check form details';
-      }
-    }
-    return fallback;
-  }
-
   void _handleSaveDioError(DioException e) {
     if (handleVersionConflict(e)) return;
     _setSaveResult(SaveResult.error);
-    GlobalSnackbar.error(message: _extractDioErrorMessage(e, 'Save failed'));
+    GlobalSnackbar.failure(e, 'Save failed');
   }
 
   // ── saveDocument (orchestrator only, ~15 lines) ─────────────────────────
@@ -1927,7 +1910,7 @@ class StockEntryFormController extends GetxController
       _handleSaveDioError(e);
     } catch (e) {
       _setSaveResult(SaveResult.error);
-      GlobalSnackbar.error(message: e.toString().replaceFirst('Exception: ', ''));
+      GlobalSnackbar.failure(e, 'Save failed');
     } finally {
       isSaving.value = false;
     }
@@ -1975,9 +1958,9 @@ class StockEntryFormController extends GetxController
       }
     } on DioException catch (e) {
       if (handleVersionConflict(e)) return;
-      GlobalSnackbar.error(message: _extractDioErrorMessage(e, 'Submit failed'));
+      GlobalSnackbar.failure(e, 'Submit failed');
     } catch (e) {
-      GlobalSnackbar.error(message: e.toString().replaceFirst('Exception: ', ''));
+      GlobalSnackbar.failure(e, 'Submit failed');
     } finally {
       isSubmitting.value = false;
     }

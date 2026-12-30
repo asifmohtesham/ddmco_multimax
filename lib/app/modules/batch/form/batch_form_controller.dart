@@ -286,7 +286,7 @@ class BatchFormController extends GetxController with OptimisticLockingMixin, Re
         isDirty.value = false;
       }
     } catch (e) {
-      AppNotification.error('Failed to load batch: $e');
+      AppNotification.failure(e, 'Failed to load batch');
     } finally {
       isLoading.value = false;
       _isFetching = false;
@@ -331,7 +331,7 @@ class BatchFormController extends GetxController with OptimisticLockingMixin, Re
         itemList.assignAll(List<Map<String, dynamic>>.from(response.data['data']));
       }
     } catch (e) {
-      AppNotification.error('Failed to search items: $e');
+      AppNotification.failure(e, 'Failed to search items');
     } finally {
       isFetchingItems.value = false;
     }
@@ -346,7 +346,7 @@ class BatchFormController extends GetxController with OptimisticLockingMixin, Re
         poList.assignAll(List<Map<String, dynamic>>.from(response.data['data']));
       }
     } catch (e) {
-      AppNotification.error('Failed to search purchase orders: $e');
+      AppNotification.failure(e, 'Failed to search purchase orders');
     } finally {
       isFetchingPOs.value = false;
     }
@@ -388,7 +388,7 @@ class BatchFormController extends GetxController with OptimisticLockingMixin, Re
         }
       }
     } catch (e) {
-      AppNotification.error('Failed to fetch item details: $e');
+      AppNotification.failure(e, 'Failed to fetch item details');
     }
   }
 
@@ -472,7 +472,7 @@ class BatchFormController extends GetxController with OptimisticLockingMixin, Re
           AppNotification.success('Batch updated successfully');
           await fetchDocument();
         } else {
-          throw Exception(response.data['exception'] ?? 'Unknown Error');
+          throw Exception('The server did not save the batch.');
         }
       } else {
         if (batchIdController.text.isEmpty && itemBarcode.value.isNotEmpty) {
@@ -490,12 +490,12 @@ class BatchFormController extends GetxController with OptimisticLockingMixin, Re
           await startRealtimeSyncAfterCreate();
           await fetchDocument();
         } else {
-          throw Exception(response.data['exception'] ?? 'Unknown Error');
+          throw Exception('The server did not save the batch.');
         }
       }
     } catch (e) {
       if (handleVersionConflict(e)) return;
-      AppNotification.error('Save failed: $e');
+      AppNotification.failure(e, 'Save failed');
     } finally {
       isSaving.value = false;
     }
@@ -548,7 +548,7 @@ class BatchFormController extends GetxController with OptimisticLockingMixin, Re
         await Share.shareXFiles([XFile(file.path)], text: 'Batch QR Code: ${generatedBatchId.value}');
       }
     } catch (e) {
-      AppNotification.error('Failed to export PNG: $e');
+      AppNotification.failure(e, 'Failed to export PNG');
     } finally {
       isExporting.value = false;
     }
@@ -633,7 +633,7 @@ class BatchFormController extends GetxController with OptimisticLockingMixin, Re
       await file.writeAsBytes(await pdf.save());
       await Share.shareXFiles([XFile(file.path)], text: 'Batch Label: ${generatedBatchId.value}');
     } catch (e) {
-      AppNotification.error('Failed to export PDF: $e');
+      AppNotification.failure(e, 'Failed to export PDF');
     } finally {
       isExporting.value = false;
     }

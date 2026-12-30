@@ -148,7 +148,7 @@ class PackingSlipController extends GetxController {
         AppNotification.error('Failed to fetch packing slips');
       }
     } catch (e) {
-      AppNotification.error(e.toString());
+      AppNotification.failure(e, 'Could not load Packing Slips');
     } finally {
       if (isLoadMore) {
         isFetchingMore.value = false;
@@ -186,7 +186,7 @@ class PackingSlipController extends GetxController {
         expandedSlipName.value = '';
       }
     } catch (e) {
-      AppNotification.error(e.toString());
+      AppNotification.failure(e, 'Could not load Packing Slip');
       expandedSlipName.value = '';
     } finally {
       isLoadingDetails.value = false;
@@ -385,7 +385,7 @@ class PackingSlipController extends GetxController {
         AppNotification.error('Failed to fetch packing slips');
       }
     } catch (e) {
-      AppNotification.error(e.toString());
+      AppNotification.failure(e, 'Could not load Packing Slips');
     } finally {
       isLoading.value = false;
     }

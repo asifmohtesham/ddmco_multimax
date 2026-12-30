@@ -201,7 +201,7 @@ void showPosUploadExportSheet(
                             // GlobalSnackbar uses Get's global overlay, not
                             // ctx — safe even after the sheet was popped
                             // (e.g. Share.shareXFiles throws post-pop).
-                            GlobalSnackbar.error(message: 'Export failed: $e');
+                            GlobalSnackbar.failure(e, 'Export failed');
                           }
                         },
                 ),

@@ -126,7 +126,7 @@ class LandedCostVoucherController extends GetxController {
         AppNotification.error('Failed to fetch landed cost vouchers');
       }
     } catch (e) {
-      AppNotification.error(e.toString());
+      AppNotification.failure(e, 'Could not load Landed Cost Vouchers');
     } finally {
       if (isLoadMore) {
         isFetchingMore.value = false;

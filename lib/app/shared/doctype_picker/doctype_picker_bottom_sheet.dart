@@ -4,6 +4,7 @@ import 'doctype_picker_config.dart';
 import 'doctype_picker_column.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/providers/doctype_picker_provider.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 // ────────────────────────────────────────────────────────────────────────────
 // showDocTypePickerBottomSheet
@@ -89,7 +90,7 @@ class _DocTypePickerBottomSheetState
       } catch (e) {
         if (mounted) {
           setState(() {
-            _error = e.toString();
+            _error = readFrappeError(e, 'Could not load the list').message;
           });
         }
       } finally {
@@ -124,7 +125,7 @@ class _DocTypePickerBottomSheetState
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = readFrappeError(e, 'Could not load the list').message;
         });
       }
     } finally {

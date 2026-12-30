@@ -291,7 +291,7 @@ class PurchaseReceiptFormController extends GetxController
         AppNotification.error('Failed to fetch purchase receipt');
       }
     } catch (e) {
-      AppNotification.error(e.toString());
+      AppNotification.failure(e, 'Could not load Purchase Receipt');
     } finally {
       isLoading.value = false;
       isDirty.value   = false;
@@ -772,8 +772,7 @@ class PurchaseReceiptFormController extends GetxController
           AppNotification.success('Purchase Receipt created: $name');
         } else {
           _setSaveResult(SaveResult.error);
-          AppNotification.error('Failed to create: '
-                  '${response.data['exception'] ?? 'Unknown error'}');
+          AppNotification.error('Failed to create Purchase Receipt');
         }
       } else {
         final response = await _provider.updatePurchaseReceipt(name, data);
@@ -782,8 +781,7 @@ class PurchaseReceiptFormController extends GetxController
           await fetchDocument();
         } else {
           _setSaveResult(SaveResult.error);
-          AppNotification.error('Failed to update: '
-                  '${response.data['exception'] ?? 'Unknown error'}');
+          AppNotification.error('Failed to update Purchase Receipt');
         }
       }
     } on DioException catch (e) {
@@ -793,20 +791,11 @@ class PurchaseReceiptFormController extends GetxController
         // 417 invalid PO ref handled: re-linked + re-saved, or surfaced.
       } else {
         _setSaveResult(SaveResult.error);
-        String msg = 'Save failed';
-        if (e.response?.data is Map) {
-          if (e.response!.data['exception'] != null) {
-            msg = e.response!.data['exception']
-                .toString().split(':').last.trim();
-          } else if (e.response!.data['_server_messages'] != null) {
-            msg = 'Validation Error: Check form details';
-          }
-        }
-        AppNotification.error(msg);
+        AppNotification.failure(e, 'Save failed');
       }
     } catch (e) {
       _setSaveResult(SaveResult.error);
-      AppNotification.error('Save failed: $e');
+      AppNotification.failure(e, 'Save failed');
     } finally {
       isSaving.value = false;
     }
@@ -998,7 +987,7 @@ class PurchaseReceiptFormController extends GetxController
         AppNotification.error(result.message ?? 'Item not found');
       }
     } catch (e) {
-      AppNotification.error('Scan failed: $e');
+      AppNotification.failure(e, 'Scan failed');
     } finally {
       isScanning.value = false;
       barcodeController.clear();

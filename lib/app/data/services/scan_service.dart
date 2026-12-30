@@ -5,6 +5,7 @@ import 'package:multimax/app/data/providers/api_provider.dart';
 import 'package:multimax/app/data/models/scan_result_model.dart';
 import 'package:multimax/app/data/services/scan_constants.dart';
 import 'package:multimax/app/shared/barcode/ean8.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 /// Resolves raw barcode strings into typed [ScanResult] values.
 ///
@@ -49,10 +50,11 @@ class ScanService extends GetxService {
       }
 
       return await _resolveRegisteredBarcode(cleanCode, ean8) ?? variantResult;
-    } on DioException catch (error) {
-      return ScanResult.error(cleanCode, 'Network Error: ${error.message}');
     } catch (error) {
-      return ScanResult.error(cleanCode, 'Scan Error: $error');
+      return ScanResult.error(
+        cleanCode,
+        readFrappeError(error, 'Scan failed').message,
+      );
     }
   }
 
@@ -251,10 +253,10 @@ class ScanService extends GetxService {
     } on DioException catch (e) {
       return ScanResult.error(
         code,
-        'Network Error resolving variant: ${e.message}',
+        readFrappeError(e, 'Item lookup failed').message,
       );
     } catch (e) {
-      return ScanResult.error(code, 'Variant lookup error: $e');
+      return ScanResult.error(code, readFrappeError(e, 'Item lookup failed').message);
     }
 
     return ScanResult.error(

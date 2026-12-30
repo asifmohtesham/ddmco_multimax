@@ -300,7 +300,7 @@ class PosUploadController extends GetxController {
         AppNotification.error('Failed to fetch POS uploads');
       }
     } catch (e) {
-      if (isCurrent()) AppNotification.error(e.toString());
+      if (isCurrent()) AppNotification.failure(e, 'Could not load POS Uploads');
     } finally {
       if (isCurrent()) {
         if (isLoadMore) {

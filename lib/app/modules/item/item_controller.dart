@@ -343,9 +343,7 @@ class ItemController extends GetxController with ItemScrollMixin {
       _currentPage++;
     } catch (e) {
       if (kDebugMode) log('Error fetching items: $e');
-      String msg = e.toString().replaceAll('Exception:', '').trim();
-      if (msg.length > 150) msg = '${msg.substring(0, 150)}... (Check logs)';
-      GlobalSnackbar.error(message: msg);
+      GlobalSnackbar.failure(e, 'Could not load Items');
     } finally {
       isLoadMore ? isFetchingMore.value = false : isLoading.value = false;
     }

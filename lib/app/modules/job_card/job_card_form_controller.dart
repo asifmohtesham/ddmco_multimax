@@ -6,7 +6,6 @@ import 'package:get/get.dart';
 import 'package:dio/dio.dart';
 import 'package:intl/intl.dart';
 import 'package:multimax/app/core/widgets/sheet_status_bar_gap.dart';
-import 'package:multimax/app/data/mixins/dio_error_mixin.dart';
 import 'package:multimax/app/data/models/job_card_employee_model.dart';
 import 'package:multimax/app/data/models/job_card_model.dart';
 import 'package:multimax/app/data/models/job_card_time_log_model.dart';
@@ -19,7 +18,7 @@ import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 import 'package:multimax/app/shared/doctype_picker/doctype_picker_config.dart';
 import 'package:multimax/app/shared/doctype_picker/doctype_picker_column.dart';
 
-class JobCardFormController extends GetxController with DioErrorMixin {
+class JobCardFormController extends GetxController {
   final JobCardProvider _provider = Get.find<JobCardProvider>();
   final WorkOrderProvider _woProvider = Get.find<WorkOrderProvider>();
 
@@ -95,11 +94,9 @@ class JobCardFormController extends GetxController with DioErrorMixin {
         GlobalSnackbar.error(message: 'Failed to update employees');
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(
-        message: extractDioError(e, 'Employee update failed'),
-      );
+      GlobalSnackbar.failure(e, 'Employee update failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Employee update failed');
     } finally {
       isSavingEmployees.value = false;
     }
@@ -622,11 +619,9 @@ class JobCardFormController extends GetxController with DioErrorMixin {
         );
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(
-        message: extractDioError(e, 'Update ${_fieldLabel(fieldKey)} failed'),
-      );
+      GlobalSnackbar.failure(e, 'Update ${_fieldLabel(fieldKey)} failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Update ${_fieldLabel(fieldKey)} failed');
     } finally {
       savingFlag.value = false;
     }
@@ -813,9 +808,9 @@ class JobCardFormController extends GetxController with DioErrorMixin {
       _syncTimer();
       GlobalSnackbar.success(message: 'Job Card Paused');
     } on DioException catch (e) {
-      GlobalSnackbar.error(message: _extractErrorMessage(e, 'Pause failed'));
+      GlobalSnackbar.failure(e, 'Pause failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Pause failed');
     } finally {
       isUpdatingStatus.value = false;
     }
@@ -891,10 +886,9 @@ class JobCardFormController extends GetxController with DioErrorMixin {
         GlobalSnackbar.error(message: 'Failed to update status');
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(
-          message: _extractErrorMessage(e, 'Complete failed'));
+      GlobalSnackbar.failure(e, 'Complete failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Complete failed');
     } finally {
       isUpdatingStatus.value = false;
     }
@@ -936,10 +930,9 @@ class JobCardFormController extends GetxController with DioErrorMixin {
         GlobalSnackbar.error(message: 'Failed to add time log');
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(
-          message: extractDioError(e, 'Add time log failed'));
+      GlobalSnackbar.failure(e, 'Add time log failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Add time log failed');
     } finally {
       isAddingTimeLog.value = false;
     }
@@ -1016,10 +1009,9 @@ class JobCardFormController extends GetxController with DioErrorMixin {
         GlobalSnackbar.error(message: 'Failed to update time log');
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(
-          message: _extractErrorMessage(e, 'Update time log failed'));
+      GlobalSnackbar.failure(e, 'Update time log failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Update time log failed');
     } finally {
       isEditingTimeLog.value = false;
     }
@@ -1056,10 +1048,9 @@ class JobCardFormController extends GetxController with DioErrorMixin {
         GlobalSnackbar.error(message: 'Failed to delete time log');
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(
-          message: _extractErrorMessage(e, 'Delete time log failed'));
+      GlobalSnackbar.failure(e, 'Delete time log failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Delete time log failed');
     } finally {
       isEditingTimeLog.value = false;
     }
@@ -1176,10 +1167,9 @@ class JobCardFormController extends GetxController with DioErrorMixin {
         GlobalSnackbar.error(message: 'Failed to update status');
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(
-          message: _extractErrorMessage(e, 'Status update failed'));
+      GlobalSnackbar.failure(e, 'Status update failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error: $e');
+      GlobalSnackbar.failure(e, 'Status update failed');
     } finally {
       isUpdatingStatus.value = false;
     }
@@ -1245,10 +1235,9 @@ class JobCardFormController extends GetxController with DioErrorMixin {
         GlobalSnackbar.error(message: 'Job Card submission failed');
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(
-          message: _extractErrorMessage(e, 'Submission failed'));
+      GlobalSnackbar.failure(e, 'Submission failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Submission error: $e');
+      GlobalSnackbar.failure(e, 'Submission failed');
     } finally {
       isSubmitting.value = false;
     }
@@ -1287,10 +1276,9 @@ class JobCardFormController extends GetxController with DioErrorMixin {
             message: 'Time log saved but Job Card submission failed');
       }
     } on DioException catch (e) {
-      GlobalSnackbar.error(
-          message: _extractErrorMessage(e, 'Job Card submission failed'));
+      GlobalSnackbar.failure(e, 'Job Card submission failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Submission error: $e');
+      GlobalSnackbar.failure(e, 'Job Card submission failed');
     }
   }
 
@@ -1298,19 +1286,6 @@ class JobCardFormController extends GetxController with DioErrorMixin {
 
   String _fmtQty(double q) =>
       q % 1 == 0 ? q.toInt().toString() : q.toStringAsFixed(2);
-
-  String _extractErrorMessage(DioException e, String fallback) {
-    try {
-      if (e.response?.data is Map) {
-        final data = e.response!.data as Map;
-        final exc = data['exception']?.toString() ?? '';
-        if (exc.isNotEmpty) return exc.split(':').last.trim();
-        final msg = data['message']?.toString() ?? '';
-        if (msg.isNotEmpty) return msg;
-      }
-    } catch (_) {}
-    return fallback;
-  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -167,7 +167,7 @@ class LandedCostVoucherFormController extends GetxController
         GlobalSnackbar.error(message: 'Failed to load document');
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Error loading document: $e');
+      GlobalSnackbar.failure(e, 'Could not load Landed Cost Voucher');
     } finally {
       isLoading.value = false;
     }
@@ -247,7 +247,7 @@ class LandedCostVoucherFormController extends GetxController
       _receiptsChanged = true;
       _markDirty();
     } catch (e) {
-      GlobalSnackbar.error(message: 'Could not load $receiptName: $e');
+      GlobalSnackbar.failure(e, 'Could not load $receiptName');
     } finally {
       isAddingReceipt.value = false;
     }
@@ -330,10 +330,10 @@ class LandedCostVoucherFormController extends GetxController
     } on DioException catch (e) {
       if (handleVersionConflict(e)) return;
       saveResult.value = SaveResult.error;
-      GlobalSnackbar.error(message: _dioMessage(e, 'Save failed'));
+      GlobalSnackbar.failure(e, 'Save failed');
     } catch (e) {
       saveResult.value = SaveResult.error;
-      GlobalSnackbar.error(message: 'Save failed: $e');
+      GlobalSnackbar.failure(e, 'Save failed');
     } finally {
       isSaving.value = false;
     }
@@ -366,25 +366,12 @@ class LandedCostVoucherFormController extends GetxController
       }
     } on DioException catch (e) {
       if (handleVersionConflict(e)) return;
-      GlobalSnackbar.error(message: _dioMessage(e, 'Submit failed'));
+      GlobalSnackbar.failure(e, 'Submit failed');
     } catch (e) {
-      GlobalSnackbar.error(message: 'Submit failed: $e');
+      GlobalSnackbar.failure(e, 'Submit failed');
     } finally {
       isSubmitting.value = false;
     }
-  }
-
-  static String _dioMessage(DioException e, String fallback) {
-    final data = e.response?.data;
-    if (data is Map) {
-      if (data['exception'] != null) {
-        return data['exception'].toString().split(':').last.trim();
-      }
-      if (data['_server_messages'] != null) {
-        return 'Validation Error: Check form details';
-      }
-    }
-    return fallback;
   }
 
   Future<void> confirmDiscard() async {

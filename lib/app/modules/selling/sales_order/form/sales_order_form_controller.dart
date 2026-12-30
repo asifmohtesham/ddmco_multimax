@@ -22,11 +22,11 @@ import 'package:multimax/app/modules/delivery_note/form/so_pick.dart';
 import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
 import 'package:multimax/app/modules/home/widgets/scan_bottom_sheets.dart';
-import 'package:multimax/app/modules/item/form/item_form_controller.dart';
 import 'package:multimax/app/modules/selling/sales_order/form/sales_order_item_form_controller.dart';
 import 'package:multimax/app/modules/selling/sales_order/form/widgets/hold_reason_sheet.dart';
 import 'package:multimax/app/modules/selling/sales_order/form/widgets/sales_order_item_form_sheet.dart';
 import 'package:multimax/app/modules/selling/sales_order/sales_order_logic.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 /// Sales Order form controller. Mirrors PurchaseOrderFormController's
 /// structure (args parsing, optimistic locking + realtime sync, save-result
@@ -236,7 +236,7 @@ class SalesOrderFormController extends GetxController
     } catch (e) {
       GlobalDialog.showError(
           title: 'Could not load Sales Order',
-          message: e.toString(),
+          message: readFrappeError(e, 'Could not load Sales Order').message,
           onRetry: fetchDocument);
     } finally {
       isLoading.value = false;
@@ -521,7 +521,7 @@ class SalesOrderFormController extends GetxController
         GlobalSnackbar.error(message: result.message ?? 'Item not found');
       }
     } catch (e) {
-      GlobalSnackbar.error(message: 'Scan failed: $e');
+      GlobalSnackbar.failure(e, 'Scan failed');
     } finally {
       isScanning.value = false;
       barcodeController.clear();
@@ -626,10 +626,10 @@ class SalesOrderFormController extends GetxController
       }
     } on DioException catch (e) {
       if (handleVersionConflict(e)) return;
-      banner.value = ItemFormController.parseServerMessage(e.response?.data);
+      banner.value = readFrappeError(e, 'Save failed').text;
       _setSaveResult(SaveResult.error);
     } catch (e) {
-      banner.value = e.toString();
+      banner.value = readFrappeError(e, 'Save failed').text;
       _setSaveResult(SaveResult.error);
     } finally {
       isSaving.value = false;
@@ -658,7 +658,7 @@ class SalesOrderFormController extends GetxController
       GlobalSnackbar.success(message: 'Sales Order $name submitted');
     } on DioException catch (e) {
       if (handleVersionConflict(e)) return;
-      banner.value = ItemFormController.parseServerMessage(e.response?.data);
+      banner.value = readFrappeError(e, 'Submit failed').text;
     } finally {
       isSubmitting.value = false;
     }
@@ -690,7 +690,7 @@ class SalesOrderFormController extends GetxController
       await fetchDocument();
       GlobalSnackbar.success(message: done);
     } on DioException catch (e) {
-      final msg = ItemFormController.parseServerMessage(e.response?.data);
+      final msg = readFrappeError(e, 'Update failed').text;
       // Best-effort: a partial failure (e.g. hold's reason posted but the
       // status update threw) must still surface the true server state, not
       // whatever `so.value` held before this action ran. fetchDocument
@@ -700,7 +700,7 @@ class SalesOrderFormController extends GetxController
       await _refetchBestEffort();
       banner.value = msg;
     } catch (e) {
-      final msg = e.toString();
+      final msg = readFrappeError(e, 'Update failed').text;
       await _refetchBestEffort();
       banner.value = msg;
     } finally {
@@ -799,9 +799,9 @@ class SalesOrderFormController extends GetxController
       await fetchDocument();
       GlobalSnackbar.success(message: '$valid linked to $name');
     } on DioException catch (e) {
-      banner.value = ItemFormController.parseServerMessage(e.response?.data);
+      banner.value = readFrappeError(e, 'Could not link the POS Upload').text;
     } catch (e) {
-      banner.value = e.toString();
+      banner.value = readFrappeError(e, 'Could not link the POS Upload').text;
     } finally {
       isLinkingUpload.value = false;
     }
@@ -818,9 +818,9 @@ class SalesOrderFormController extends GetxController
       final draft = await SoDeliveryLauncher.open(name);
       if (draft != null) GlobalSnackbar.info(message: 'Resuming draft $draft');
     } on DioException catch (e) {
-      banner.value = ItemFormController.parseServerMessage(e.response?.data);
+      banner.value = readFrappeError(e, 'Could not open the Delivery Note').text;
     } catch (e) {
-      banner.value = e.toString();
+      banner.value = readFrappeError(e, 'Could not open the Delivery Note').text;
     } finally {
       isActing.value = null;
       isMakingDn.value = false;

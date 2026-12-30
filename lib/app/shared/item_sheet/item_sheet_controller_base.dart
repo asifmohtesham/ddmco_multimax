@@ -20,6 +20,7 @@ import 'package:multimax/app/shared/item_sheet/qty_field_with_plus_minus_delegat
 import 'package:multimax/app/shared/item_sheet/rack_field_with_browse_delegate.dart';
 import 'package:multimax/app/shared/item_sheet/rack_picker_result.dart';
 import 'package:multimax/app/shared/item_sheet/widgets/older_stock_sheet.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 /// Drives the visual state of the animated Save button in the item sheet.
 enum SaveButtonState { idle, loading, success, error }
@@ -463,7 +464,7 @@ abstract class ItemSheetControllerBase extends GetxController
       // submit() throws user-facing reasons ("Choose the invoice serial…");
       // without this the sheet only flashed red and staff could not tell why.
       submitError.value = e is Exception
-          ? e.toString().replaceFirst('Exception: ', '')
+          ? readFrappeError(e, 'Could not save this item').message
           : 'Could not save this item.';
       saveButtonState.value = SaveButtonState.error;
       await Future.delayed(const Duration(milliseconds: 1500));
@@ -990,7 +991,7 @@ abstract class ItemSheetControllerBase extends GetxController
       await fetchBatchBalance();
       if (isCurrent()) isBatchValid.value = true;
     } catch (e) {
-      if (isCurrent()) batchError.value = 'Error validating batch: $e';
+      if (isCurrent()) batchError.value = readFrappeError(e, 'Batch check failed').message;
     } finally {
       if (ownsCheck()) {
         isValidatingBatch.value = false;
@@ -1020,7 +1021,7 @@ abstract class ItemSheetControllerBase extends GetxController
       await fetchRackBalance(trimmed);
       isRackValid.value = true;
     } catch (e) {
-      rackError.value = 'Error validating rack: $e';
+      rackError.value = readFrappeError(e, 'Rack check failed').message;
       log('[ItemSheet] validateRack error: $e', name: 'ItemSheet');
     } finally {
       isValidatingRack.value = false;

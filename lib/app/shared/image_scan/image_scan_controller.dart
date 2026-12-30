@@ -8,6 +8,7 @@ import 'package:mobile_scanner/mobile_scanner.dart' hide BarcodeType;
 import 'package:multimax/app/data/providers/api_provider.dart';
 import 'package:multimax/app/shared/image_scan/barcode_router.dart';
 import 'package:multimax/app/shared/image_scan/image_scan_result.dart';
+import 'package:multimax/app/data/utils/frappe_error.dart';
 
 enum ImageScanState {
   idle,
@@ -133,7 +134,7 @@ class ImageScanController extends GetxController {
       }
     } catch (e) {
       if (kDebugMode) debugPrint('[ImageScanController] _lookupItem: $e');
-      errorMessage.value = e.toString();
+      errorMessage.value = readFrappeError(e, 'Lookup failed').message;
       scanState.value = ImageScanState.error;
     }
   }
@@ -155,7 +156,7 @@ class ImageScanController extends GetxController {
       }
     } catch (e) {
       if (kDebugMode) debugPrint('[ImageScanController] _lookupBatch: $e');
-      errorMessage.value = e.toString();
+      errorMessage.value = readFrappeError(e, 'Lookup failed').message;
       scanState.value = ImageScanState.error;
     }
   }

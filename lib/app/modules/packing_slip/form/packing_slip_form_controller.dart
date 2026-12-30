@@ -346,7 +346,7 @@ class PackingSlipFormController extends GetxController
   /// Called when an exception is thrown during the fetch (network error,
   /// timeout, parse failure). Receives the raw error for diagnostics.
   void _onFetchPackingSlipError(Object e) =>
-      GlobalSnackbar.error(message: 'Failed to load data: ${e.toString()}');
+      GlobalSnackbar.failure(e, 'Failed to load data');
 
   // ── Orchestrator ───────────────────────────────────────────────────────────
 
@@ -1198,7 +1198,7 @@ class PackingSlipFormController extends GetxController
   /// Single responsibility: exception-path feedback.
   void _onScanError(Object e) {
     shakeTrigger.value++;
-    GlobalSnackbar.error(message: 'Scan processing error: $e');
+    GlobalSnackbar.failure(e, 'Scan failed');
   }
 
   // ── Orchestrator ────────────────────────────────────────────────────────────
@@ -2045,37 +2045,15 @@ class PackingSlipFormController extends GetxController
 
   // ── Error handler ──────────────────────────────────────────────────────────
 
-  /// Extracts the human-readable message from a Frappe exception string.
-  ///
-  /// Frappe formats exceptions as `ExceptionClassName: message`. This method
-  /// returns everything after the first `: ` so the user sees, e.g.,
-  /// "Row 1: Please provide a valid Delivery Note Item reference" rather
-  /// than the full class-prefixed string.
-  String _parseFrappeException(String raw) {
-    final idx = raw.indexOf(': ');
-    return idx >= 0 ? raw.substring(idx + 2).trim() : raw.trim();
-  }
-
   /// Handles exceptions thrown during [saveDocument].
   ///
   /// Priority:
   ///   1. Version-conflict (TimestampMismatchError / 409) → stale-doc dialog.
-  ///   2. Frappe validation error in response body → human-readable snackbar.
-  ///   3. Fallback → generic error snackbar.
+  ///   2. Anything else → snackbar with the server's reason.
   void _handleSaveError(Object e) {
     _setSaveResult(SaveResult.error);
     if (handleVersionConflict(e)) return;
-    if (e is DioException) {
-      final data = e.response?.data;
-      if (data is Map) {
-        final raw = data['exception']?.toString() ?? '';
-        if (raw.isNotEmpty) {
-          GlobalSnackbar.error(message: _parseFrappeException(raw));
-          return;
-        }
-      }
-    }
-    GlobalSnackbar.error(message: 'Save failed: $e');
+    GlobalSnackbar.failure(e, 'Save failed');
   }
 
   // ── Orchestrator ───────────────────────────────────────────────────────────
