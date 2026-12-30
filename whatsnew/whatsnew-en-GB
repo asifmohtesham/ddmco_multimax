@@ -1,4 +1,3 @@
-Packing Slip has a new screen, in two layouts. Case and rest: the open case on top, what is still to pack below. Checklist: the whole Delivery Note, with the case each item is in.
-Move to the previous or next case, pick one from the list or start a new case without leaving the screen. Changes are saved first.
-Change the layout under ⋮ or in Account. Details are now under ⋮, and Save is at the bottom next to the scan field.
-Delivery Note: every stage has its name with the phone on its side.
+Packing Slip: the earlier screen, with Details and Items in tabs, is back as a third layout called Tabs. Choose between Case and rest, Checklist and Tabs under ⋮ > Change layout, or in Account.
+In Tabs you can now open another case or start a new one from ⋮ > All cases.
+Item cards close smoothly, and titles fit when large text is on.

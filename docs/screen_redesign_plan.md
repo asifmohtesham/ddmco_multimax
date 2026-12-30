@@ -197,7 +197,7 @@ their data. The full Order Progress card stays, but only in the Details tab.
 ### Step 5: Packing Slip, Case and rest and Checklist (released in 2.95.0)
 
 The screen from before 2.95.0 was added back as a third choice, **Tabs**, on 30 December 2026 at
-the user's request (not released yet).
+the user's request (released in 2.96.0).
 
 Both layouts are built, with a per-user choice, and with case switching in the same step.
 `packing_slip_form.md` describes them and is the document to keep up to date. The rest of this
