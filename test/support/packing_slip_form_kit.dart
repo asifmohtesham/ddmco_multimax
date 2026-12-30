@@ -91,6 +91,9 @@ class PackingSlipApi extends FakeDeliveryNoteApi {
   int? openError;
   int? saveError;
 
+  /// Holds the answer to a save back until completed.
+  Completer<void>? saveGate;
+
   /// Holds a slip's document back until completed.
   Completer<void>? openGate;
 
@@ -136,7 +139,8 @@ class PackingSlipApi extends FakeDeliveryNoteApi {
     return jsonResponse({'data': _slip(name)});
   }
 
-  Response _save(String name, Map<String, dynamic> data) {
+  Future<Response> _save(String name, Map<String, dynamic> data) async {
+    await saveGate?.future;
     if (saveError case final status?) throw httpError(status);
     saved.add(name);
     rows = [

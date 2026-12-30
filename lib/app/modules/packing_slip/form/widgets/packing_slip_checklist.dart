@@ -5,7 +5,6 @@ import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/global_widgets/selectable_filter_chip.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_case.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
-import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_cases_sheet.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_row.dart';
 
@@ -128,8 +127,7 @@ class _CaseChipState extends State<_CaseChip> {
       }
       return SelectableFilterChip(
         label: '${it.label} · ${packQty(it.qty)}',
-        semanticLabel:
-            '${it.label}, ${packQty(it.qty)} packed, ${it.status}',
+        semanticLabel: '${it.label}, ${packQty(it.qty)} packed, ${it.status}',
         selected: it.isOpen,
         // The open one stays enabled: a tap on it does nothing.
         onSelected: it.isOpen || controller.canSwitchCase
@@ -149,23 +147,35 @@ class PackingSlipChecklist extends GetView<PackingSlipFormController> {
     if (controller.linkedDeliveryNote.value == null) {
       return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
-    final serials = controller.visibleGroupKeys;
+    final filter = controller.shownFilter;
+    final shown = controller.rowsIn(filter).entries.toList();
     return SliverMainAxisGroup(
       slivers: [
         const SliverToBoxAdapter(child: _Progress()),
         const SliverToBoxAdapter(child: _Filters()),
-        if (serials.isEmpty)
-          const SliverToBoxAdapter(
+        if (shown.isEmpty)
+          SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.all(AppSpace.s6),
-              child: Center(child: Text('No items to display.')),
+              padding: const EdgeInsets.all(AppSpace.s6),
+              child: Text(
+                filter != PackingSlipFormController.thisCase
+                    ? 'No items to display.'
+                    : controller.packingSlip.value!.items.isEmpty
+                    ? '${controller.openCaseLabel} is empty.'
+                    : 'What ${controller.openCaseLabel} holds is not linked '
+                          'to the Delivery Note.',
+                textAlign: TextAlign.center,
+              ),
             ),
           )
         else
           SliverList.builder(
-            itemCount: serials.length,
-            itemBuilder: (_, index) =>
-                _SerialGroup(key: ValueKey(serials[index]), serials[index]),
+            itemCount: shown.length,
+            itemBuilder: (_, index) => PackingSerialCard(
+              key: ValueKey(shown[index].key),
+              serial: shown[index].key,
+              rows: shown[index].value,
+            ),
           ),
       ],
     );
@@ -180,7 +190,7 @@ class _Progress extends GetView<PackingSlipFormController> {
     final scheme = context.scheme;
     final text = Theme.of(context).textTheme;
     final all = controller.noteQty;
-    final left = controller.unpackedRows.fold(0.0, (sum, it) => sum + it.left);
+    final left = controller.leftOnNote;
     final open = controller.packingSlip.value?.name;
     var here = 0.0;
     for (final row in controller.linkedDeliveryNote.value!.items) {
@@ -278,16 +288,20 @@ class _Filters extends GetView<PackingSlipFormController> {
     child: Obx(
       () => Row(
         children: [
-          for (final (label, count) in [
-            ('Pending', controller.pendingCount),
-            ('Completed', controller.completedCount),
-            ('All', controller.allCount),
+          for (final label in const [
+            'Pending',
+            PackingSlipFormController.thisCase,
+            'Completed',
+            'All',
           ])
             Padding(
               padding: const EdgeInsets.only(right: AppSpace.s2),
               child: SelectableFilterChip(
                 label: label,
-                count: count,
+                // Rows, as listed below, not invoice serials.
+                count: (controller.linkedDeliveryNote.value?.items ?? const [])
+                    .where((row) => controller.isRowIn(label, row))
+                    .length,
                 selected: controller.shownFilter == label,
                 onSelected: (selected) {
                   if (selected) controller.setFilter(label);
@@ -298,89 +312,4 @@ class _Filters extends GetView<PackingSlipFormController> {
       ),
     ),
   );
-}
-
-class _SerialGroup extends GetView<PackingSlipFormController> {
-  const _SerialGroup(this.serial, {super.key});
-
-  final String serial;
-
-  @override
-  Widget build(BuildContext context) => Obx(() {
-    final scheme = context.scheme;
-    final text = Theme.of(context).textTheme;
-    final rows = controller.getDnItemsForSerial(serial);
-    // What is left first, each part in the order of the note.
-    final sorted = [
-      ...rows.where((row) => controller.leftOnRow(row) > 0),
-      ...rows.where((row) => controller.leftOnRow(row) <= 0),
-    ];
-    final posName = controller.getPosItemName(serial);
-    final name = posName.isNotEmpty ? posName : rows.firstOrNull?.itemName;
-    final posQty = controller.getPosUploadQtyForSerial(serial);
-    final warning = strapBuckleWarning(
-      controller.linkedDeliveryNote.value?.items ?? const [],
-      serial,
-    );
-    return Card(
-      margin: const EdgeInsets.fromLTRB(
-        AppSpace.s3,
-        AppSpace.s2,
-        AppSpace.s3,
-        0,
-      ),
-      color: scheme.fg,
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(color: scheme.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            color: scheme.subtle,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.s4,
-              vertical: AppSpace.s2,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  serial == '0' && (name ?? '').isEmpty
-                      ? 'No invoice serial'
-                      : serialAndName(serial, name),
-                  style: text.titleSmall?.copyWith(color: scheme.text),
-                ),
-                Text(
-                  [
-                    if (posQty != null) 'POS Qty ${packQty(posQty)}',
-                    'DN Qty '
-                        '${packQty(controller.getTotalDnQtyForSerial(serial))}',
-                    'PS Qty ${packQty(controller.getGlobalPackedQty(serial))}',
-                    controller.getUomForSerial(serial),
-                  ].join(' · '),
-                  style: text.bodySmall?.copyWith(color: scheme.textMuted),
-                ),
-                if (warning != null)
-                  Text(
-                    warning,
-                    style: text.bodySmall?.copyWith(
-                      color: warnInk(context),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          for (final (index, row) in sorted.indexed) ...[
-            if (index > 0) const Divider(height: 1),
-            PackingNoteRow(key: ValueKey(row.name), row: row),
-          ],
-        ],
-      ),
-    );
-  });
 }

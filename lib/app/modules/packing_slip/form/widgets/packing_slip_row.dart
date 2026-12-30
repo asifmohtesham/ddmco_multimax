@@ -5,6 +5,7 @@ import 'package:multimax/app/data/models/delivery_note_model.dart';
 import 'package:multimax/app/data/models/packing_slip_model.dart';
 import 'package:multimax/app/data/utils/formatting_helper.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
+import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
 
 String packQty(double qty) => FormattingHelper.formatQty(qty);
 
@@ -243,6 +244,98 @@ class PackingNoteRow extends GetView<PackingSlipFormController> {
             ),
           ],
         ),
+      ),
+    );
+  });
+}
+
+/// Delivery Note rows of one invoice serial under its name and quantities.
+class PackingSerialCard extends GetView<PackingSlipFormController> {
+  const PackingSerialCard({
+    super.key,
+    required this.serial,
+    required this.rows,
+  });
+
+  final String serial;
+
+  /// The rows to show; the quantities are those of the whole serial.
+  final List<DeliveryNoteItem> rows;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+    final scheme = context.scheme;
+    final text = Theme.of(context).textTheme;
+    // What is left first, each part in the order of the note.
+    final sorted = [
+      ...rows.where((row) => controller.leftOnRow(row) > 0),
+      ...rows.where((row) => controller.leftOnRow(row) <= 0),
+    ];
+    final posName = controller.getPosItemName(serial);
+    final name = posName.isNotEmpty ? posName : rows.firstOrNull?.itemName;
+    final posQty = controller.getPosUploadQtyForSerial(serial);
+    final warning = strapBuckleWarning(
+      controller.linkedDeliveryNote.value?.items ?? const [],
+      serial,
+    );
+    return Card(
+      margin: const EdgeInsets.fromLTRB(
+        AppSpace.s3,
+        AppSpace.s2,
+        AppSpace.s3,
+        0,
+      ),
+      color: scheme.fg,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: BorderSide(color: scheme.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: scheme.subtle,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.s4,
+              vertical: AppSpace.s2,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  serial == '0' && (name ?? '').isEmpty
+                      ? 'No invoice serial'
+                      : serialAndName(serial, name),
+                  style: text.titleSmall?.copyWith(color: scheme.text),
+                ),
+                Text(
+                  [
+                    if (posQty != null) 'POS Qty ${packQty(posQty)}',
+                    'DN Qty '
+                        '${packQty(controller.getTotalDnQtyForSerial(serial))}',
+                    'PS Qty ${packQty(controller.getGlobalPackedQty(serial))}',
+                    controller.getUomForSerial(serial),
+                  ].join(' · '),
+                  style: text.bodySmall?.copyWith(color: scheme.textMuted),
+                ),
+                if (warning != null)
+                  Text(
+                    warning,
+                    style: text.bodySmall?.copyWith(
+                      color: warnInk(context),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          for (final (index, row) in sorted.indexed) ...[
+            if (index > 0) const Divider(height: 1),
+            PackingNoteRow(key: ValueKey(row.name), row: row),
+          ],
+        ],
       ),
     );
   });

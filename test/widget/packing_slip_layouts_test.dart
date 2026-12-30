@@ -5,8 +5,11 @@ import 'dart:async';
 // Keep the app's shared Material APIs until its Material migration.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:multimax/app/data/models/packing_slip_model.dart';
+import 'package:multimax/app/data/services/data_wedge_service.dart';
 import 'package:multimax/app/data/services/storage_service.dart';
 import 'package:multimax/app/modules/global_widgets/animated_expand_icon.dart';
 import 'package:multimax/app/modules/global_widgets/barcode_input_widget.dart';
@@ -171,7 +174,11 @@ void main() {
       unawaited(form.scanBarcode('BELT'));
       await settle(tester);
       expect((form.name, form.packingSlip.value!.name), ('PS-1', 'PS-1'));
-      expect(form.isItemSheetOpen.value, isFalse, reason: 'the scan is dropped');
+      expect(
+        form.isItemSheetOpen.value,
+        isFalse,
+        reason: 'the scan is dropped',
+      );
       expect(form.canSwitchCase, isTrue);
       await closeSheet(tester);
     });
@@ -243,13 +250,291 @@ void main() {
     expect(find.text('356 of 624'), findsOneWidget);
     expect(find.text('56 left'), findsOneWidget);
     expect(find.text('300 left'), findsOneWidget);
-    // Side by side.
+    // One below the other, each under its invoice serial.
     expect(
       tester.getTopLeft(find.text('56 left')).dy,
-      tester.getTopLeft(find.text('300 left')).dy,
+      lessThan(tester.getTopLeft(find.text('300 left')).dy),
     );
+    expect(find.text('#2 Name of BELT'), findsOneWidget);
+    // In the pinned bar as well.
+    expect(find.text('1 row · 356 of 624 left'), findsOneWidget);
     await _tap(tester, find.text('300 left'));
     expect(form.currentItemDnDetail, 'row-2');
+    await closeSheet(tester);
+  });
+
+  group('Case and rest: a full case', () {
+    // Ten rows in the open case, ten left on the note.
+    Future<PackingSlipFormController> openFull(WidgetTester tester) =>
+        openPackingSlip(
+          tester,
+          PackingSlipApi([
+            for (var i = 1; i <= 10; i++) slipRow('PS-1', 'row-$i', 312),
+          ], serials: 20),
+          layout: PackingSlipLayout.caseAndRest,
+          size: const Size(800, 900),
+        );
+    final list = find.byType(CustomScrollView);
+    double offset(WidgetTester tester) =>
+        tester.widget<CustomScrollView>(list).controller!.offset;
+
+    testWidgets('a scanned item is on top and in sight', (tester) async {
+      final form = await openFull(tester);
+      await tester.drag(list, const Offset(0, -600));
+      await settle(tester);
+      expect(offset(tester), greaterThan(300));
+      await form.scanBarcode('BELT');
+      await settle(tester);
+      expect(form.currentItemDnDetail, 'row-11');
+      expect(acceptsQty(5), isTrue);
+      unawaited(form.addItem());
+      await settle(tester);
+      final row = find.text('5');
+      expect(row.hitTestable(), findsOneWidget);
+      expect(
+        tester.getTopLeft(row).dy,
+        lessThan(tester.getTopLeft(find.text('#10 Name of BELT').first).dy),
+      );
+      expect(find.text('5 Nos of BELT added to Case 1'), findsOneWidget);
+      await closeSheet(tester);
+    });
+
+    testWidgets('a tapped item leaves the list where it was', (tester) async {
+      final form = await openFull(tester);
+      await tester.drag(list, const Offset(0, -600));
+      await settle(tester);
+      final before = offset(tester);
+      await _tap(tester, find.text('312 left').first);
+      unawaited(form.addItem());
+      await settle(tester);
+      expect(form.packingSlip.value!.items, hasLength(11));
+      expect(offset(tester), closeTo(before, 1));
+      await closeSheet(tester);
+    });
+  });
+
+  group('a scan while a sheet is open', () {
+    final refused = find.textContaining('Scan not added');
+
+    testWidgets('is refused above the item sheet', (tester) async {
+      final api = _threeCases();
+      final form = await openPackingSlip(tester, api);
+      await form.scanBarcode('BELT');
+      await settle(tester);
+      expect(form.isItemSheetOpen.value, isTrue);
+      expect(refused, findsNothing);
+      await form.scanBarcode('BELT');
+      await settle(tester);
+      expect(refused.hitTestable(), findsOneWidget);
+      expect(
+        find.text(
+          'Scan not added: BELT. Finish BELT first, then scan it again.',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.getTopLeft(refused).dy, lessThan(100));
+      expect(api.saved, isEmpty);
+      await closeSheet(tester);
+      expect(refused, findsNothing);
+    });
+
+    testWidgets('is refused from the scanner, whatever closed over the sheet', (
+      tester,
+    ) async {
+      final form = await openPackingSlip(tester, _threeCases());
+      tapRow(form);
+      await settle(tester);
+      unawaited(Get.dialog<void>(const Text('Over the sheet')));
+      await settle(tester);
+      Get.back<void>();
+      await settle(tester);
+      Get.find<DataWedgeService>().scannedCode.value = 'BELT';
+      await settle(tester);
+      expect(refused, findsOneWidget);
+      await closeSheet(tester);
+    });
+
+    testWidgets('is refused when it was looked up meanwhile', (tester) async {
+      final form = await openPackingSlip(tester, _threeCases());
+      unawaited(form.scanBarcode('BELT'));
+      unawaited(form.scanBarcode('BELT'));
+      await settle(tester);
+      expect(refused, findsOneWidget);
+      await closeSheet(tester);
+    });
+
+    testWidgets('is refused above the case list', (tester) async {
+      final form = await _open(tester, _threeCases());
+      await _tap(tester, find.text('Case 1'));
+      await form.scanBarcode('BELT');
+      await settle(tester);
+      expect(form.isItemSheetOpen.value, isFalse);
+      expect(find.textContaining('Close this first'), findsOneWidget);
+      Get.back<void>();
+      await closeSheet(tester);
+    });
+
+    testWidgets('the batch of the same label says nothing', (tester) async {
+      final form = await openPackingSlip(tester, _threeCases());
+      await form.scanBarcode('BELT');
+      await settle(tester);
+      form.currentBatchNo = 'BELT-A1';
+      await form.scanBarcode('BELT-A1');
+      await settle(tester);
+      expect(refused, findsNothing);
+      await form.scanBarcode('BELT-B2');
+      await settle(tester);
+      expect(refused, findsOneWidget, reason: 'another batch');
+      await closeSheet(tester);
+    });
+  });
+
+  testWidgets('an item added while the last one is saved is kept', (
+    tester,
+  ) async {
+    for (final mode in ['edit', 'new']) {
+      final api = PackingSlipApi(
+        mode == 'new' ? [] : [slipRow('PS-1', 'row-1', 100)],
+        serials: 3,
+      );
+      final form = await openPackingSlip(tester, api, mode: mode);
+      api.saveGate = Completer();
+      for (final index in [1, 2]) {
+        tapRow(form, index);
+        await settle(tester);
+        unawaited(form.addItem());
+        await settle(tester);
+      }
+      api.saveGate!.complete();
+      await settle(tester);
+      expect(
+        [
+          for (final row in api.rows)
+            if (row.dnDetail != 'row-1') row.dnDetail,
+        ],
+        ['row-2', 'row-3'],
+        reason: mode,
+      );
+      expect(api.created, hasLength(mode == 'new' ? 1 : 0));
+      expect(form.isDirty.value, isFalse);
+      final items = form.packingSlip.value!.items;
+      expect(items.map((it) => it.dnDetail), containsAll(['row-2', 'row-3']));
+      expect(items.every((it) => it.name.isNotEmpty), isTrue);
+      await closeSheet(tester);
+      await tester.pumpWidget(const SizedBox.shrink());
+      Get.reset();
+    }
+  });
+
+  testWidgets('a reload during a save does not take back what was packed', (
+    tester,
+  ) async {
+    final api = PackingSlipApi([slipRow('PS-1', 'row-1', 100)], serials: 3);
+    final form = await openPackingSlip(tester, api);
+    // The form is told of a save; the answer comes while row 2 is saved.
+    api.openGate = Completer();
+    unawaited(form.reloadDocument());
+    await tester.pump();
+    api.saveGate = Completer();
+    form.packingSlip.value = form.packingSlip.value!.copyWith(
+      items: [
+        ...form.packingSlip.value!.items,
+        form.packingSlip.value!.items.single.copyWith(
+          name: '',
+          dnDetail: 'row-2',
+          qty: 7,
+        ),
+      ],
+    );
+    form.isDirty.value = true;
+    unawaited(form.saveDocument());
+    await tester.pump();
+    api.openGate!.complete();
+    await settle(tester);
+    expect(form.packingSlip.value!.items, hasLength(2));
+    api.saveGate!.complete();
+    await settle(tester);
+    expect(api.rows.map((row) => row.dnDetail), ['row-1', 'row-2']);
+    expect(form.packingSlip.value!.items, hasLength(2));
+    expect(form.isDirty.value, isFalse);
+    expect(api.saved, ['PS-1']);
+    await closeSheet(tester);
+  });
+
+  testWidgets('of two reloads the later one counts', (tester) async {
+    final api = PackingSlipApi([slipRow('PS-1', 'row-1', 100)], serials: 3);
+    final form = await openPackingSlip(tester, api);
+    final gates = [Completer<void>(), Completer<void>()];
+    for (final gate in gates) {
+      api.openGate = gate;
+      unawaited(form.fetchDocument());
+      await tester.pump();
+    }
+    gates.first.complete();
+    await settle(tester);
+    // Somebody else saved between the two answers.
+    api.rows = [slipRow('PS-1', 'row-1', 60)];
+    gates.last.complete();
+    await settle(tester);
+    expect(form.packingSlip.value!.items.single.qty, 60);
+    await closeSheet(tester);
+  });
+
+  testWidgets('its own save is not reloaded', (tester) async {
+    final api = PackingSlipApi([slipRow('PS-1', 'row-1', 100)], serials: 3);
+    final form = await openPackingSlip(tester, api);
+    _change(form, 90);
+    await form.saveDocument();
+    final before = form.packingSlip.value;
+    await form.triggerRemoteUpdateForTest('2026-12-28 10:00:00');
+    await settle(tester);
+    expect(form.packingSlip.value, same(before));
+    await form.triggerRemoteUpdateForTest('2026-12-28 10:05:00');
+    await settle(tester);
+    expect(form.packingSlip.value, isNot(same(before)));
+    await closeSheet(tester);
+  });
+
+  testWidgets('a row is changed and removed while it is saved', (tester) async {
+    final api = PackingSlipApi([slipRow('PS-1', 'row-1', 100)], serials: 3);
+    final form = await openPackingSlip(tester, api);
+    api.saveGate = Completer();
+    for (final index in [1, 2]) {
+      tapRow(form, index);
+      await settle(tester);
+      unawaited(form.addItem());
+      await settle(tester);
+    }
+    PackingSlipItem row(String dnDetail) => form.packingSlip.value!.items
+        .firstWhere((it) => it.dnDetail == dnDetail);
+    // Neither has a name yet.
+    form.deleteItem(row('row-2'));
+    await settle(tester);
+    await tester.tap(find.byType(ElevatedButton).last);
+    await settle(tester);
+    expect(form.packingSlip.value!.items, hasLength(2));
+    unawaited(form.editItem(row('row-3')));
+    await settle(tester);
+    api.saveGate!.complete();
+    await settle(tester);
+    expect(acceptsQty(9), isTrue);
+    unawaited(form.addItem());
+    await settle(tester);
+    await closeSheet(tester);
+    expect(
+      {for (final row in api.rows) row.dnDetail: row.qty},
+      {'row-1': 100, 'row-3': 9},
+    );
+  });
+
+  testWidgets('a changed quantity is named', (tester) async {
+    final form = await openPackingSlip(tester, _threeCases());
+    unawaited(form.editItem(form.packingSlip.value!.items.single));
+    await settle(tester);
+    expect(acceptsQty(120), isTrue);
+    unawaited(form.addItem());
+    await settle(tester);
+    expect(find.text('BELT in Case 1 is now 120 Nos'), findsOneWidget);
     await closeSheet(tester);
   });
 
@@ -286,7 +571,78 @@ void main() {
     await closeSheet(tester);
   });
 
+  testWidgets('Checklist: only what this case holds', (tester) async {
+    final form = await _open(
+      tester,
+      _threeCases(),
+      layout: PackingSlipLayout.checklist,
+    );
+    // Rows are counted, as they are listed.
+    for (final (label, count) in [
+      ('Pending', 2),
+      ('This case', 1),
+      ('Completed', 0),
+      ('All', 2),
+    ]) {
+      final chip = tester.widget<SelectableFilterChip>(
+        find.byWidgetPredicate(
+          (it) => it is SelectableFilterChip && it.label == label,
+        ),
+      );
+      expect(chip.count, count, reason: label);
+    }
+    final chip = find.byWidgetPredicate(
+      (it) => it is SelectableFilterChip && it.label == 'This case',
+    );
+    await _tap(tester, chip);
+    expect(find.text('256 / 312'), findsOneWidget);
+    expect(find.text('12 / 312'), findsNothing);
+
+    // It stays for the next case.
+    await form.openCase(form.cases.last);
+    await settle(tester);
+    expect(find.text('256 / 312'), findsNothing);
+    expect(find.text('12 / 312'), findsOneWidget);
+    await form.newCase();
+    await settle(tester);
+    expect(find.text('Case 4 is empty.'), findsOneWidget);
+
+    form.useLayout(PackingSlipLayout.tabs);
+    expect(form.shownFilter, 'All');
+    await settle(tester);
+  });
+
   group('Tabs', () {
+    testWidgets('the status can be read on a narrow phone', (tester) async {
+      await openPackingSlip(
+        tester,
+        PackingSlipApi([
+          for (var i = 1; i <= 10; i++) slipRow('PS-1', 'row-$i', 312),
+        ], serials: 12),
+        layout: PackingSlipLayout.tabs,
+        size: const Size(360, 800),
+      );
+      await _tap(tester, find.text('Items'));
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      final status = find
+          .descendant(
+            of: find.byType(DocTypeFormHeader),
+            matching: find.text('Draft'),
+          )
+          .hitTestable();
+      expect(status, findsWidgets);
+      final text = tester.renderObject<RenderParagraph>(
+        find.descendant(of: status.last, matching: find.byType(RichText)),
+      );
+      expect(text.didExceedMaxLines, isFalse);
+      expect(
+        text.size.width,
+        greaterThanOrEqualTo(text.getMaxIntrinsicWidth(double.infinity) - 0.5),
+      );
+    });
+
     Future<PackingSlipFormController> openItems(
       WidgetTester tester, [
       PackingSlipApi? api,

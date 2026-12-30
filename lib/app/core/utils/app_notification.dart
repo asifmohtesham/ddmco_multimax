@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
@@ -38,6 +40,29 @@ abstract class AppNotification {
   /// Shows a blue informational snackbar.
   static void info(String message) =>
       _show(message, _infoColor, Icons.info_outline);
+
+  static OverlayEntry? _overSheet;
+
+  /// Shows a red error at the top of the screen, above an open bottom sheet
+  /// and the keyboard. A snackbar would be behind the sheet.
+  static void overSheet(String message) {
+    final overlay = Get.key.currentState?.overlay;
+    if (overlay == null) return;
+    _overSheet?.remove();
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => _OverSheetMessage(
+        message,
+        onDone: () {
+          if (_overSheet != entry) return;
+          _overSheet = null;
+          entry.remove();
+        },
+      ),
+    );
+    _overSheet = entry;
+    overlay.insert(entry);
+  }
 
   /// Shows a blue informational snackbar with an action button (omitted when
   /// [onPressed] is null). Stays up longer so there is time to tap it.
@@ -137,4 +162,71 @@ abstract class AppNotification {
   static const _errorColor   = AppColors.red700;
   static const _warningColor = AppColors.orange700;
   static const _infoColor    = AppColors.blue700;
+}
+
+class _OverSheetMessage extends StatefulWidget {
+  const _OverSheetMessage(this.message, {required this.onDone});
+
+  final String message;
+  final VoidCallback onDone;
+
+  @override
+  State<_OverSheetMessage> createState() => _OverSheetMessageState();
+}
+
+class _OverSheetMessageState extends State<_OverSheetMessage> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(
+      AppNotification.readingTime(widget.message),
+      widget.onDone,
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: SafeArea(
+      minimum: const EdgeInsets.all(12),
+      child: Semantics(
+        liveRegion: true,
+        child: Material(
+          color: AppNotification._errorColor,
+          elevation: 6,
+          borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            onTap: widget.onDone,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.error_outline, color: Colors.white),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.message,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

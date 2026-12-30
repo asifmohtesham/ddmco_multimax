@@ -33,11 +33,12 @@ class _PackingSlipFormScreenState extends State<PackingSlipFormScreen> {
   void initState() {
     super.initState();
     // Another case starts at its top. The checklist is the same list for every
-    // case and stays where it is.
+    // case and stays where it is, unless it shows only the open case.
     _caseWorker = ever(controller.switchingTo, (slip) {
       if (slip == null &&
           _scroll.hasClients &&
-          controller.layout.value == PackingSlipLayout.caseAndRest) {
+          (controller.layout.value == PackingSlipLayout.caseAndRest ||
+              controller.shownFilter == PackingSlipFormController.thisCase)) {
         _scroll.jumpTo(0);
       }
     });

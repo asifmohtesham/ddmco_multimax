@@ -57,7 +57,7 @@ mixin RealtimeSyncMixin on GetxController {
         cookieHeader:   cookie,
         doctype:        realtimeDoctype,
         docname:        realtimeDocname,
-        onDocUpdate:    _onRemoteUpdate,
+        onDocUpdate: () => _onRemoteUpdate(_frappeSocket.lastModified),
         onConnected: () {
           // On reconnect after a disconnect, reload immediately to pick up any
           // updates that arrived while the socket was offline — socket.io does
@@ -85,8 +85,14 @@ mixin RealtimeSyncMixin on GetxController {
 
   Future<void> startRealtimeSyncAfterCreate() => initRealtimeSync();
 
-  Future<void> _onRemoteUpdate() async {
+  /// Whether an update needs no reload, such as the form's own save, which the
+  /// server reports to it as well. [modified] is that of the document in the
+  /// update; null when unknown, also after a reconnect.
+  Future<bool> skipRemoteUpdate(String? modified) async => false;
+
+  Future<void> _onRemoteUpdate([String? modified]) async {
     if (isClosed) return;
+    if (await skipRemoteUpdate(modified) || isClosed) return;
     _autoSaveTimer?.cancel();
     isRemoteSyncing.value = true;
     try {
@@ -97,7 +103,8 @@ mixin RealtimeSyncMixin on GetxController {
     isRemoteSyncing.value = false;
   }
 
-  Future<void> triggerRemoteUpdateForTest() => _onRemoteUpdate();
+  Future<void> triggerRemoteUpdateForTest([String? modified]) =>
+      _onRemoteUpdate(modified);
 
   Future<void> triggerConnectedForTest() async {
     final isReconnect = _realtimeEverConnected;

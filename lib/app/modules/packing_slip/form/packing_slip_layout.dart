@@ -60,8 +60,8 @@ enum PackingSlipLayout {
         box(5, line),
         box(5, line),
         const Spacer(),
-        pair(9, line, line),
-        pair(9, line, line),
+        box(9, line),
+        box(9, line),
         box(6, scheme.primary),
       ],
       checklist => [

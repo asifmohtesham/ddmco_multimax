@@ -11,11 +11,12 @@ is kept on the phone (`packing_slip_layout::<user>`). All do the same things.
 
 | Layout | On screen |
 |---|---|
-| **Case and rest** (default) | Case title with previous, next and New case; what the case holds; "Still to pack" tiles; completed rows, folded |
-| **Checklist** | A strip of cases with their quantity; what is left of the note, this case beside the others; Pending / Completed / All; rows by invoice serial, what is left first, each with the cases that hold it |
+| **Case and rest** (default) | Case title with previous, next, New case and what is left of the note; what the case holds, on a draft the last row packed first; "Still to pack" and, folded, "Completed", as rows under their invoice serial |
+| **Checklist** | A strip of cases with their quantity; what is left of the note, this case beside the others; Pending / This case / Completed / All, which count and list Delivery Note rows; rows by invoice serial, each with the cases that hold it |
 | **Tabs** | The form as it was before 2.95.0: Details and Items in tabs, Save in the header, All / Pending / Completed, a card per invoice serial that opens (one at a time), Total Qty and scan field below |
 
-Tiles go to one column on a narrow screen or with large text. Until a filter is picked, a draft
+After a scan Case and rest scrolls to the row that was packed; after a tap the list stays where it
+is. Until a filter is picked, a draft
 opens on Pending while something is pending, and on All otherwise. Tabs always starts on All, as
 it did.
 
@@ -61,6 +62,28 @@ and the other slips' rows stay, so nothing flashes.
 - Autosave is held back during a switch, the realtime connection moves to the new slip, and a
   late answer for the case that was left is not applied to the open one.
 
+## Why Case and rest is the default
+
+The three were compared on 30 December 2026 at the size of the Zebra TC15 (360 x 800), with packing
+figures from erp-testing (median 3 rows a case; 90% of cases are on notes with several). Case and
+rest won narrowly: only it showed what is in the carton at once. The faults found were fixed the
+same day: full cases hid what is left and the row just packed, the two-column tiles cut names and
+batches, and the checklist could not show one case. Nobody has watched a packer yet. If they
+mostly tap instead of scan, or often ask what is left, the checklist may be the better default.
+
+## Scans and saves
+
+- **A scan while a sheet is open** is refused with a red message at the top of the screen
+  (`AppNotification.overSheet`; a snackbar would be behind the sheet) and a vibration. The second
+  code of the same label (item and batch read by one pull of the trigger) says nothing.
+- **After an item is added or changed** the message names quantity, item and case.
+- **Rows packed while a save is running** are kept when it answers and saved right after
+  (`_takeSaved`). Such a row has no name yet, so it is found by its Delivery Note row (`_isRow`).
+- **The form's own save** comes back as a realtime update and is not reloaded
+  (`skipRemoteUpdate` knows the `modified` of each save). A reload whose answer is older than what the form
+  holds is dropped.
+- **A form below another screen** ignores the scanner.
+
 ## Code map
 
 In `lib/app/modules/packing_slip/form/`:
@@ -75,7 +98,7 @@ In `lib/app/modules/packing_slip/form/`:
 | `widgets/packing_slip_tabs.dart`, `widgets/packing_slip_total_qty_bar.dart` | Tabs |
 | `widgets/packing_slip_more_menu.dart`, `widgets/packing_slip_note_state.dart` | ⋮ menu; what shows while the Delivery Note is not there |
 | `widgets/packing_slip_dock.dart` | Total, Save and scan field |
-| `widgets/packing_slip_row.dart` | What rows and tiles share: tap, swipe, spinner, tint after a scan |
+| `widgets/packing_slip_row.dart` | What rows share: tap, swipe, spinner, tint after a scan; `PackingSerialCard`, the rows of one invoice serial |
 | `widgets/packing_slip_cases_sheet.dart`, `widgets/packing_slip_details_sheet.dart` | Case list and Details |
 
 Tests: `test/widget/packing_slip_layouts_test.dart`, `test/unit/packing_slip_other_slips_test.dart`,

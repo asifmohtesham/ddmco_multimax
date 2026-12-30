@@ -9,6 +9,9 @@ class FrappeSocket {
   bool _connected = false;
   DateTime? _lastDocUpdateFired;
 
+  /// `modified` of the document in the last update, when the server sent it.
+  String? lastModified;
+
   FrappeSocket({_SocketFactory? socketFactory}) : _socketFactory = socketFactory;
 
   void connect({
@@ -70,6 +73,7 @@ class FrappeSocket {
       if (data is Map &&
           data['doctype'] == doctype &&
           (data['name'] == docname || data['docname'] == docname)) {
+        lastModified = data['modified']?.toString();
         _fireDocUpdate(onDocUpdate);
       }
     });
@@ -80,6 +84,7 @@ class FrappeSocket {
       if (data is Map &&
           data['doctype'] == doctype &&
           (data['name'] == docname || data['docname'] == docname)) {
+        lastModified = data['modified']?.toString();
         _fireDocUpdate(onDocUpdate);
       }
     });

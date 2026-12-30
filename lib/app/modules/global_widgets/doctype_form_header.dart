@@ -16,6 +16,12 @@ const double _kCollapsedToolbar = 64.0;
 /// Height of the single-line expanded toolbar row.
 const double _kExpandedToolbar = 56.0;
 
+/// Padding, dot and gap of the compact status pill.
+const double _kPillChrome = 27.0;
+
+/// Enough of a long status, cut off, to tell it from the others.
+const double _kMinPill = 80.0;
+
 /// Height of the large-title area (doctype label + doc name + status row).
 const double _kExpandedExtra = 96.0;
 
@@ -218,6 +224,62 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
       ? StatusPill.posUpload(status: status, compact: compact)
       : StatusPill(status: status, compact: compact);
 
+  /// The DocType and the status of the collapsed header. The status is worth
+  /// more: where both do not fit, next to several actions or with large text,
+  /// the DocType goes.
+  Widget _captionAndPill(BuildContext context, double width) {
+    final style = TextStyle(
+      fontSize: 10,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.7,
+      color: theme.colorScheme.onPrimary,
+      height: 1.0,
+    );
+    final caption = docType?.toUpperCase();
+    final status = _effectiveStatusLabel;
+    final showCaption = caption != null &&
+        (status == null ||
+            _textWidth(context, caption, style) +
+                    5 +
+                    math.min(
+                      _textWidth(context, status, style) + _kPillChrome,
+                      _kMinPill,
+                    ) <=
+                width);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (showCaption)
+          Flexible(
+            flex: status == null ? 1 : 0,
+            child: Text(
+              caption,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+        if (showCaption && status != null) const SizedBox(width: 5),
+        if (status != null) Flexible(child: _statusPill(status, compact: true)),
+      ],
+    );
+  }
+
+  static double _textWidth(BuildContext context, String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
   @override
   double get minExtent => statusBarHeight + _kCollapsedToolbar + _bottomHeight;
 
@@ -275,42 +337,9 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (docType != null)
-                            // Next to a pill the pill gives way instead, until
-                            // large text leaves no room for the pill at all.
-                            Flexible(
-                              flex: _effectiveStatusLabel == null ||
-                                      MediaQuery.textScalerOf(context)
-                                              .scale(10) >
-                                          13
-                                  ? 1
-                                  : 0,
-                              child: Text(
-                              docType!.toUpperCase(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.7,
-                                color: colorScheme.onPrimary,
-                                height: 1.0,
-                              ),
-                              ),
-                            ),
-                          if (docType != null && _effectiveStatusLabel != null)
-                            const SizedBox(width: 5),
-                          if (_effectiveStatusLabel != null)
-                            Flexible(
-                              child: _statusPill(
-                                _effectiveStatusLabel!,
-                                compact: true,
-                              ),
-                            ),
-                        ],
+                      LayoutBuilder(
+                        builder: (context, constraints) =>
+                            _captionAndPill(context, constraints.maxWidth),
                       ),
                       const SizedBox(height: 3),
                       AutoSizeText(

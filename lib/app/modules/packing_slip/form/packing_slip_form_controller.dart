@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'dart:developer';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:get/get.dart' hide Response;
 import 'package:dio/dio.dart';
 import 'package:collection/collection.dart';
+import 'package:multimax/app/core/utils/app_notification.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/data/models/packing_slip_model.dart';
@@ -16,6 +18,7 @@ import 'package:multimax/app/data/providers/delivery_note_provider.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/data/providers/pos_upload_provider.dart';
 import 'package:multimax/app/data/providers/api_provider.dart';
+import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/data/services/permission_service.dart';
 import 'package:multimax/app/data/services/scan_service.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
@@ -47,6 +50,8 @@ import 'package:multimax/app/modules/global_widgets/save_icon_button.dart';
 /// * [denied]  – the user may not read them.
 /// * [failed]  – they could not be read.
 enum OtherSlipsState { none, loading, counted, stale, denied, failed }
+
+typedef _Scan = ({String code, DateTime at});
 
 class PackingSlipFormController extends GetxController
     with OptimisticLockingMixin, RealtimeSyncMixin {
@@ -194,7 +199,11 @@ class PackingSlipFormController extends GetxController
     super.onInit();
     _slipRowsWorker = ever(_slipLoader.rows, _onSlipRowsRead);
     _scanWorker = ever(_dataWedgeService.scannedCode, (String code) {
-      if (code.isNotEmpty) {
+      // A scan under another screen belongs to that screen. A menu or dialog
+      // closed over the item sheet leaves the sheet as the current route.
+      if (code.isNotEmpty &&
+          (isItemSheetOpen.value ||
+              Get.currentRoute == AppRoutes.PACKING_SLIP_FORM)) {
         scanBarcode(code);
       }
     });
@@ -327,6 +336,8 @@ class PackingSlipFormController extends GetxController
     final slip = PackingSlip.fromJson(data);
     final before = packingSlip.value;
     packingSlip.value = slip;
+    _itemsRead = slip.items;
+    _saveMessage = null;
     _updateOriginalState(slip);
     // A reload that finds the slip saved, submitted or cancelled elsewhere.
     if (before != null &&
@@ -350,13 +361,33 @@ class PackingSlipFormController extends GetxController
 
   // ── Orchestrator ───────────────────────────────────────────────────────────
 
+  /// Reads of the slip started, and the latest of them that was shown with its
+  /// rows.
+  int _reads = 0;
+  int _lastRead = 0;
+  List<PackingSlipItem>? _itemsRead;
+
   Future<void> fetchDocument() async {
     final asked = name;
     isLoading.value = true;
+    final saves = _saves;
+    final items = packingSlip.value?.items;
+    final read = ++_reads;
     try {
       final response = await _provider.getPackingSlip(asked);
       // Another case was opened meanwhile.
       if (asked != name) return;
+      // The answer is older than what the form holds: rows were packed or
+      // saved while it was on its way, or a later read has answered. Rows from
+      // an earlier read are no reason to keep them.
+      final now = packingSlip.value?.items;
+      if (isSaving.value ||
+          saves != _saves ||
+          read < _lastRead ||
+          !(identical(items, now) || identical(_itemsRead, now))) {
+        return;
+      }
+      _lastRead = read;
       if (_isSuccessResponse(response)) {
         _hydratePackingSlip(response.data['data']);
         _fetchLinkedDocumentsIfPresent(packingSlip.value!.deliveryNote);
@@ -783,10 +814,25 @@ class PackingSlipFormController extends GetxController
     }
   }
 
+  Future<void> _savesDone() async {
+    while (isSaving.value) {
+      await isSaving.stream.firstWhere((saving) => !saving);
+    }
+  }
+
+  /// The form already shows what its own save left on the server.
+  @override
+  Future<bool> skipRemoteUpdate(String? modified) async {
+    await _savesDone();
+    // The conflict dialog that is open reloads.
+    return isStale.value || _ownSaves.contains(modified);
+  }
+
   /// Saves what is unsaved. False when the user has to stay.
   Future<bool> _leaveCase() async {
     if (checkStaleAndBlock()) return false;
-    if (isSaving.value) await isSaving.stream.firstWhere((saving) => !saving);
+    // A save is followed by another when rows changed meanwhile.
+    await _savesDone();
     if (!hasUnsavedRows) return true;
     await saveDocument();
     if (!isDirty.value) return true;
@@ -811,6 +857,7 @@ class PackingSlipFormController extends GetxController
     isStale.value = false;
     saveResult.value = SaveResult.idle;
     recentlyPackedDnDetail.value = '';
+    _saveMessage = null;
     packingSlip.value = slip;
     if (slipMode == 'new') {
       _resetDirtyStateForNewDocument();
@@ -853,6 +900,31 @@ class PackingSlipFormController extends GetxController
             (row: row, left: left),
     ];
   }
+
+  /// The Delivery Note rows [filter] shows in the checklist.
+  bool isRowIn(String filter, DeliveryNoteItem row) => switch (filter) {
+    'Pending' => leftOnRow(row) > 0,
+    'Completed' => leftOnRow(row) <= 0,
+    thisCase => getCurrentSlipItem(row.name) != null,
+    _ => true,
+  };
+
+  /// The rows [filter] shows, by invoice serial, in serial order.
+  Map<String, List<DeliveryNoteItem>> rowsIn(String filter) {
+    final bySerial = groupBy(
+      (linkedDeliveryNote.value?.items ?? const <DeliveryNoteItem>[])
+          .where((row) => isRowIn(filter, row)),
+      (row) => row.customInvoiceSerialNumber ?? '0',
+    );
+    return {
+      for (final serial in _allDnSerials)
+        if (bySerial[serial] case final rows?) serial: rows,
+    };
+  }
+
+  /// What is still to pack of the whole note.
+  double get leftOnNote =>
+      unpackedRows.fold(0.0, (sum, it) => sum + it.left);
 
   double get noteQty => (linkedDeliveryNote.value?.items ?? const [])
       .fold(0.0, (sum, row) => sum + row.qty);
@@ -992,18 +1064,26 @@ class PackingSlipFormController extends GetxController
 
   void setFilter(String filter) => itemFilter.value = filter;
 
+  /// The checklist's filter for what the open case holds.
+  static const thisCase = 'This case';
+
   /// The filter in use: until one is picked, what is left of a draft. The tabs
   /// start with everything, as they always did.
+
   String get shownFilter => itemFilter.value.isNotEmpty
       ? itemFilter.value
       : layout.value != PackingSlipLayout.tabs &&
               packingSlip.value?.docstatus == 0 &&
-              pendingCount > 0
+              unpackedRows.isNotEmpty
           ? 'Pending'
           : 'All';
 
   /// Lays the open form out anew, wherever the choice was made.
-  void useLayout(PackingSlipLayout picked) => layout.value = picked;
+  void useLayout(PackingSlipLayout picked) {
+    // Only the checklist has it.
+    if (itemFilter.value == thisCase) itemFilter.value = '';
+    layout.value = picked;
+  }
 
   // ---------------------------------------------------------------------------
   // Grouping & counting
@@ -1156,14 +1236,14 @@ class PackingSlipFormController extends GetxController
   /// Mirrors [DeliveryNoteFormController._handleScanResult]: sets the EAN
   /// context field, then delegates to the sheet opener.
   /// Single responsibility: success-path routing after a resolved scan.
-  Future<void> _handleScanResult(ScanResult result) async {
+  Future<void> _handleScanResult(ScanResult result, _Scan scan) async {
     currentScannedEan = result.rawCode;
     final match = _findItemInDN(
       result.itemData!.itemCode,
       result.batchNo,
     );
     if (match != null) {
-      _openSheetForAdd(match, scannedBatch: result.batchNo);
+      _openSheetForAdd(match, scannedBatch: result.batchNo, scan: scan);
     } else {
       final code = result.itemData!.itemCode;
       final batch = result.batchNo;
@@ -1187,6 +1267,28 @@ class PackingSlipFormController extends GetxController
     }
   }
 
+  /// Says that [scan] was not packed, because a sheet is open.
+  void _refuseScan(_Scan scan) {
+    final code = scan.code;
+    // One pull of the trigger can read both codes of a label, the item's and
+    // the batch. One of them opened the sheet, so nothing is lost.
+    final opener = isItemSheetOpen.value ? _sheetScan : null;
+    if (opener != null &&
+        opener.code != code &&
+        (currentBatchNo ?? '').startsWith(code) &&
+        scan.at.difference(opener.at).abs() < const Duration(seconds: 2)) {
+      return;
+    }
+    shakeTrigger.value++;
+    HapticFeedback.heavyImpact();
+    AppNotification.overSheet(
+      isItemSheetOpen.value
+          ? 'Scan not added: $code. Finish $currentItemCode first, then scan '
+              'it again.'
+          : 'Scan not added: $code. Close this first, then scan it again.',
+    );
+  }
+
   /// Called when [ScanService] returns a failed or unresolvable result.
   /// Single responsibility: failure-path feedback.
   void _onScanFailed(ScanResult result) {
@@ -1206,8 +1308,7 @@ class PackingSlipFormController extends GetxController
   /// Processes a raw barcode string from DataWedge.
   ///
   /// Guard order mirrors [StockEntryFormController.scanBarcode]:
-  ///   1. Sheet-open guard (handled upstream by [_scanWorker] — sheet-level
-  ///      scans are routed by the child controller's BarcodeAwareMixin).
+  ///   1. Sheet-open guard: the scan is refused, and the user is told.
   ///   2. Stale-document guard.
   ///   3. Empty-barcode guard.
   ///   4. Header-validity guard ([_validateHeaderBeforeScan]).
@@ -1222,9 +1323,13 @@ class PackingSlipFormController extends GetxController
       // Never into the case the user meant to leave.
       if (!await running || isClosed) return;
     }
-    if (isItemSheetOpen.value) return;
+    if (barcode.trim().isEmpty) return;
+    final scan = (code: barcode.trim(), at: DateTime.now());
+    if (_isSheetAlreadyOpen()) {
+      _refuseScan(scan);
+      return;
+    }
     if (checkStaleAndBlock()) return;
-    if (barcode.isEmpty) return;
     if (!_validateHeaderBeforeScan()) return;
     if (packingSlip.value case final slip? when slip.docstatus != 0) {
       shakeTrigger.value++;
@@ -1242,8 +1347,11 @@ class PackingSlipFormController extends GetxController
       // Which row has room depends on what the other slips hold.
       await _waitForOtherSlips();
       if (isClosed) return;
-      if (result.isSuccess && result.itemData != null) {
-        await _handleScanResult(result);
+      if (_isSheetAlreadyOpen()) {
+        // Another scan or a tap opened it while this one was looked up.
+        _refuseScan(scan);
+      } else if (result.isSuccess && result.itemData != null) {
+        await _handleScanResult(result, scan);
       } else {
         _onScanFailed(result);
       }
@@ -1521,7 +1629,18 @@ class PackingSlipFormController extends GetxController
     _openSheetForAdd(item);
   }
 
-  void _openSheetForAdd(DeliveryNoteItem item, {String? scannedBatch}) {
+  /// The scan that opened the item sheet; null after a tap.
+  _Scan? _sheetScan;
+
+  /// Whether [recentlyPackedDnDetail] came from a scan, not from a tap on its
+  /// row. After a scan the form brings the row into view.
+  bool packedByScan = false;
+
+  void _openSheetForAdd(
+    DeliveryNoteItem item, {
+    String? scannedBatch,
+    _Scan? scan,
+  }) {
     if (_isSheetAlreadyOpen()) return;
     // Strap/Buckle gate: refuse to open the sheet for a paired item on an
     // unbalanced serial (covers the Items-tab tap-to-add path, which seeds the
@@ -1541,6 +1660,7 @@ class PackingSlipFormController extends GetxController
       return;
     }
     currentScannedBatch = scannedBatch;
+    _sheetScan = scan;
     _resetSessionForAdd(item);
     _seedSheetQty(maxQty: remaining);
     final child = _wireChildForAdd(item);
@@ -1634,7 +1754,7 @@ class PackingSlipFormController extends GetxController
       if (!await _waitOnRow(item.dnDetail) || _isSheetAlreadyOpen()) return;
       // The slip may have been saved or reloaded meanwhile.
       final current = packingSlip.value?.items
-          .firstWhereOrNull((i) => i.name == item.name);
+          .firstWhereOrNull((i) => _isRow(i, item.name, item.dnDetail));
       if (current == null) return;
       item = current;
     }
@@ -1644,6 +1764,7 @@ class PackingSlipFormController extends GetxController
       if (dnItem == null) return;
       _resetSessionForEdit(item, dnItem);
       currentScannedBatch = null;
+      _sheetScan = null;
       final remaining = _calcRemainingQtyForDnItem(
         dnItem,
         excludeSlipItemName: item.name,
@@ -1669,7 +1790,8 @@ class PackingSlipFormController extends GetxController
       message: 'Are you sure you want to remove ${item.itemCode} from this package?',
       onConfirm: () async {
         final items = packingSlip.value?.items.toList() ?? [];
-        items.removeWhere((i) => i.name == item.name);
+        items.removeWhere((i) => _isRow(i, item.name, item.dnDetail));
+        _saveMessage = null;
         packingSlip.value = packingSlip.value?.copyWith(items: items);
         _checkForChanges();
         GlobalSnackbar.success(message: 'Item removed');
@@ -1722,6 +1844,12 @@ class PackingSlipFormController extends GetxController
     }
   }
 
+  /// Whether [item] is the row called [name]. A row that is not saved yet has
+  /// no name, and gets one while its sheet or dialog is open; until then its
+  /// Delivery Note row, of which a slip has one row, tells it from the others.
+  static bool _isRow(PackingSlipItem item, String name, String? dnDetail) =>
+      name.isEmpty ? item.dnDetail == dnDetail : item.name == name;
+
   // ── Item list mutations ────────────────────────────────────────────────────
 
   /// Replaces the qty on the [PackingSlipItem] identified by [nameKey].
@@ -1734,7 +1862,9 @@ class PackingSlipFormController extends GetxController
   /// Returns silently if no item with [nameKey] exists in the current list.
   void updateItem(String nameKey, double qty) {
     final items = packingSlip.value?.items.toList() ?? [];
-    final index = items.indexWhere((i) => i.name == nameKey);
+    final index = items.indexWhere(
+      (i) => _isRow(i, nameKey, currentItemDnDetail),
+    );
     if (index == -1) return;
 
     final existing = items[index];
@@ -1833,11 +1963,15 @@ class PackingSlipFormController extends GetxController
   ///
   /// Mirrors the deferred-save pattern used in
   /// [StockEntryFormController.addItem].
-  void _applyAndPersist(List<PackingSlipItem> items) {
+  ///
+  /// [message] tells the user what was done, once it is saved.
+  void _applyAndPersist(List<PackingSlipItem> items, String message) {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       packingSlip.value = packingSlip.value?.copyWith(items: items);
       _checkForChanges();
-      if (isDirty.value) await saveDocument();
+      if (!isDirty.value) return;
+      _saveMessage = message;
+      await saveDocument();
     });
   }
 
@@ -1857,7 +1991,10 @@ class PackingSlipFormController extends GetxController
       updateItem(currentItemNameKey!, qty);
       Get.key.currentState?.pop();
       _flashRecentlyPacked(currentItemDnDetail);
-      _applyAndPersist(packingSlip.value?.items.toList() ?? []);
+      _applyAndPersist(
+        packingSlip.value?.items.toList() ?? [],
+        '$currentItemCode in $openCaseLabel is now ${_qtyWithUom(qty)}',
+      );
       return;
     }
 
@@ -1876,14 +2013,24 @@ class PackingSlipFormController extends GetxController
     if (!merged) _addItemToList(items, qty);
     Get.key.currentState?.pop();
     _flashRecentlyPacked(currentItemDnDetail);
-    _applyAndPersist(items);
+    _applyAndPersist(
+      items,
+      '${_qtyWithUom(qty)} of $currentItemCode added to $openCaseLabel',
+    );
   }
+
+  /// What the next successful save tells the user, instead of only 'Saved'.
+  String? _saveMessage;
+
+  String _qtyWithUom(double qty) =>
+      '${SerialFieldMixin.fmtQty(qty)} ${currentUom ?? ''}'.trim();
 
   /// Highlights the checklist row for [dnDetail] briefly after a successful
   /// pack, then clears it — unless a newer pack has already replaced it.
   /// Mirrors [DeliveryNoteFormController.addItem]'s flash-then-fade guard.
   void _flashRecentlyPacked(String? dnDetail) {
     if (dnDetail == null) return;
+    packedByScan = _sheetScan != null;
     recentlyPackedDnDetail.value = dnDetail;
     Future.delayed(const Duration(milliseconds: 1800), () {
       if (recentlyPackedDnDetail.value == dnDetail) {
@@ -1935,7 +2082,10 @@ class PackingSlipFormController extends GetxController
         // addListener on the already-disposed TextEditingController → crash.
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           final items = packingSlip.value?.items.toList() ?? [];
-          items.removeWhere((i) => i.name == currentItemNameKey);
+          items.removeWhere(
+            (i) => _isRow(i, currentItemNameKey!, currentItemDnDetail),
+          );
+          _saveMessage = null;
           packingSlip.value = packingSlip.value?.copyWith(items: items);
           _checkForChanges();
           if (isDirty.value) await saveDocument();
@@ -1990,6 +2140,50 @@ class PackingSlipFormController extends GetxController
   List<Map<String, dynamic>> _buildItemsPayload() =>
       (packingSlip.value?.items ?? []).map(_serialiseItem).toList();
 
+  /// Saves the server has answered, and the `modified` each left.
+  int _saves = 0;
+  final _ownSaves = <String>{};
+
+  /// Shows [saved], the server's answer to [sent]. Rows that changed while it
+  /// was on its way are kept, and the slip stays dirty for the next save.
+  void _takeSaved(PackingSlip saved, PackingSlip? sent) {
+    final now = packingSlip.value;
+    _saves++;
+    _ownSaves.add(saved.modified);
+    if (currentItemNameKey == '') {
+      // The sheet of a row that has just got its name.
+      currentItemNameKey = saved.items
+              .firstWhereOrNull((it) => it.dnDetail == currentItemDnDetail)
+              ?.name ??
+          '';
+    }
+    _updateOriginalState(saved);
+    if (now == null || identical(now.items, sent?.items)) {
+      packingSlip.value = saved;
+      return;
+    }
+    final known = {for (final item in now.items) item.name};
+    packingSlip.value = saved.copyWith(
+      items: [
+        for (final item in now.items)
+          // A row this save has just created: the next one must not add it
+          // again.
+          item.name.isNotEmpty
+              ? item
+              : item.copyWith(
+                  name: saved.items
+                      .firstWhereOrNull(
+                        (it) =>
+                            it.dnDetail == item.dnDetail &&
+                            !known.contains(it.name),
+                      )
+                      ?.name,
+                ),
+      ],
+    );
+    _checkForChanges();
+  }
+
   // ── Create / update document calls ─────────────────────────────────────────
 
   /// Calls the create-document API, applies the returned document to state,
@@ -1997,18 +2191,23 @@ class PackingSlipFormController extends GetxController
   ///
   /// Single responsibility: the create path and its post-save state
   /// mutations. Mirrors [StockEntryFormController._createDocument].
-  Future<void> _createDocument(Map<String, dynamic> data) async {
+  Future<void> _createDocument(
+    Map<String, dynamic> data,
+    String? message,
+  ) async {
+    final sent = packingSlip.value;
     final response =
     await _apiProvider.createDocument('Packing Slip', data);
     if (response.statusCode == 200 && response.data['data'] != null) {
       final saved = PackingSlip.fromJson(response.data['data']);
-      packingSlip.value = saved;
-      _updateOriginalState(saved);
+      _takeSaved(saved, sent);
       name = saved.name;
       mode = 'edit';
       PackingSlipProvider.notifyChanged(saved.deliveryNote);
       await startRealtimeSyncAfterCreate();
-      GlobalSnackbar.success(message: 'Packing Slip Created: ${saved.name}');
+      GlobalSnackbar.success(
+        message: message ?? 'Packing Slip Created: ${saved.name}',
+      );
       _setSaveResult(SaveResult.success);
     } else {
       GlobalSnackbar.error(message: 'Failed to save Packing Slip');
@@ -2021,8 +2220,12 @@ class PackingSlipFormController extends GetxController
   ///
   /// Single responsibility: the update path and its post-save state
   /// mutations. Mirrors [StockEntryFormController._updateDocument].
-  Future<void> _updateDocument(Map<String, dynamic> data) async {
+  Future<void> _updateDocument(
+    Map<String, dynamic> data,
+    String? message,
+  ) async {
     final asked = name;
+    final sent = packingSlip.value;
     final response =
     await _apiProvider.updateDocument('Packing Slip', asked, data);
     if (response.statusCode == 200 && response.data['data'] != null) {
@@ -2032,10 +2235,9 @@ class PackingSlipFormController extends GetxController
         PackingSlipProvider.notifyChanged(saved.deliveryNote);
         return;
       }
-      packingSlip.value = saved;
-      _updateOriginalState(saved);
+      _takeSaved(saved, sent);
       PackingSlipProvider.notifyChanged(saved.deliveryNote);
-      GlobalSnackbar.success(message: 'Packing Slip Saved');
+      GlobalSnackbar.success(message: message ?? 'Packing Slip Saved');
       _setSaveResult(SaveResult.success);
     } else {
       GlobalSnackbar.error(message: 'Failed to save Packing Slip');
@@ -2061,8 +2263,9 @@ class PackingSlipFormController extends GetxController
   /// Persists the current packing slip to the server.
   ///
   /// Guard order mirrors [StockEntryFormController.saveDocument]:
-  ///   1. Dirty guard — skip if nothing has changed (except on new docs).
-  ///   2. Concurrent-save guard — skip if a save is already in flight.
+  ///   1. Concurrent-save guard — a save in flight saves again when rows
+  ///      changed meanwhile.
+  ///   2. Dirty guard — skip if nothing has changed (except on new docs).
   ///   3. Stale-document guard — block if the document has been modified
   ///      externally since it was last fetched.
   ///
@@ -2072,23 +2275,35 @@ class PackingSlipFormController extends GetxController
   /// field access, no JSON construction, and no snackbar calls.
   @override
   Future<void> saveDocument() async {
-    if (!isDirty.value && mode != 'new') return;
     if (isSaving.value) return;
+    final message = _saveMessage;
+    _saveMessage = null;
+    if (!isDirty.value && mode != 'new') return;
     if (checkStaleAndBlock()) return;
 
     isSaving.value = true;
+    final items = packingSlip.value?.items;
+    var saved = false;
     final data = _buildHeaderPayload()
       ..['items'] = _buildItemsPayload();
     try {
       if (mode == 'new') {
-        await _createDocument(data);
+        await _createDocument(data, message);
       } else {
-        await _updateDocument(data);
+        await _updateDocument(data, message);
       }
+      saved = saveResult.value == SaveResult.success;
     } catch (e) {
       _handleSaveError(e);
     } finally {
       isSaving.value = false;
+    }
+    // Rows packed while this save was on its way found it busy.
+    if (saved &&
+        isDirty.value &&
+        !isClosed &&
+        !identical(items, packingSlip.value?.items)) {
+      await saveDocument();
     }
   }
 }
