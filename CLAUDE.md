@@ -126,6 +126,10 @@ A title, label or step that names a document's status uses the status exactly as
 (`To Deliver`, not "Ready to deliver"; `Out for Delivery`, not "On the way"). An instruction for
 what to do next ("Prepare the Delivery Note") is not a status and keeps its own words.
 
+## Temporary files
+
+Temporary files and scripts use a `temp_` prefix, never an arbitrary one such as `zz_`. Delete them before the full test run and never commit them.
+
 ## Versioning
 
 Every version bump MUST follow `docs/versioning_conventions.md` — read it each time.
