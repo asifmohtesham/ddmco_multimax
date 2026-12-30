@@ -992,10 +992,13 @@ class PackingSlipFormController extends GetxController
 
   void setFilter(String filter) => itemFilter.value = filter;
 
-  /// The filter in use: until one is picked, what is left of a draft.
+  /// The filter in use: until one is picked, what is left of a draft. The tabs
+  /// start with everything, as they always did.
   String get shownFilter => itemFilter.value.isNotEmpty
       ? itemFilter.value
-      : packingSlip.value?.docstatus == 0 && pendingCount > 0
+      : layout.value != PackingSlipLayout.tabs &&
+              packingSlip.value?.docstatus == 0 &&
+              pendingCount > 0
           ? 'Pending'
           : 'All';
 

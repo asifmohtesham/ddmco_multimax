@@ -6,7 +6,7 @@ import 'package:multimax/app/modules/auth/authentication_controller.dart';
 import 'package:multimax/app/modules/global_widgets/layout_choice_sheet.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 
-/// How the Packing Slip form is laid out. Both can do the same things; each
+/// How the Packing Slip form is laid out. All can do the same things; each
 /// user picks one, and it is kept on the phone.
 enum PackingSlipLayout {
   caseAndRest(
@@ -16,6 +16,10 @@ enum PackingSlipLayout {
   checklist(
     'Checklist',
     'The whole Delivery Note in one list, with the cases along the top.',
+  ),
+  tabs(
+    'Tabs',
+    'The earlier screen: Details and Items in tabs, items in cards that open.',
   );
 
   const PackingSlipLayout(this.label, this.description);
@@ -65,6 +69,12 @@ enum PackingSlipLayout {
         for (var row = 0; row < 5; row++) box(6, line),
         const Spacer(),
         box(6, scheme.primary),
+      ],
+      tabs => [
+        pair(3, line, scheme.primary),
+        for (var card = 0; card < 3; card++) box(12, line),
+        const Spacer(),
+        box(6, line),
       ],
     };
   }

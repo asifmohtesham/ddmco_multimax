@@ -7,17 +7,23 @@ Tried on a Pixel 7 against erp-testing the same day (see the end). Not tried wit
 ## Layouts
 
 Each user picks one under ⋮ > Change layout on the form, or Account > Packing Slip screen. It
-is kept on the phone (`packing_slip_layout::<user>`). Both do the same things.
+is kept on the phone (`packing_slip_layout::<user>`). All do the same things.
 
 | Layout | On screen |
 |---|---|
 | **Case and rest** (default) | Case title with previous, next and New case; what the case holds; "Still to pack" tiles; completed rows, folded |
 | **Checklist** | A strip of cases with their quantity; what is left of the note, this case beside the others; Pending / Completed / All; rows by invoice serial, what is left first, each with the cases that hold it |
+| **Tabs** | The form as it was before 2.95.0: Details and Items in tabs, Save in the header, All / Pending / Completed, a card per invoice serial that opens (one at a time), Total Qty and scan field below |
 
 Tiles go to one column on a narrow screen or with large text. Until a filter is picked, a draft
-opens on Pending while something is pending, and on All otherwise.
+opens on Pending while something is pending, and on All otherwise. Tabs always starts on All, as
+it did.
 
-Shared by both:
+Tabs uses the same controller, so everything under "Cases" holds for it too: ⋮ > All cases opens
+another case or starts a new one. On a phone on its side the filters scroll with the list and the
+dock of the other layouts takes the place of the two bars.
+
+Shared by Case and rest and Checklist:
 
 - **Header:** toolbar only (`DocTypeFormHeader.compact`), with reload, sync state and ⋮. There
   are no tabs; ⋮ > Details has the customer, case numbers, Delivery Note, PO, owner and dates.
@@ -61,11 +67,13 @@ In `lib/app/modules/packing_slip/form/`:
 
 | File | What |
 |---|---|
-| `packing_slip_form_screen.dart` | Frame, header, menu, loading and error states |
+| `packing_slip_form_screen.dart` | Frame of the first two layouts, loading and error states |
 | `packing_slip_layout.dart` | The choice and its sheet (`global_widgets/layout_choice_sheet.dart`, shared with CRM Lead) |
 | `packing_case.dart` | `PackingCase` and `packingCases` |
 | `packing_slip_form_controller.dart` | "Cases of the note" and "What is still to pack" |
-| `widgets/packing_slip_case_and_rest.dart`, `widgets/packing_slip_checklist.dart` | The two layouts |
+| `widgets/packing_slip_case_and_rest.dart`, `widgets/packing_slip_checklist.dart` | Case and rest, Checklist |
+| `widgets/packing_slip_tabs.dart`, `widgets/packing_slip_total_qty_bar.dart` | Tabs |
+| `widgets/packing_slip_more_menu.dart`, `widgets/packing_slip_note_state.dart` | ⋮ menu; what shows while the Delivery Note is not there |
 | `widgets/packing_slip_dock.dart` | Total, Save and scan field |
 | `widgets/packing_slip_row.dart` | What rows and tiles share: tap, swipe, spinner, tint after a scan |
 | `widgets/packing_slip_cases_sheet.dart`, `widgets/packing_slip_details_sheet.dart` | Case list and Details |
@@ -81,7 +89,10 @@ dark, next, previous and the case list, a scan while a case is opening (it lands
 case), a scan of a row that is fully packed, new cases, leaving a case right after an item was
 added (it is saved first), a changed quantity, the keyboard, and landscape.
 
+Tabs, the same day: light and dark, cards, a row and a scan up to the item sheet (nothing was
+saved from it), a full row refused, All cases, and landscape.
+
 "Auto-submit valid items" (Session Defaults) does nothing on this form: `setupAutoSubmit` waits
-for a successful save, not for a valid sheet. It was so before the two layouts.
+for a successful save, not for a valid sheet. It was so before the layouts.
 
 Still to check: a real scanner, an ordinary user (the account used has wide rights), iPhone.

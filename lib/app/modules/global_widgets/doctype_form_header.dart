@@ -279,9 +279,15 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (docType != null)
-                            // Next to a pill the pill gives way instead.
+                            // Next to a pill the pill gives way instead, until
+                            // large text leaves no room for the pill at all.
                             Flexible(
-                              flex: _effectiveStatusLabel == null ? 1 : 0,
+                              flex: _effectiveStatusLabel == null ||
+                                      MediaQuery.textScalerOf(context)
+                                              .scale(10) >
+                                          13
+                                  ? 1
+                                  : 0,
                               child: Text(
                               docType!.toUpperCase(),
                               maxLines: 1,

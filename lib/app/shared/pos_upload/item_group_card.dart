@@ -163,26 +163,31 @@ class ItemGroupCard extends StatelessWidget {
           width: 1,
         ),
       ),
-      // IntrinsicHeight lets the rail Container stretch to the full
-      // height of the card regardless of whether it is collapsed or expanded.
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      // The rail takes the height of the content beside it. Not through
+      // IntrinsicHeight: that already gives a closing card its final height
+      // while its rows are still folding up, so they overflowed.
+      child: Stack(
+        children: [
             // ── Completion rail ──────────────────────────────────────────────
-            Container(
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
               width: 4,
-              decoration: BoxDecoration(
-                color: completionColor,
-                borderRadius: const BorderRadius.only(
-                  topLeft:    Radius.circular(11),
-                  bottomLeft: Radius.circular(11),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: completionColor,
+                  borderRadius: const BorderRadius.only(
+                    topLeft:    Radius.circular(11),
+                    bottomLeft: Radius.circular(11),
+                  ),
                 ),
               ),
             ),
 
             // ── Card content ─────────────────────────────────────────────────
-            Expanded(
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
               child: Column(
                 children: [
                   // ── Group header (always visible) ────────────────────────
@@ -252,9 +257,8 @@ class ItemGroupCard extends StatelessWidget {
                   ),
 
                   // ── Stats row — always visible ───────────────────────────
-                  // IG-1: Wrap replaces Row so that a 4th chip (Remaining)
-                  // flows to a second run instead of overflowing the card
-                  // Column's tight height constraint from IntrinsicHeight.
+                  // IG-1: a Wrap, so that a 4th chip (Remaining) flows to a
+                  // second run.
                   // Full width: a shorter run would centre the whole block.
                   Container(
                     width: double.infinity,
@@ -354,8 +358,7 @@ class ItemGroupCard extends StatelessWidget {
                 ],
               ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }

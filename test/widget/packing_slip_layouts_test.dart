@@ -1,4 +1,4 @@
-// The two layouts of the Packing Slip form, and moving between the cases of a
+// The three layouts of the Packing Slip form, and moving between the cases of a
 // Delivery Note. The open slip is PS-1; see the kit for the server.
 import 'dart:async';
 
@@ -8,12 +8,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/services/storage_service.dart';
+import 'package:multimax/app/modules/global_widgets/animated_expand_icon.dart';
 import 'package:multimax/app/modules/global_widgets/barcode_input_widget.dart';
 import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
+import 'package:multimax/app/modules/global_widgets/selectable_filter_chip.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_layout.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_checklist.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dock.dart';
+import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_tabs.dart';
+import 'package:multimax/app/shared/pos_upload/item_group_card.dart';
 
 import '../support/packing_slip_form_kit.dart';
 
@@ -282,6 +286,139 @@ void main() {
     await closeSheet(tester);
   });
 
+  group('Tabs', () {
+    Future<PackingSlipFormController> openItems(
+      WidgetTester tester, [
+      PackingSlipApi? api,
+    ]) async {
+      final form = await _open(
+        tester,
+        api ?? _threeCases(),
+        layout: PackingSlipLayout.tabs,
+      );
+      await _tap(tester, find.text('Items'));
+      return form;
+    }
+
+    testWidgets('Details first, Items with everything in closed cards', (
+      tester,
+    ) async {
+      final form = await _open(
+        tester,
+        _threeCases(),
+        layout: PackingSlipLayout.tabs,
+      );
+      for (final text in ['Customer', 'From Case No', 'PO Number']) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.byType(BarcodeInputWidget), findsNothing);
+
+      await _tap(tester, find.text('Items'));
+      expect(form.shownFilter, 'All');
+      expect(find.byType(ItemGroupCard), findsNWidgets(2));
+      expect(find.text('256 / 312'), findsNothing);
+      expect(find.text('Total Qty'), findsOneWidget);
+      expect(find.text('156'), findsOneWidget);
+      expect(find.byType(BarcodeInputWidget), findsOneWidget);
+      expect(find.text('End of list'), findsOneWidget);
+    });
+
+    testWidgets('one card is open at a time, also after the other tab', (
+      tester,
+    ) async {
+      await openItems(tester);
+      // Only the head of a card opens it.
+      final cards = find.byType(AnimatedExpandIcon);
+      await _tap(tester, cards.first);
+      expect(find.text('256 / 312'), findsOneWidget);
+      await _tap(tester, find.text('Details'));
+      await _tap(tester, find.text('Items'));
+      expect(find.text('256 / 312'), findsOneWidget);
+      await _tap(tester, cards.last);
+      expect(find.text('256 / 312'), findsNothing);
+      expect(find.text('12 / 312'), findsOneWidget);
+    });
+
+    testWidgets('a row opens its quantity', (tester) async {
+      final form = await openItems(tester);
+      await _tap(tester, find.byType(AnimatedExpandIcon).last);
+      await _tap(tester, find.text('12 / 312'));
+      expect(form.currentItemDnDetail, 'row-2');
+      await closeSheet(tester);
+    });
+
+    testWidgets('Save is in the header', (tester) async {
+      final api = _threeCases();
+      final form = await openItems(tester, api);
+      _change(form, 150);
+      await settle(tester);
+      expect(find.text('150'), findsOneWidget);
+      await _tap(tester, find.byTooltip('Save'));
+      expect(api.saved, ['PS-1']);
+      expect(form.isDirty.value, isFalse);
+      await closeSheet(tester);
+    });
+
+    testWidgets('another case opens from the menu, on the same tab', (
+      tester,
+    ) async {
+      final form = await openItems(tester);
+      await _tap(tester, find.byTooltip('More'));
+      await _tap(tester, find.text('All cases'));
+      await _tap(tester, find.text('PS-2'));
+      expect(form.packingSlip.value!.name, 'PS-2');
+      expect(find.text('100'), findsOneWidget);
+      expect(find.byType(BarcodeInputWidget), findsOneWidget);
+      await _tap(tester, find.text('Details'));
+      expect(find.text('PS-2').hitTestable(), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await closeSheet(tester);
+    });
+
+    testWidgets('a submitted slip has no scan field', (tester) async {
+      final form = await openItems(tester);
+      await form.openCase(form.cases.last);
+      await settle(tester);
+      expect(find.byType(BarcodeInputWidget), findsNothing);
+      expect(find.text('Total Qty'), findsOneWidget);
+      await closeSheet(tester);
+    });
+
+    testWidgets('the Delivery Note can be read again', (tester) async {
+      final form = await openItems(tester);
+      form.linkedDeliveryNote.value = null;
+      form.noteFailed.value = true;
+      await settle(tester);
+      expect(find.text('Retry'), findsOneWidget);
+      await _tap(tester, find.text('Retry'));
+      expect(find.byType(ItemGroupCard), findsNWidgets(2));
+    });
+
+    testWidgets('on its side the list keeps room', (tester) async {
+      await openItems(tester);
+      tester.view.physicalSize = _phone.flipped;
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(BarcodeInputWidget), findsOneWidget);
+      expect(tester.getSize(find.byType(ListView)).height, greaterThan(100));
+    });
+
+    testWidgets('chosen from the menu, and left again', (tester) async {
+      await _open(tester, _threeCases());
+      await _tap(tester, find.byTooltip('More'));
+      await _tap(tester, find.text('Change layout'));
+      expect(find.textContaining('All of them do the same'), findsOneWidget);
+      await _tap(tester, find.text('Tabs'));
+      expect(find.byType(PackingSlipTabs), findsOneWidget);
+      expect(Get.find<StorageService>().getPackingSlipLayout(''), 'tabs');
+      await _tap(tester, find.byTooltip('More'));
+      await _tap(tester, find.text('Change layout'));
+      await _tap(tester, find.text('Case and rest'));
+      expect(find.text('Still to pack'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('the layout is changed from the menu and kept', (tester) async {
     await _open(tester, _threeCases());
     await _tap(tester, find.byTooltip('More'));
@@ -347,17 +484,19 @@ void main() {
     testWidgets('${layout.label} stays clear of a camera at the side', (
       tester,
     ) async {
+      final inTabs = layout == PackingSlipLayout.tabs;
       await _open(tester, _threeCases(), layout: layout);
+      if (inTabs) await _tap(tester, find.text('Items'));
       tester.view.physicalSize = _phone.flipped;
       tester.view.padding = const FakeViewPadding(left: 48);
       tester.view.viewPadding = const FakeViewPadding(left: 48);
       await settle(tester);
       for (final finder in [
-        find.byTooltip(
-          layout == PackingSlipLayout.caseAndRest
-              ? 'Previous case'
-              : 'All cases',
-        ),
+        switch (layout) {
+          PackingSlipLayout.caseAndRest => find.byTooltip('Previous case'),
+          PackingSlipLayout.checklist => find.byTooltip('All cases'),
+          PackingSlipLayout.tabs => find.byType(SelectableFilterChip).first,
+        },
         find.text('PS-1').hitTestable(),
         find.text('All items linked to Delivery Note'),
         find.text('Total Qty in Case 1'),
@@ -411,13 +550,15 @@ void main() {
           size: const Size(360, 740),
         );
         expect(tester.takeException(), isNull);
-        await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+        final inTabs = layout == PackingSlipLayout.tabs;
+        if (inTabs) await _tap(tester, find.text('Items'));
+        final list = inTabs
+            ? find.byType(ListView)
+            : find.byType(CustomScrollView);
+        await tester.drag(list, const Offset(0, -900));
         await settle(tester);
         expect(tester.takeException(), isNull);
-        await tester.drag(
-          find.byType(CustomScrollView),
-          const Offset(0, -2000),
-        );
+        await tester.drag(list, const Offset(0, -2000));
         await settle(tester);
         expect(find.text('End of list'), findsOneWidget);
         expect(tester.takeException(), isNull);

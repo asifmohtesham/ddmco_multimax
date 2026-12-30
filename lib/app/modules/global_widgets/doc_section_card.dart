@@ -85,11 +85,13 @@ class DocSectionCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: context.accentText,
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: context.accentText,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 if (headerAction != null) headerAction!,
