@@ -87,8 +87,10 @@ class _CaseChipState extends State<_CaseChip> {
   final controller = Get.find<PackingSlipFormController>();
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Turning the phone changes how much of the strip fits.
+    MediaQuery.sizeOf(context);
     if (widget.it.isOpen) _reveal();
   }
 

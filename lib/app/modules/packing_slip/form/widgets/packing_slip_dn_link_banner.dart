@@ -22,7 +22,10 @@ class PackingSlipDnLinkBanner extends StatelessWidget {
         case DnRefStatus.checking:
           return const SizedBox.shrink();
         case DnRefStatus.allLinked:
-          return _allLinkedChip(context);
+          // A new case has no items yet to say this about.
+          return controller.packingSlip.value?.items.isEmpty ?? true
+              ? const SizedBox.shrink()
+              : _allLinkedChip(context);
         case DnRefStatus.hasUnlinked:
           return _unlinkedBanner(context, controller);
       }

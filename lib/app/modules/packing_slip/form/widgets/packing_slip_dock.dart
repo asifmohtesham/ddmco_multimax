@@ -18,30 +18,52 @@ class PackingSlipDock extends GetView<PackingSlipFormController> {
   Widget build(BuildContext context) {
     // The keyboard leaves little room: only the scan field stays.
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // Two rows would take a third of a phone on its side.
+    final sideways =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     return Obx(() {
       final isDraft = controller.isDraft;
       if (typing && !isDraft) return const SizedBox.shrink();
+      final scanField = isDraft && !controller.isItemSheetOpen.value
+          ? ShakeOnTrigger(
+              trigger: controller.shakeTrigger.value,
+              child: BarcodeInputWidget(
+                isDocked: true,
+                onScan: controller.scanBarcode,
+                isLoading:
+                    controller.isScanning.value ||
+                    controller.switchingTo.value != null,
+                hintText: 'Scan Item / Batch',
+                controller: controller.barcodeController,
+                activeRoute: AppRoutes.PACKING_SLIP_FORM,
+              ),
+            )
+          : null;
+      if (sideways) {
+        return FormBottomDock(
+          child: SafeArea(
+            top: false,
+            bottom: false,
+            child: Row(
+              children: [
+                if (!typing) const Expanded(child: _TotalAndSave()),
+                if (!typing && scanField != null)
+                  const SizedBox(width: AppSpace.s4),
+                if (scanField != null) Expanded(child: scanField),
+              ],
+            ),
+          ),
+        );
+      }
       return FormBottomDock(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (!typing) const _TotalAndSave(),
-            if (isDraft && !controller.isItemSheetOpen.value)
+            if (scanField != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.s2),
-                child: ShakeOnTrigger(
-                  trigger: controller.shakeTrigger.value,
-                  child: BarcodeInputWidget(
-                    isDocked: true,
-                    onScan: controller.scanBarcode,
-                    isLoading:
-                        controller.isScanning.value ||
-                        controller.switchingTo.value != null,
-                    hintText: 'Scan Item / Batch',
-                    controller: controller.barcodeController,
-                    activeRoute: AppRoutes.PACKING_SLIP_FORM,
-                  ),
-                ),
+                child: scanField,
               ),
           ],
         ),
@@ -67,6 +89,7 @@ class _TotalAndSave extends GetView<PackingSlipFormController> {
         Expanded(
           child: MergeSemantics(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(

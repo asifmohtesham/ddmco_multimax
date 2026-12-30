@@ -12,6 +12,7 @@ import 'package:multimax/app/modules/global_widgets/barcode_input_widget.dart';
 import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_layout.dart';
+import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_checklist.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dock.dart';
 
 import '../support/packing_slip_form_kit.dart';
@@ -325,6 +326,50 @@ void main() {
     expect(fieldBottom(), plain - 300);
     expect(find.text('Total Qty in Case 1'), findsNothing);
     expect(find.byType(PackingSlipDock), findsOneWidget);
+  });
+
+  testWidgets('on its side the dock is one row', (tester) async {
+    await _open(tester, _threeCases());
+    final upright = tester.getSize(find.byType(PackingSlipDock)).height;
+    tester.view.physicalSize = _phone.flipped;
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(PackingSlipDock)).height,
+      lessThan(upright - 40),
+    );
+    expect(find.text('Total Qty in Case 1'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.byType(BarcodeInputWidget), findsOneWidget);
+  });
+
+  testWidgets('the open case stays in view when the phone is turned', (
+    tester,
+  ) async {
+    final api = PackingSlipApi([
+      for (var i = 1; i <= 6; i++) slipRow('PS-$i', 'row-1', 10),
+    ], serials: 2);
+    final form = await _open(tester, api, layout: PackingSlipLayout.checklist);
+    await form.openCase(form.cases.last);
+    await settle(tester);
+    final chip = find.descendant(
+      of: find.byType(PackingSlipCaseStrip),
+      matching: find.text('Case 6 · 10'),
+    );
+    expect(tester.getTopRight(chip).dx, lessThan(_phone.width));
+    tester.view.physicalSize = const Size(1200, 390);
+    await settle(tester);
+    tester.view.physicalSize = _phone;
+    await settle(tester);
+    expect(tester.getTopRight(chip).dx, lessThan(_phone.width));
+  });
+
+  testWidgets('an empty case says nothing about linked items', (tester) async {
+    final form = await _open(tester, _threeCases());
+    expect(find.text('All items linked to Delivery Note'), findsOneWidget);
+    await form.newCase();
+    await settle(tester);
+    expect(find.text('All items linked to Delivery Note'), findsNothing);
   });
 
   for (final layout in PackingSlipLayout.values) {
