@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/order_progress.dart';
 import 'package:multimax/app/data/providers/delivery_note_provider.dart';
+import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_customer_note.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
@@ -25,22 +26,17 @@ class PosUploadStageTrack extends StatelessWidget {
 
   final PosUploadFormController controller;
 
-  /// From this width, a tablet or a phone on its side, the stages stand next to
-  /// each other; below it, one under the other.
-  static const double wideFrom = 600;
-
   @override
   Widget build(BuildContext context) => Obx(() {
     final upload = controller.posUpload.value;
     if (upload == null) return const SizedBox.shrink();
     final text = Theme.of(context).textTheme;
     final scheme = context.scheme;
-    final wide = MediaQuery.sizeOf(context).width >= wideFrom;
     final progress = _onTrack(controller);
     final note = posUploadCustomerNote(upload);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpace.s4),
+      padding: const EdgeInsets.all(AppSpace.s4) + sideInsets(context),
       decoration: BoxDecoration(
         color: scheme.fg,
         border: Border(bottom: BorderSide(color: scheme.border)),
@@ -68,8 +64,8 @@ class PosUploadStageTrack extends StatelessWidget {
           ),
           if (progress != null) ...[
             const SizedBox(height: AppSpace.s3),
-            wide
-                ? OrderTrack(progress: progress)
+            OrderStepper.isWide(context)
+                ? OrderStepper(progress: progress)
                 : OrderSteps(progress: progress),
           ],
           if (upload.customer.isNotEmpty) ...[
@@ -363,10 +359,22 @@ class PosUploadPinnedBar extends StatelessWidget {
                 'Step ${progress.step} of ${progress.stages.length}',
             style: text.bodySmall?.copyWith(color: scheme.textMuted),
           );
+    // Under the parts of the track, where the strip has the room for a line more.
+    final scaler = MediaQuery.textScalerOf(context);
+    double line(TextStyle? style, double size) =>
+        scaler.scale(style?.fontSize ?? size) * (style?.height ?? 1.4);
+    final named =
+        OrderStepper.isWide(context) &&
+        (withAction ? line(text.bodyMedium, 14) + 4 : 0) +
+                8 +
+                line(text.bodySmall, 12) <=
+            (withAction ? height : trackHeight) - 1;
     final button = withAction ? posUploadMainButton(controller) : null;
     return Container(
       height: withAction ? height : trackHeight,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
+      padding:
+          const EdgeInsets.symmetric(horizontal: AppSpace.s4) +
+          sideInsets(context),
       decoration: BoxDecoration(
         color: scheme.fg,
         border: Border(bottom: BorderSide(color: scheme.border)),
@@ -387,18 +395,24 @@ class PosUploadPinnedBar extends StatelessWidget {
                       ),
                       if (progress != null) ...[
                         const SizedBox(height: 4),
-                        OrderTrack(progress: progress),
+                        OrderTrack(progress: progress, named: named),
                       ],
                     ],
                   )
                 : Row(
                     children: [
-                      Flexible(child: name),
+                      // Beside the names the status takes only its own width.
+                      if (named && progress != null)
+                        name
+                      else
+                        Flexible(child: name),
                       if (progress != null) ...[
                         const SizedBox(width: 8),
                         step!,
                         const SizedBox(width: 12),
-                        Expanded(child: OrderTrack(progress: progress)),
+                        Expanded(
+                          child: OrderTrack(progress: progress, named: named),
+                        ),
                       ],
                     ],
                   ),

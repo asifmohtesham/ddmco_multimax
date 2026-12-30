@@ -77,6 +77,7 @@ class _PackingSlipFormScreenState extends State<PackingSlipFormScreen> {
                 statusLabel: slip?.status,
                 docStatus: slip?.docstatus ?? 0,
                 compact: true,
+                avoidSideInsets: true,
                 // Save is in the dock, in reach of the thumb.
                 canSave: false,
                 onSave: null,
@@ -117,15 +118,22 @@ class _PackingSlipFormScreenState extends State<PackingSlipFormScreen> {
                       const PackingSlipCaseStrip(),
                   },
                 ),
-                const SliverToBoxAdapter(child: PackingSlipOtherSlipsBanner()),
-                const SliverToBoxAdapter(child: PackingSlipDnLinkBanner()),
-                switch (layout) {
-                  PackingSlipLayout.caseAndRest => const PackingSlipCaseAndRest(),
-                  PackingSlipLayout.checklist => const PackingSlipChecklist(),
-                },
-                const SliverToBoxAdapter(child: _NoteState()),
-                const SliverToBoxAdapter(
-                  child: ListEndFooter(hasMore: false, label: 'End of list'),
+                SliverPadding(
+                  padding: sideInsets(context),
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      const SliverToBoxAdapter(child: PackingSlipOtherSlipsBanner()),
+                      const SliverToBoxAdapter(child: PackingSlipDnLinkBanner()),
+                      switch (layout) {
+                        PackingSlipLayout.caseAndRest => const PackingSlipCaseAndRest(),
+                        PackingSlipLayout.checklist => const PackingSlipChecklist(),
+                      },
+                      const SliverToBoxAdapter(child: _NoteState()),
+                      const SliverToBoxAdapter(
+                        child: ListEndFooter(hasMore: false, label: 'End of list'),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ],

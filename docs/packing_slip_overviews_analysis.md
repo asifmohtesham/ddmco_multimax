@@ -519,6 +519,12 @@ away and leave the screen to the lines.
 - While something is loading or cannot be read, its stage says so, and there is no "Next".
 - Out for Delivery comes from the history (`get_docinfo`): "Picked up", or "Not recorded".
 - Not shown for returns, cancelled notes and notes without a POS Upload.
+- From 600 px wide, a tablet or a phone on its side, the card names all stages next to each
+  other (`OrderStepper`) instead of the bar and rows, on both forms.
+- On a phone on its side the Delivery Note form keeps its header collapsed
+  (`collapseWhenShort` of `DocTypeFormHeader`, below 480 px high), or the card would be hidden
+  behind the scan field. Its content stays clear of the navigation bar and the camera at the
+  sides. Tests: `test/widget/delivery_note_landscape_test.dart`.
 
 **Two bars per line** (`LineProgressBars`) in place of the status, the percentage circle and
 the packed figures. Above each bar (`BarCaption`) the document stands on the left and the

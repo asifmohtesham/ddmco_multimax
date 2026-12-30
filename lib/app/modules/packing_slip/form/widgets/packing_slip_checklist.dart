@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
+import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/global_widgets/selectable_filter_chip.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_case.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
@@ -21,7 +22,9 @@ class PackingSlipCaseStrip extends GetView<PackingSlipFormController> {
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: scheme.border)),
         ),
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.s1),
+        padding: sideInsets(
+          context,
+        ).add(const EdgeInsets.symmetric(vertical: AppSpace.s1)),
         child: Row(
           children: [
             IconButton(

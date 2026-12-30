@@ -36,6 +36,10 @@ class BarcodeInputWidget extends StatefulWidget {
   /// surface, padding and room for the navigation bar.
   final bool isDocked;
 
+  /// Keeps the field clear of a navigation bar or camera at the side of the
+  /// screen. For a form whose content does the same.
+  final bool avoidSideInsets;
+
   /// Extra controls shown before the camera and send buttons, on every
   /// platform.
   final List<Widget> trailingActions;
@@ -51,6 +55,7 @@ class BarcodeInputWidget extends StatefulWidget {
     this.activeRoute,
     this.isEmbedded = false,
     this.isDocked = false,
+    this.avoidSideInsets = false,
     this.trailingActions = const [],
   });
 
@@ -156,8 +161,8 @@ class _BarcodeInputWidgetState extends State<BarcodeInputWidget> {
       decoration: widget.isDocked ? null : decoration,
       child: SafeArea(
         top: false,
-        left: false,
-        right: false,
+        left: widget.avoidSideInsets,
+        right: widget.avoidSideInsets,
         bottom: !widget.isEmbedded && !widget.isDocked,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

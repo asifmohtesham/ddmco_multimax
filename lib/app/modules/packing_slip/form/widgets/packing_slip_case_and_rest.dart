@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/delivery_note_model.dart';
 import 'package:multimax/app/data/models/packing_slip_model.dart';
+import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_cases_sheet.dart';
@@ -48,7 +49,9 @@ class PackingSlipCaseBar extends GetView<PackingSlipFormController> {
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: scheme.border)),
         ),
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.s1),
+        padding: sideInsets(
+          context,
+        ).add(const EdgeInsets.symmetric(vertical: AppSpace.s1)),
         child: Row(
           children: [
             arrow(

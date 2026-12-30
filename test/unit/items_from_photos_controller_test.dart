@@ -1847,7 +1847,7 @@ void main() {
       c.offerShare(['${tmp.path}/missing.jpg', kept.path]);
       await pumpEventQueue();
       c.onClose();
-      await pumpEventQueue();
+      await untilGone([kept]);
       expect(kept.existsSync(), isFalse);
     });
   });

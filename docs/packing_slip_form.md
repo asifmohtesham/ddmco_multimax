@@ -2,7 +2,7 @@
 
 Built on 30 December 2026 from the Frappe Sketch prototype
 [multimax-packing-slip](https://sketch.frappe.io/u/asifmohtesham/multimax-packing-slip).
-Automated tests and rendered screens only: not tried on a phone or with a scanner yet.
+Tried on a Pixel 7 against erp-testing the same day (see the end). Not tried with a real scanner.
 
 ## Layouts
 
@@ -22,7 +22,10 @@ Shared by both:
 - **Header:** toolbar only (`DocTypeFormHeader.compact`), with reload, sync state and ⋮. There
   are no tabs; ⋮ > Details has the customer, case numbers, Delivery Note, PO, owner and dates.
 - **Dock:** total quantity of the case, Save, scan field. With the keyboard open only the scan
-  field stays. A submitted or cancelled slip has the total alone.
+  field stays. A submitted or cancelled slip has the total alone. On a phone on its side it is
+  one row.
+- **Side bars:** on a phone on its side everything stays clear of the camera and navigation bar
+  (`sideInsets`), and the strip keeps the open case in view when the phone is turned.
 - **Rows:** tap to pack or to change what the case holds, swipe to remove.
 
 There is no Submit in the app (`screen_redesign_plan.md`, question 2).
@@ -71,7 +74,14 @@ Tests: `test/widget/packing_slip_layouts_test.dart`, `test/unit/packing_slip_oth
 `test/unit/packing_slip_fully_packed_test.dart`; the fake server is
 `test/support/packing_slip_form_kit.dart`.
 
-## Still to check on a device
+## Checked on a device
 
-Scanner input in both layouts, a scan while a case is opening, the item sheet's auto-add timer,
-and a new case saved against a server, as an ordinary user.
+Pixel 7, erp-testing, 30 December 2026, scans sent as key presses: both layouts in light and
+dark, next, previous and the case list, a scan while a case is opening (it lands in the new
+case), a scan of a row that is fully packed, new cases, leaving a case right after an item was
+added (it is saved first), a changed quantity, the keyboard, and landscape.
+
+"Auto-submit valid items" (Session Defaults) does nothing on this form: `setupAutoSubmit` waits
+for a successful save, not for a valid sheet. It was so before the two layouts.
+
+Still to check: a real scanner, an ordinary user (the account used has wide rights), iPhone.

@@ -343,6 +343,31 @@ void main() {
     expect(find.byType(BarcodeInputWidget), findsOneWidget);
   });
 
+  for (final layout in PackingSlipLayout.values) {
+    testWidgets('${layout.label} stays clear of a camera at the side', (
+      tester,
+    ) async {
+      await _open(tester, _threeCases(), layout: layout);
+      tester.view.physicalSize = _phone.flipped;
+      tester.view.padding = const FakeViewPadding(left: 48);
+      tester.view.viewPadding = const FakeViewPadding(left: 48);
+      await settle(tester);
+      for (final finder in [
+        find.byTooltip(
+          layout == PackingSlipLayout.caseAndRest
+              ? 'Previous case'
+              : 'All cases',
+        ),
+        find.text('PS-1').hitTestable(),
+        find.text('All items linked to Delivery Note'),
+        find.text('Total Qty in Case 1'),
+      ]) {
+        expect(tester.getTopLeft(finder).dx, greaterThanOrEqualTo(48));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the open case stays in view when the phone is turned', (
     tester,
   ) async {

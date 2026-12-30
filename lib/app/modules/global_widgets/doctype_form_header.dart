@@ -25,6 +25,17 @@ const double _kMaxContent = _kExpandedToolbar + _kExpandedExtra; // 152dp
 /// Minimum font size for AutoSizeText in the collapsed toolbar doc-name line.
 const double _kAutoSizeMinFont = 11.0;
 
+/// Below this screen height, a phone on its side, a tall header leaves no room
+/// for the content.
+const double _kShortScreen = 480.0;
+
+/// What the system covers at the sides: on a phone on its side the navigation
+/// bar and the camera. Colours still fill the full width.
+EdgeInsets sideInsets(BuildContext context) {
+  final insets = MediaQuery.paddingOf(context);
+  return EdgeInsets.only(left: insets.left, right: insets.right);
+}
+
 // ── Public widget ─────────────────────────────────────────────────────────────
 
 /// A standalone sliver header for DocType **form** screens.
@@ -86,6 +97,14 @@ class DocTypeFormHeader extends StatelessWidget {
   /// Always the collapsed toolbar, for a form that needs the height.
   final bool compact;
 
+  /// Keeps the title and the actions clear of a navigation bar or camera at the
+  /// side of the screen; the colour still fills the full width. For a form
+  /// whose content does the same.
+  final bool avoidSideInsets;
+
+  /// Keeps the header collapsed on a screen as short as a phone on its side.
+  final bool collapseWhenShort;
+
   const DocTypeFormHeader({
     super.key,
     required this.title,
@@ -104,6 +123,8 @@ class DocTypeFormHeader extends StatelessWidget {
     this.bottom,
     this.extraActions,
     this.compact      = false,
+    this.avoidSideInsets = false,
+    this.collapseWhenShort = false,
   });
 
   bool get _canSave => canSave && docStatus == 0;
@@ -128,8 +149,12 @@ class DocTypeFormHeader extends StatelessWidget {
         saveResult:      saveResult,
         bottom:          bottom,
         extraActions:    extraActions,
-        compact:         compact,
         statusBarHeight: statusBarHeight,
+        sideInsets:
+            avoidSideInsets ? sideInsets(context) : EdgeInsets.zero,
+        alwaysCollapsed: compact ||
+            (collapseWhenShort &&
+                MediaQuery.sizeOf(context).height < _kShortScreen),
         theme:           Theme.of(context),
       ),
     );
@@ -153,8 +178,9 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
   final SaveResult saveResult;
   final PreferredSizeWidget? bottom;
   final List<Widget>? extraActions;
-  final bool compact;
   final double statusBarHeight;
+  final EdgeInsets sideInsets;
+  final bool alwaysCollapsed;
 
   /// Compared in [shouldRebuild]: without it an open form keeps its old
   /// colours when the phone switches between light and dark.
@@ -175,8 +201,9 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.saveResult,
     required this.bottom,
     required this.extraActions,
-    required this.compact,
     required this.statusBarHeight,
+    required this.sideInsets,
+    required this.alwaysCollapsed,
     required this.theme,
   });
 
@@ -195,7 +222,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
   double get minExtent => statusBarHeight + _kCollapsedToolbar + _bottomHeight;
 
   @override
-  double get maxExtent => compact
+  double get maxExtent => alwaysCollapsed
       ? minExtent
       : statusBarHeight + _kMaxContent + _bottomHeight;
 
@@ -361,7 +388,9 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
           children: [
             SizedBox(height: statusBarHeight), // status-bar shield
             Expanded(
-              child: Column(
+              child: Padding(
+                padding: sideInsets,
+                child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -384,6 +413,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
                   toolbar,
                   if (bottom != null) _wrapBottomOnPrimary(bottom!),
                 ],
+                ),
               ),
             ),
           ],
@@ -497,8 +527,9 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
            isSaving       != old.isSaving       ||
            saveResult     != old.saveResult     ||
            statusBarHeight != old.statusBarHeight ||
+           sideInsets     != old.sideInsets     ||
+           alwaysCollapsed != old.alwaysCollapsed ||
            theme          != old.theme          ||
-           compact        != old.compact        ||
            bottom         != old.bottom         ||
            (extraActions?.length ?? 0) != (old.extraActions?.length ?? 0) ||
            (onReload != null) != (old.onReload != null) ||

@@ -83,7 +83,10 @@ class _PosUploadDetailsTabState extends State<PosUploadDetailsTab> {
               PosUploadLinkedDocument(controller: ctrl),
             if (orderProgress != null) ...[
               const SizedBox(height: 8),
-              OrderProgressCard(progress: orderProgress),
+              OrderProgressCard(
+                progress: orderProgress,
+                wide: OrderStepper.isWide(context),
+              ),
               const SizedBox(height: 16),
             ],
             PosUploadReadOnlyField(label: 'Name', value: upload.name),
