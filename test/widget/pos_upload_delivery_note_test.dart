@@ -299,6 +299,8 @@ void main() {
       'Cancelled',
     ]);
 
+    await tester.ensureVisible(dropdown);
+    await tester.pumpAndSettle();
     await tester.tap(dropdown);
     await tester.pumpAndSettle();
     await tester.tap(find.text('In Progress').last);

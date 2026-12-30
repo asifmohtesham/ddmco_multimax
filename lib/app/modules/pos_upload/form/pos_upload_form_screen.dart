@@ -192,6 +192,7 @@ class _PosUploadFormState extends State<_PosUploadForm>
     return DocTypeFormHeader(
       title: name.isEmpty ? 'POS Upload' : name,
       docType: 'POS Upload',
+      avoidSideInsets: true,
       onShare: canShare ? () => showPosUploadExportSheet(context, _ctrl) : null,
       extraActions: [
         Obx(
@@ -237,9 +238,12 @@ class _PosUploadFormState extends State<_PosUploadForm>
           _cardHeight = height;
           _updatePinned();
         },
-        child: PosUploadNextStepCard(
-          controller: _ctrl,
-          onChangeStatus: () => _show(_FormTab.details),
+        child: Padding(
+          padding: sideInsets(context),
+          child: PosUploadNextStepCard(
+            controller: _ctrl,
+            onChangeStatus: () => _show(_FormTab.details),
+          ),
         ),
       ),
     ),
@@ -256,21 +260,25 @@ class _PosUploadFormState extends State<_PosUploadForm>
             },
         ],
         color: context.scheme.bg,
+        insets: sideInsets(context),
       ),
     ),
-    switch (_tab) {
-      _FormTab.items => PosUploadItemsTab(controller: _ctrl),
-      _FormTab.packing => PosUploadPackingTab(
-        controller: _ctrl,
-        onCase: (option) {
-          _ctrl.filterByCase(option);
-          _show(_FormTab.items);
-        },
-      ),
-      _FormTab.details => SliverToBoxAdapter(
-        child: PosUploadDetailsTab(controller: _ctrl),
-      ),
-    },
+    SliverPadding(
+      padding: sideInsets(context),
+      sliver: switch (_tab) {
+        _FormTab.items => PosUploadItemsTab(controller: _ctrl),
+        _FormTab.packing => PosUploadPackingTab(
+          controller: _ctrl,
+          onCase: (option) {
+            _ctrl.filterByCase(option);
+            _show(_FormTab.items);
+          },
+        ),
+        _FormTab.details => SliverToBoxAdapter(
+          child: PosUploadDetailsTab(controller: _ctrl),
+        ),
+      },
+    ),
     // Room for the tabs to stay pinned over a short tab: a search that leaves
     // one line must not throw the page back to the top.
     ValueListenableBuilder(
@@ -294,11 +302,13 @@ class _TabsDelegate extends SliverPersistentHeaderDelegate {
     required this.controller,
     required this.labels,
     required this.color,
+    required this.insets,
   });
 
   final TabController controller;
   final List<String> labels;
   final Color color;
+  final EdgeInsets insets;
 
   @override
   double get minExtent => kTextTabBarHeight;
@@ -309,9 +319,12 @@ class _TabsDelegate extends SliverPersistentHeaderDelegate {
   Widget build(BuildContext context, double shrinkOffset, bool overlaps) =>
       Material(
         color: color,
-        child: TabBar(
-          controller: controller,
-          tabs: [for (final label in labels) Tab(text: label)],
+        child: Padding(
+          padding: insets,
+          child: TabBar(
+            controller: controller,
+            tabs: [for (final label in labels) Tab(text: label)],
+          ),
         ),
       );
 
@@ -319,5 +332,6 @@ class _TabsDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_TabsDelegate old) =>
       controller != old.controller ||
       color != old.color ||
+      insets != old.insets ||
       !listEquals(labels, old.labels);
 }

@@ -7,6 +7,7 @@ import 'package:multimax/app/modules/pos_upload/form/pos_upload_customer_note.da
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
 import 'package:multimax/app/modules/pos_upload/form/widgets/pos_upload_form_parts.dart';
 import 'package:multimax/app/modules/pos_upload/form/widgets/pos_upload_linked_document.dart';
+import 'package:multimax/app/modules/pos_upload/form/widgets/pos_upload_stage_track.dart';
 import 'package:multimax/app/modules/pos_upload/widgets/pos_upload_timeline.dart';
 import 'package:multimax/app/shared/pos_upload/progress_widgets.dart';
 
@@ -83,7 +84,10 @@ class _PosUploadDetailsTabState extends State<PosUploadDetailsTab> {
               PosUploadLinkedDocument(controller: ctrl),
             if (orderProgress != null) ...[
               const SizedBox(height: 8),
-              OrderProgressCard(progress: orderProgress),
+              OrderProgressCard(
+                progress: orderProgress,
+                wide: PosUploadStageTrack.isWide(context),
+              ),
               const SizedBox(height: 16),
             ],
             PosUploadReadOnlyField(label: 'Name', value: upload.name),

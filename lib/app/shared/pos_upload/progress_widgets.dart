@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
@@ -67,12 +69,18 @@ class ProgressBar extends StatelessWidget {
 
 /// One bar with a part per stage of the order.
 class OrderTrack extends StatelessWidget {
-  const OrderTrack({super.key, required this.progress});
+  const OrderTrack({super.key, required this.progress, this.named = false});
 
   final OrderProgress progress;
 
+  /// Puts each stage's name under its part, if all of them fit on one line.
+  final bool named;
+
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) =>
+      named ? LayoutBuilder(builder: _withNames) : _bare();
+
+  Widget _bare() => Row(
     children: [
       for (final (index, stage) in progress.stages.indexed) ...[
         if (index > 0) const SizedBox(width: 3),
@@ -80,17 +88,287 @@ class OrderTrack extends StatelessWidget {
       ],
     ],
   );
+
+  Widget _withNames(BuildContext context, BoxConstraints box) {
+    const gap = 8.0;
+    final stages = progress.stages;
+    final widths = [
+      for (final stage in stages)
+        _nameWidth(context, stage.name, wrapped: false),
+    ];
+    final spare =
+        box.maxWidth -
+        widths.fold<double>(0, (sum, width) => sum + width) -
+        gap * (stages.length - 1);
+    if (spare < 0) return _bare();
+    return Row(
+      children: [
+        for (final (index, stage) in stages.indexed) ...[
+          if (index > 0) const SizedBox(width: gap),
+          SizedBox(
+            width: widths[index] + spare / stages.length,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ProgressBar(fills: stage.fills),
+                const SizedBox(height: 2),
+                Text(
+                  stage.name,
+                  maxLines: 1,
+                  style: _nameStyle(
+                    context,
+                    stage,
+                    on: stage.reached || stage.current,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+TextStyle? _nameStyle(
+  BuildContext context,
+  OrderStage stage, {
+  required bool on,
+}) => Theme.of(context).textTheme.bodySmall?.copyWith(
+  color: on ? context.scheme.text : context.scheme.textMuted,
+  fontWeight: stage.current ? FontWeight.w700 : null,
+);
+
+/// The room [name] needs in its boldest form: for its longest word when it may
+/// be [wrapped], else for all of it.
+double _nameWidth(BuildContext context, String name, {required bool wrapped}) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: name,
+      style: DefaultTextStyle.of(context).style
+          .merge(Theme.of(context).textTheme.bodySmall)
+          .copyWith(fontWeight: FontWeight.w700),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final width = wrapped ? painter.minIntrinsicWidth : painter.maxIntrinsicWidth;
+  painter.dispose();
+  return width.ceilToDouble() + 1;
+}
+
+const double _markSize = 18;
+
+/// What [stage] looks like: behind the order, being worked on, or neither.
+({bool done, bool underWay}) _standing(OrderStage stage, {required bool last}) {
+  // Nothing follows the last stage: there the order is finished.
+  final done = stage.done || (last && stage.current);
+  return (done: done, underWay: !done && (stage.current || stage.reached));
+}
+
+/// The mark of a stage: a tick, a thick ring, or an empty one.
+class _StageMark extends StatelessWidget {
+  const _StageMark(
+    this.stage, {
+    required this.done,
+    required this.underWay,
+    this.stopped = false,
+  });
+
+  final OrderStage stage;
+  final bool done;
+  final bool underWay;
+
+  /// The order is Cancelled: how far it came, without a tick.
+  final bool stopped;
+
+  @override
+  Widget build(BuildContext context) {
+    final colour = done || underWay
+        ? _fill(stage.colour)
+        : context.scheme.textSubtle;
+    return Semantics(
+      label: stage.skipped
+          ? 'Skipped'
+          : stopped && (done || underWay)
+          ? 'Reached'
+          : done
+          ? 'Done'
+          : underWay
+          ? 'Under way'
+          : 'Not started',
+      child: Container(
+        width: _markSize,
+        height: _markSize,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: done && !stage.skipped ? colour : null,
+          border: Border.all(color: colour, width: underWay ? 5 : 2),
+        ),
+        child: stage.skipped
+            ? Icon(Icons.remove, size: 12, color: context.scheme.textMuted)
+            : done && !stopped
+            ? const Icon(Icons.check, size: 12, color: Colors.white)
+            : null,
+      ),
+    );
+  }
+}
+
+/// The stages of the order next to each other, for a wide screen: marks on a
+/// line, under each the stage and its state or time. The line after a document
+/// that is under way is its bar. [OrderSteps] is the same on a narrow one.
+///
+/// A name is never cut or broken inside a word: when they do not all fit, with
+/// large text, the stages go on in a second row.
+class OrderStepper extends StatelessWidget {
+  const OrderStepper({super.key, required this.progress});
+
+  final OrderProgress progress;
+
+  static const double _gap = 8;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final stages = progress.stages;
+      final needed = [
+        for (final stage in stages)
+          _nameWidth(context, stage.name, wrapped: true) + _gap,
+      ];
+      final (:perRow, :widths) = _layout(box.maxWidth, needed);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var from = 0; from < stages.length; from += perRow)
+            Padding(
+              padding: EdgeInsets.only(top: from == 0 ? 0 : 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (index, stage)
+                      in stages.indexed.skip(from).take(perRow))
+                    SizedBox(
+                      width: widths[index],
+                      child: _step(
+                        context,
+                        stage,
+                        last: index == stages.length - 1,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
+  /// The fewest rows in which every stage has the width it [needed]. A stage
+  /// with a state has more to say and gets more room, unless that costs a row.
+  ({int perRow, List<double> widths}) _layout(
+    double width,
+    List<double> needed,
+  ) {
+    final count = needed.length;
+    for (var rows = 1; ; rows++) {
+      final perRow = (count / rows).ceil();
+      for (final extra in [1.5, 1.0]) {
+        final shares = [
+          for (final stage in progress.stages)
+            stage.state.isEmpty ? 1.0 : extra,
+        ];
+        // The same scale in every row, so that the marks line up.
+        var most = 1.0;
+        for (var from = 0; from < count; from += perRow) {
+          final row = shares.skip(from).take(perRow);
+          most = math.max(most, row.reduce((sum, share) => sum + share));
+        }
+        final widths = [for (final share in shares) width / most * share];
+        if (perRow == 1 ||
+            widths.indexed.every((entry) => entry.$2 >= needed[entry.$1])) {
+          return (perRow: perRow, widths: widths);
+        }
+      }
+    }
+  }
+
+  Widget _step(BuildContext context, OrderStage stage, {required bool last}) {
+    final scheme = context.scheme;
+    final small = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: scheme.textMuted);
+    final (:done, :underWay) = _standing(stage, last: last);
+    final bar = underWay && stage.state.isNotEmpty && stage.fills.isNotEmpty;
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _StageMark(
+                stage,
+                done: done,
+                underWay: underWay,
+                stopped: progress.cancelled,
+              ),
+              if (!last)
+                Expanded(
+                  child: bar
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: ProgressBar(fills: stage.fills),
+                        )
+                      : Container(
+                          height: 2,
+                          color: stage.done
+                              ? _fill(stage.colour)
+                              : scheme.border,
+                        ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(right: _gap),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  stage.name,
+                  style: _nameStyle(context, stage, on: done || underWay),
+                ),
+                if (stage.state.isNotEmpty)
+                  Text(
+                    stage.state,
+                    // Only a reason for a return is longer; it is also in a
+                    // notice of its own.
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: small?.copyWith(
+                      color: stageInk(context, stage.colour),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                if (stage.details.isNotEmpty)
+                  Text(stage.details.join(' · '), style: small),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The stages of the order below each other, for a narrow screen: a mark on a
 /// line, the stage and its state or time. A document that is under way also has
-/// its bar and its figures. [OrderTrack] is the same on a wide one.
+/// its bar and its figures. [OrderStepper] is the same on a wide one.
 class OrderSteps extends StatelessWidget {
   const OrderSteps({super.key, required this.progress});
 
   final OrderProgress progress;
-
-  static const double _mark = 18;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -104,9 +382,7 @@ class OrderSteps extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = context.scheme;
     final small = theme.textTheme.bodySmall?.copyWith(color: scheme.textMuted);
-    // Nothing follows the last stage: there the order is finished.
-    final done = stage.done || (last && stage.current);
-    final underWay = !done && (stage.current || stage.reached);
+    final (:done, :underWay) = _standing(stage, last: last);
     final details = stage.details.join(' · ');
     // Without a state it is a time, or a word such as "Picked up".
     final brief = stage.state.isEmpty ? details : stage.state;
@@ -120,12 +396,14 @@ class OrderSteps extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              width: _mark,
+              width: _markSize,
               child: Column(
                 children: [
                   // Level with the first line of the text.
-                  SizedBox(height: ((line - _mark) / 2).clamp(0, _mark)),
-                  _markOf(context, stage, done: done, underWay: underWay),
+                  SizedBox(
+                    height: ((line - _markSize) / 2).clamp(0, _markSize),
+                  ),
+                  _StageMark(stage, done: done, underWay: underWay),
                   if (!last)
                     Expanded(
                       child: Container(
@@ -151,13 +429,10 @@ class OrderSteps extends StatelessWidget {
                         children: [
                           Text(
                             stage.name,
-                            style: small?.copyWith(
-                              color: done || underWay
-                                  ? scheme.text
-                                  : scheme.textMuted,
-                              fontWeight: stage.current
-                                  ? FontWeight.w700
-                                  : null,
+                            style: _nameStyle(
+                              context,
+                              stage,
+                              on: done || underWay,
                             ),
                           ),
                           if (brief.isNotEmpty)
@@ -190,49 +465,22 @@ class OrderSteps extends StatelessWidget {
       ),
     );
   }
-
-  Widget _markOf(
-    BuildContext context,
-    OrderStage stage, {
-    required bool done,
-    required bool underWay,
-  }) {
-    final colour = done || underWay
-        ? _fill(stage.colour)
-        : context.scheme.textSubtle;
-    return Semantics(
-      label: stage.skipped
-          ? 'Skipped'
-          : done
-          ? 'Done'
-          : underWay
-          ? 'Under way'
-          : 'Not started',
-      child: Container(
-        width: _mark,
-        height: _mark,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: done && !stage.skipped ? colour : null,
-          border: Border.all(color: colour, width: underWay ? 5 : 2),
-        ),
-        child: stage.skipped
-            ? Icon(Icons.remove, size: 12, color: context.scheme.textMuted)
-            : done
-            ? const Icon(Icons.check, size: 12, color: Colors.white)
-            : null,
-      ),
-    );
-  }
 }
 
 /// How far the whole order is: a bar with one part per stage, a row for every
 /// stage that has something to say, and what comes next. The narrow layout of
 /// the Desk forms. Used by the POS Upload and the Delivery Note form.
 class OrderProgressCard extends StatelessWidget {
-  const OrderProgressCard({super.key, required this.progress});
+  const OrderProgressCard({
+    super.key,
+    required this.progress,
+    this.wide = false,
+  });
 
   final OrderProgress progress;
+
+  /// Names every stage, next to each other, instead of a bar and rows.
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
@@ -315,10 +563,14 @@ class OrderProgressCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          OrderTrack(progress: progress),
-          const SizedBox(height: 2),
-          for (final stage in progress.stages)
-            if (stage.hasSomethingToSay) row(stage),
+          if (wide)
+            OrderStepper(progress: progress)
+          else ...[
+            OrderTrack(progress: progress),
+            const SizedBox(height: 2),
+            for (final stage in progress.stages)
+              if (stage.hasSomethingToSay) row(stage),
+          ],
           if (progress.next.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),

@@ -10,8 +10,10 @@ permission changed with it; actions still come from the server
 1. **Track:** status, "Step 4 of 7", the stages, customer and customer note. Below 600 px of
    screen width the stages stand under each other (`OrderSteps`): a mark on a line, the stage and
    its state or time; a document under way also has its bar and figures. From 600 px (a tablet, or a
-   phone on its side) they are one horizontal track (`OrderTrack`). The line that stays under the
-   header while scrolling is horizontal everywhere. A status
+   phone on its side) they stand next to each other (`OrderStepper`): marks on a line, under each the
+   stage and the same state, time and figures; the line after a document under way is its bar. A
+   name is never cut or broken inside a word: with large text the stages go on in a second row.
+   The line that stays under the header while scrolling is horizontal everywhere. A status
    without a place on the track (Cancelled, or one this app does not know) stands alone as text.
 2. **Notices:** a refused action (red, can be dismissed), "Returned: ..." while the order is To
    Deliver again, a contradiction between status and Delivery Note, and a Delivery Note that is
@@ -28,8 +30,12 @@ permission changed with it; actions still come from the server
      a Delivery Note. Problems are named under the item. A tap opens a line: its two bars, cases,
      the fields picked in Fields, serial and slip rows. The list ends with the totals.
    - **Packing:** the Delivery Note, the Packing card, the cases. A tap on a case lists its lines.
-   - **Details:** Stock Entry (MX-/KX- orders), Order Progress card, fields, manual status,
-     timeline.
+   - **Details:** Stock Entry (MX-/KX- orders), Order Progress card (from 600 px with the same named
+     stages as the track), fields, manual status, timeline.
+
+On a phone on its side the navigation bar and the camera cover the sides. All content, the header's
+title and actions included, stays clear of them (`sideInsets`, and `avoidSideInsets` of
+`DocTypeFormHeader`, off for other forms); the colours fill the full width.
 
 With large text or a narrow screen the figures go under the item name, each with its label.
 
@@ -48,6 +54,9 @@ one. To make a new action the main one, give its transition one of those icons i
 | the track | the track on one line, 36 px |
 | the card too | status, short track and the main action, 56 px |
 
+- From 600 px the parts of this track have the stage names under them when all fit on one line and in
+  the height above (`OrderTrack.named`), as on a phone on its side. Otherwise, such as beside the
+  button on a small tablet or with large text, it has the bars alone.
 - The tabs pin below the 56 px bar, at the same moment the card is gone, so nothing jumps.
 - The bar has no button when there is no main action.
 - A refusal scrolls back to its notice at the top.
@@ -74,7 +83,7 @@ All in `lib/app/modules/pos_upload/form/`:
 | `widgets/pos_upload_packing_tab.dart`, `..._linked_document.dart` | Packing tab |
 | `widgets/pos_upload_details_tab.dart` | Details tab |
 
-Tests: `test/widget/pos_upload_stage_track_test.dart`, `packing_forms_test.dart` and the other
+Tests: `test/widget/pos_upload_stage_track_test.dart`, `pos_upload_landscape_test.dart`, `packing_forms_test.dart` and the other
 `pos_upload_*_test.dart` files.
 
 ## Checked on a phone
@@ -92,3 +101,6 @@ order did not change. Out for Delivery and Cancelled orders were seen on the way
 
 Not checked on a phone: Pick up, Delivery Return, Complete, an ordinary user (the tester is a
 Stock Manager), large text, an iPhone. Widget tests cover actions, refusals and large text.
+
+The named stages next to each other and the side insets (30 December 2026) were checked in widget
+tests and rendered images only, not on a phone.

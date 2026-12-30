@@ -19,6 +19,13 @@ OrderProgress? _onTrack(PosUploadFormController controller) {
       : progress;
 }
 
+/// What the system covers at the sides: on a phone on its side the navigation
+/// bar and the camera. Colours still fill the full width.
+EdgeInsets sideInsets(BuildContext context) {
+  final insets = MediaQuery.paddingOf(context);
+  return EdgeInsets.only(left: insets.left, right: insets.right);
+}
+
 /// Where the order is, and whose it is.
 class PosUploadStageTrack extends StatelessWidget {
   const PosUploadStageTrack({super.key, required this.controller});
@@ -29,18 +36,20 @@ class PosUploadStageTrack extends StatelessWidget {
   /// each other; below it, one under the other.
   static const double wideFrom = 600;
 
+  static bool isWide(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= wideFrom;
+
   @override
   Widget build(BuildContext context) => Obx(() {
     final upload = controller.posUpload.value;
     if (upload == null) return const SizedBox.shrink();
     final text = Theme.of(context).textTheme;
     final scheme = context.scheme;
-    final wide = MediaQuery.sizeOf(context).width >= wideFrom;
     final progress = _onTrack(controller);
     final note = posUploadCustomerNote(upload);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpace.s4),
+      padding: const EdgeInsets.all(AppSpace.s4) + sideInsets(context),
       decoration: BoxDecoration(
         color: scheme.fg,
         border: Border(bottom: BorderSide(color: scheme.border)),
@@ -68,8 +77,8 @@ class PosUploadStageTrack extends StatelessWidget {
           ),
           if (progress != null) ...[
             const SizedBox(height: AppSpace.s3),
-            wide
-                ? OrderTrack(progress: progress)
+            isWide(context)
+                ? OrderStepper(progress: progress)
                 : OrderSteps(progress: progress),
           ],
           if (upload.customer.isNotEmpty) ...[
@@ -363,10 +372,22 @@ class PosUploadPinnedBar extends StatelessWidget {
                 'Step ${progress.step} of ${progress.stages.length}',
             style: text.bodySmall?.copyWith(color: scheme.textMuted),
           );
+    // Under the parts of the track, where the strip has the room for a line more.
+    final scaler = MediaQuery.textScalerOf(context);
+    double line(TextStyle? style, double size) =>
+        scaler.scale(style?.fontSize ?? size) * (style?.height ?? 1.4);
+    final named =
+        PosUploadStageTrack.isWide(context) &&
+        (withAction ? line(text.bodyMedium, 14) + 4 : 0) +
+                8 +
+                line(text.bodySmall, 12) <=
+            (withAction ? height : trackHeight) - 1;
     final button = withAction ? posUploadMainButton(controller) : null;
     return Container(
       height: withAction ? height : trackHeight,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
+      padding:
+          const EdgeInsets.symmetric(horizontal: AppSpace.s4) +
+          sideInsets(context),
       decoration: BoxDecoration(
         color: scheme.fg,
         border: Border(bottom: BorderSide(color: scheme.border)),
@@ -387,18 +408,24 @@ class PosUploadPinnedBar extends StatelessWidget {
                       ),
                       if (progress != null) ...[
                         const SizedBox(height: 4),
-                        OrderTrack(progress: progress),
+                        OrderTrack(progress: progress, named: named),
                       ],
                     ],
                   )
                 : Row(
                     children: [
-                      Flexible(child: name),
+                      // Beside the names the status takes only its own width.
+                      if (named && progress != null)
+                        name
+                      else
+                        Flexible(child: name),
                       if (progress != null) ...[
                         const SizedBox(width: 8),
                         step!,
                         const SizedBox(width: 12),
-                        Expanded(child: OrderTrack(progress: progress)),
+                        Expanded(
+                          child: OrderTrack(progress: progress, named: named),
+                        ),
                       ],
                     ],
                   ),

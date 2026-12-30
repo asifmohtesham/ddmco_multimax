@@ -164,10 +164,16 @@ void main() {
         for (final (kind, widget) in [
           ('card', OrderProgressCard(progress: progress)),
           ('steps', OrderSteps(progress: progress)),
+          ('stepper', OrderStepper(progress: progress)),
+          ('wide card', OrderProgressCard(progress: progress, wide: true)),
         ])
           testWidgets('$name is readable and fits, $kind', (tester) async {
             final shown = find.byWidget(widget);
-            for (final (width, scale) in [(360.0, 1.0), (320.0, 2.0)]) {
+            for (final (width, scale) in [
+              (856.0, 1.0),
+              (360.0, 1.0),
+              (320.0, 2.0),
+            ]) {
               await _pump(
                 tester,
                 widget,
@@ -298,6 +304,51 @@ void main() {
     expect(find.bySemanticsLabel('Done\nCompleted'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Under way')), findsNothing);
     expect(find.byType(ProgressBar), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('the stages next to each other', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, OrderStepper(progress: states['draft']!), width: 1600);
+    expect(_texts<OrderStepper>(tester), [
+      'Pending',
+      '1 Dec 09:05',
+      'Delivery Note',
+      'In Progress · 62%',
+      '960 of 1,560',
+      'Packing',
+      'Draft · 38%',
+      '600 of 1,560 · 480 submitted · 31% · 2 cases',
+      'To Deliver',
+      'Out for Delivery',
+      'Delivered',
+      'Completed',
+    ]);
+    expect(_fills(tester), [
+      [(AppColors.red500, 62), (AppColors.gray200, 38)],
+      [(AppColors.blue500, 31), (AppColors.red500, 7), (AppColors.gray200, 62)],
+    ]);
+    for (final label in [
+      'Done\nPending\n1 Dec 09:05',
+      'Under way\nDelivery Note\nIn Progress · 62%\n960 of 1,560',
+      'Not started\nTo Deliver',
+    ]) {
+      expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+    }
+    await _pump(
+      tester,
+      OrderStepper(progress: states['completed']!),
+      width: 1600,
+    );
+    expect(find.bySemanticsLabel('Done\nCompleted'), findsOneWidget);
+    // A cancelled order is not under way, and nothing of it is ticked off.
+    await _pump(
+      tester,
+      OrderStepper(progress: states['cancelled']!),
+      width: 1600,
+    );
+    expect(find.bySemanticsLabel(RegExp('Under way|Done')), findsNothing);
+    expect(find.byIcon(Icons.check), findsNothing);
     semantics.dispose();
   });
 

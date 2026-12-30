@@ -196,7 +196,10 @@ void main() {
         find.descendant(
           of: track,
           matching: find.byWidgetPredicate(
-            (widget) => widget is OrderTrack || widget is OrderSteps,
+            (widget) =>
+                widget is OrderTrack ||
+                widget is OrderStepper ||
+                widget is OrderSteps,
           ),
         ),
         findsNothing,
@@ -222,7 +225,7 @@ void main() {
         of: find.byType(PosUploadStageTrack),
         matching: find.byType(type),
       );
-      expect(inTrack(OrderTrack), wide ? findsOneWidget : findsNothing);
+      expect(inTrack(OrderStepper), wide ? findsOneWidget : findsNothing);
       expect(inTrack(OrderSteps), wide ? findsNothing : findsOneWidget);
       expect(find.text('Step 4 of 7'), findsOneWidget);
       expect(tester.takeException(), isNull);

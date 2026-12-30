@@ -83,6 +83,11 @@ class DocTypeFormHeader extends StatelessWidget {
   final PreferredSizeWidget? bottom;
   final List<Widget>? extraActions;
 
+  /// Keeps the title and the actions clear of a navigation bar or camera at the
+  /// side of the screen; the colour still fills the full width. For a form
+  /// whose content does the same.
+  final bool avoidSideInsets;
+
   const DocTypeFormHeader({
     super.key,
     required this.title,
@@ -100,13 +105,15 @@ class DocTypeFormHeader extends StatelessWidget {
     this.saveResult   = SaveResult.idle,
     this.bottom,
     this.extraActions,
+    this.avoidSideInsets = false,
   });
 
   bool get _canSave => canSave && docStatus == 0;
 
   @override
   Widget build(BuildContext context) {
-    final statusBarHeight = MediaQuery.paddingOf(context).top;
+    final insets = MediaQuery.paddingOf(context);
+    final statusBarHeight = insets.top;
     return SliverPersistentHeader(
       pinned: true,
       delegate: _DocTypeFormHeaderDelegate(
@@ -125,6 +132,9 @@ class DocTypeFormHeader extends StatelessWidget {
         bottom:          bottom,
         extraActions:    extraActions,
         statusBarHeight: statusBarHeight,
+        sideInsets:      avoidSideInsets
+            ? EdgeInsets.only(left: insets.left, right: insets.right)
+            : EdgeInsets.zero,
         theme:           Theme.of(context),
       ),
     );
@@ -149,6 +159,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
   final PreferredSizeWidget? bottom;
   final List<Widget>? extraActions;
   final double statusBarHeight;
+  final EdgeInsets sideInsets;
 
   /// Compared in [shouldRebuild]: without it an open form keeps its old
   /// colours when the phone switches between light and dark.
@@ -170,6 +181,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.bottom,
     required this.extraActions,
     required this.statusBarHeight,
+    required this.sideInsets,
     required this.theme,
   });
 
@@ -352,7 +364,9 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
           children: [
             SizedBox(height: statusBarHeight), // status-bar shield
             Expanded(
-              child: Column(
+              child: Padding(
+                padding: sideInsets,
+                child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -375,6 +389,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
                   toolbar,
                   if (bottom != null) _wrapBottomOnPrimary(bottom!),
                 ],
+                ),
               ),
             ),
           ],
@@ -488,6 +503,7 @@ class _DocTypeFormHeaderDelegate extends SliverPersistentHeaderDelegate {
            isSaving       != old.isSaving       ||
            saveResult     != old.saveResult     ||
            statusBarHeight != old.statusBarHeight ||
+           sideInsets     != old.sideInsets     ||
            theme          != old.theme          ||
            bottom         != old.bottom         ||
            (extraActions?.length ?? 0) != (old.extraActions?.length ?? 0) ||
