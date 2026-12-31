@@ -21,6 +21,7 @@ import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_control
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_layout.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_case_strip.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dock.dart';
+import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_nested.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_row.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_tabs.dart';
 import 'package:multimax/app/shared/pos_upload/item_group_card.dart';
@@ -101,12 +102,12 @@ void main() {
     testWidgets('the strip loads the case in place', (tester) async {
       final form = await _open(tester, _threeCases());
       final note = form.linkedDeliveryNote.value;
-      expect(_heading('Case 1', '156'), findsOneWidget);
+      expect(_heading('Case 1', '156 Nos'), findsOneWidget);
 
       await _tapCase(tester, 'Case 2 · 100');
       expect((form.name, form.mode), ('PS-2', 'edit'));
-      expect(_heading('Case 2', '100'), findsOneWidget);
-      expect(_heading('Case 1', '156'), findsNothing);
+      expect(_heading('Case 2', '100 Nos'), findsOneWidget);
+      expect(_heading('Case 1', '156 Nos'), findsNothing);
       // The note is the same, whichever case is open.
       expect(_heading('Delivery Note', '356 left'), findsOneWidget);
       expect(find.text('268 of 624 packed in 3 cases'), findsOneWidget);
@@ -283,7 +284,7 @@ void main() {
     );
     double top(Finder finder) => tester.getTopLeft(finder).dy;
     final inCase = find.byIcon(Icons.edit_outlined);
-    final ofCase = _heading('Case 1', '156');
+    final ofCase = _heading('Case 1', '156 Nos');
     final ofNote = _heading('Delivery Note', '356 left');
     final packed = find.text('268 of 624 packed in 3 cases');
     expect(inCase, findsOneWidget);
@@ -787,7 +788,7 @@ void main() {
       tester,
       PackingSlipApi([slipRow('PS-1', 'row-1', 312)]),
     );
-    expect(_heading('Case 1', '312'), findsOneWidget);
+    expect(_heading('Case 1', '312 Nos'), findsOneWidget);
     expect(_heading('Delivery Note', 'Nothing left'), findsOneWidget);
     expect(find.text('312 of 312 packed in 1 case'), findsOneWidget);
     expect(form.canStartNewCase, isFalse);
@@ -808,7 +809,7 @@ void main() {
 
   testWidgets('Combined: no count of cases that cannot be read', (tester) async {
     await _open(tester, _threeCases()..error = 403);
-    expect(_heading('Case 1', '156'), findsOneWidget);
+    expect(_heading('Case 1', '156 Nos'), findsOneWidget);
     expect(find.text('156 of 624 packed'), findsOneWidget);
   });
 
@@ -1507,7 +1508,7 @@ void main() {
         ),
         matching: find.text(text),
       );
-      expect(_heading('Case 1', '156'), findsOneWidget);
+      expect(_heading('Case 1', '156 Nos'), findsOneWidget);
       expect(inRows('156'), findsNothing);
 
       // Several items: the heading has their sum, each row its own.
@@ -1539,7 +1540,15 @@ void main() {
         matching: find.text('36'),
       );
       expect(
-        tester.getTopRight(find.text('24')).dx,
+        // With the unit, which the slip leaves out and the note has.
+        tester
+            .getTopRight(
+              find.descendant(
+                of: find.byType(PackingFigure).first,
+                matching: find.text('Nos'),
+              ),
+            )
+            .dx,
         tester.getTopRight(total).dx,
       );
     });

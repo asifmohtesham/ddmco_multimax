@@ -1807,6 +1807,10 @@ class PackingSlipFormController extends GetxController
       _resolveDnItemForSlipItem(item)?.itemGroup ??
       '';
 
+  /// UOM of [item]'s quantity; the server leaves it out of a slip's rows.
+  String uomOf(PackingSlipItem item) =>
+      _filled(item.uom) ?? _resolveDnItemForSlipItem(item)?.uom ?? '';
+
   /// URL of the Item Image of [item], null for none. Until the Item is read,
   /// or when it may not be, the image its Delivery Note row was made with.
   String? itemImageOf(PackingSlipItem item) => itemImageUrl(

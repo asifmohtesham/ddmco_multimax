@@ -34,7 +34,8 @@ Each field sits inside the one it belongs to, in the case and in the Delivery No
   the name is that of the first Delivery Note row of the serial, else of the item (`nameOfSerial`).
   Rows without a serial are under "No invoice serial".
 - **Inside, behind a line:** Item Image, Item Code, Variant Of, Batch No and Qty, with the UOM in the
-  Qty (`40 Nos`). In the Delivery Note also Row # and the cases that hold the row.
+  Qty (`40 Nos`). The server leaves the UOM out of a slip's rows, so it comes from the Delivery Note
+  row (`uomOf`). In the Delivery Note also Row # and the cases that hold the row.
 - **Item Name** is on an item only when it says something else than the heading (capitals and
   spaces do not count). A POS Upload line is often delivered as several Items, so this is common.
 - **Item Group** is in the heading of the case when all its items there share it, else on each item: a
@@ -188,7 +189,8 @@ Item Image on the case rows, Galaxy XCover7, 31 December 2026: a draft case of o
 items without images, a submitted case of five, the image shown large, the row tap, dark and light.
 Found and fixed: the quantities of a submitted case did not end under its total.
 
-Nested fields: widget tests and rendered screens only (light, dark, large text, labels hidden), 31 December 2026.
-Not tried on a phone yet.
+Nested fields: Pixel 7, erp-testing, 31 December 2026, submitted slips only: light and dark, labels hidden and
+shown, the choice kept after a restart, landscape, changing case after scrolling down. Found and fixed: the case
+rows had no UOM. Not tried there: a draft, a scan, large text (rendered in tests only).
 
 Still to check: a real scanner, an ordinary user (the account used has wide rights), iPhone.

@@ -121,9 +121,8 @@ class _PackingSlipCombinedState extends State<PackingSlipCombined> {
                       controller.openCaseLabel,
                       [
                         packQty(controller.packingSlip.value!.totalQty),
-                        if (items.length == 1 && items.single.uom.isNotEmpty)
-                          items.single.uom,
-                      ].join(' '),
+                        if (items.length == 1) controller.uomOf(items.single),
+                      ].join(' ').trim(),
                       valueLabel: 'Total Qty',
                     ),
                   ),
@@ -412,7 +411,7 @@ class _CaseRow extends GetView<PackingSlipFormController> {
     final qty = PackingFigure(
       'Qty',
       packQty(item.qty),
-      item.uom,
+      controller.uomOf(item),
       labelled: labelled,
       strong: true,
       inline: qtyBelow,
