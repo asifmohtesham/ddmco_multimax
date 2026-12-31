@@ -150,4 +150,8 @@ deleted. Found and fixed: the open case was cut off at the left of the strip aft
 Variant Of and Item Group on the case rows, Pixel 7, 31 December 2026: two cases of a real note in light
 and dark, and an item just added by typed scan.
 
+Two sections, Pixel 7, 31 December 2026: a note with six cases in light, dark and landscape, switching
+cases, the filters, an empty new case, and its first item by typed scan. Found and fixed: a case
+opened from the list was cut off in the strip once the other cases were read.
+
 Still to check: a real scanner, an ordinary user (the account used has wide rights), iPhone.

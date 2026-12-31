@@ -1264,6 +1264,36 @@ void main() {
     }
   });
 
+  testWidgets('a case opened from the list is whole once the others are read', (
+    tester,
+  ) async {
+    final api = PackingSlipApi([
+      for (var i = 1; i <= 6; i++) slipRow('PS-$i', 'row-1', 10),
+    ], serials: 2);
+    // PS-1 opens first; the others stand before it in the strip.
+    api.caseNos['PS-1'] = 7;
+    api.gate = Completer();
+    await _open(tester, api);
+    expect(_case('Case 2 · 10'), findsNothing);
+    api.gate!.complete();
+    await settle(tester);
+    expect(_case('Case 2 · 10'), findsOneWidget);
+    final strip = tester.getRect(
+      find.descendant(
+        of: find.byType(PackingSlipCaseStrip),
+        matching: find.byType(SingleChildScrollView),
+      ),
+    );
+    final chip = tester.getRect(
+      find.ancestor(
+        of: _case('Case 7 · 10'),
+        matching: find.byType(SelectableFilterChip),
+      ),
+    );
+    expect(chip.left, greaterThanOrEqualTo(strip.left));
+    expect(chip.right, lessThanOrEqualTo(strip.right));
+  });
+
   testWidgets('an empty case says nothing about linked items', (tester) async {
     final form = await _open(tester, _threeCases());
     expect(find.text('All items linked to Delivery Note'), findsOneWidget);

@@ -37,11 +37,11 @@ class PackingSlipCaseStrip extends GetView<PackingSlipFormController> {
                 child: Obx(
                   () => Row(
                     children: [
-                      for (final it in controller.cases)
+                      for (final (index, it) in controller.cases.indexed)
                         Padding(
                           key: ValueKey(it.slip),
                           padding: const EdgeInsets.only(right: AppSpace.s2),
-                          child: _CaseChip(it),
+                          child: _CaseChip(it, index),
                         ),
                     ],
                   ),
@@ -77,9 +77,12 @@ class _SmallSpinner extends StatelessWidget {
 }
 
 class _CaseChip extends StatefulWidget {
-  const _CaseChip(this.it);
+  const _CaseChip(this.it, this.index);
 
   final PackingCase it;
+
+  /// Its place in the strip.
+  final int index;
 
   @override
   State<_CaseChip> createState() => _CaseChipState();
@@ -99,7 +102,9 @@ class _CaseChipState extends State<_CaseChip> {
   @override
   void didUpdateWidget(_CaseChip old) {
     super.didUpdateWidget(old);
-    if (widget.it.isOpen && !old.it.isOpen) _reveal();
+    // The other cases are read after the open one, and push it aside.
+    final moved = widget.index != old.index;
+    if (widget.it.isOpen && (!old.it.isOpen || moved)) _reveal();
   }
 
   void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
