@@ -1,3 +1,2 @@
-Packing Slip: every value now has its field name beside it. To hide or show the names, open the ⋮ menu and choose Hide field labels or Show field labels. The app remembers your choice.
-Items are grouped by invoice serial number with the item name, for example "1. Card Holder 6 Slot", in the case and in the Delivery Note.
-Quantities in a case now show their unit, for example 40 Nos.
+Packing Slip and POS Upload: tap the Fields icon at the top to arrange what each item shows. Tick a field to show or hide it, drag it up or down to move it, or sideways to put it inside another field. Tap a name for more settings. An example shows each change.
+Packing Slip: the field names are now switched on or off there, with Show labels, instead of in the ⋮ menu. Item Group is shown on each item.
