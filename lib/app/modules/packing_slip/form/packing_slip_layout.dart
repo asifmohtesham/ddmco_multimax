@@ -34,13 +34,10 @@ enum PackingSlipLayout {
     return values.asNameMap()[name] ?? combined;
   }
 
-  /// Whether Combined names its fields: until the signed-in user hides the
-  /// labels, it does.
+  /// Whether the signed-in user kept the field labels when a menu item could
+  /// hide them, before the Fields sheet. Only read, to start with.
   static bool get savedFieldLabels =>
       Get.find<StorageService>().getPackingFieldLabels(_user) ?? true;
-
-  static Future<void> saveFieldLabels(bool shown) =>
-      Get.find<StorageService>().savePackingFieldLabels(_user, shown);
 
   static Future<void> _save(PackingSlipLayout layout) async {
     if (Get.isRegistered<PackingSlipFormController>()) {

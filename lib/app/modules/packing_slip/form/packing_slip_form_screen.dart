@@ -4,12 +4,14 @@ import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/global_widgets/form_empty_state.dart';
 import 'package:multimax/app/modules/global_widgets/list_end_footer.dart';
 import 'package:multimax/app/modules/global_widgets/realtime_sync_status_icon.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_sheet.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_layout.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_case_strip.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_combined.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dock.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_more_menu.dart';
+import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_nested.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_note_state.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_tabs.dart';
 
@@ -83,6 +85,11 @@ class _PackingSlipFormScreenState extends State<PackingSlipFormScreen> {
                         RealtimeSyncStatusIcon(
                           isConnected: controller.isRealtimeConnected,
                           isSyncing: controller.isRemoteSyncing,
+                        ),
+                        ReportFieldsAction(
+                          controller: controller.rowFields,
+                          layout: controller.rowLayout,
+                          preview: packingSlipFieldsPreview,
                         ),
                         const PackingSlipMoreMenu(),
                       ],

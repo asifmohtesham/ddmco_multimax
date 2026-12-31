@@ -11,6 +11,7 @@ import 'package:multimax/app/modules/global_widgets/pinned_overlay_sliver.dart';
 import 'package:multimax/app/modules/global_widgets/realtime_sync_status_icon.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_sheet.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
+import 'package:multimax/app/modules/pos_upload/form/widgets/pos_upload_line_detail.dart';
 import 'package:multimax/app/modules/pos_upload/form/widgets/pos_upload_details_tab.dart';
 import 'package:multimax/app/modules/pos_upload/form/widgets/pos_upload_export_sheet.dart';
 import 'package:multimax/app/modules/pos_upload/form/widgets/pos_upload_form_parts.dart';
@@ -209,6 +210,7 @@ class _PosUploadFormState extends State<_PosUploadForm>
         ReportFieldsAction(
           controller: _ctrl.itemFields,
           layout: _ctrl.itemLayout,
+          preview: posUploadFieldsPreview,
         ),
       ],
     );

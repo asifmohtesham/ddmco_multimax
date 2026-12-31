@@ -6,7 +6,10 @@ import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/data/models/workflow_action.dart';
 import 'package:multimax/app/data/providers/api_provider.dart';
 import 'package:multimax/app/data/providers/pos_upload_provider.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/fields_outline.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_field.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_layout.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_outline_sheet.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_binding.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_screen.dart';
@@ -238,35 +241,90 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the Fields picker adds and removes card fields', (
+    PosUploadFormController form() => Get.find<PosUploadFormController>();
+    FieldsOutline outline() => FieldsOutline.of(
+      form().itemFields.state.value,
+      form().itemLayout.layout.value,
+    );
+    Finder show(String key) => find.byKey(ValueKey(('show', key)));
+    Finder settings(String key) => find.byKey(ValueKey(('settings', key)));
+    Finder handle(String key) => find.byKey(ValueKey(('handle', key)));
+
+    Future<void> openFields(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Fields'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FieldsOutlineSheet), findsOneWidget);
+    }
+
+    Future<void> closeFields(WidgetTester tester) async {
+      Navigator.of(tester.element(find.byType(FieldsOutlineSheet))).pop();
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    /// Stepwise, as a finger moves.
+    Future<void> drag(WidgetTester tester, Finder finder, Offset by) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(tester.getCenter(finder));
+      for (var step = 0; step < 10; step++) {
+        await gesture.moveBy(by / 10);
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a tick shows or hides a field, wherever it is', (
       tester,
     ) async {
       await pumpItems(tester);
+      await openFields(tester);
+      // The name is the card's title: it has no tick to take away.
+      expect(show('item_name'), findsNothing);
+      expect(handle('item_name'), findsNothing);
+      expect(find.text('Always shown'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Fields'));
-      await tester.pumpAndSettle();
-      expect(find.text('POS Upload Item'), findsOneWidget);
+      await tap(tester, show('ref_code'));
+      await tap(tester, show('uom'));
+      await tap(tester, show('rate'));
+      await tap(tester, show('conversion_factor'));
+      await closeFields(tester);
 
-      await tester.tap(find.byKey(const ValueKey('ref_code')));
-      await tester.tap(find.byKey(const ValueKey('rate')));
-      await tester.pumpAndSettle();
-      // The name is the card title: its tile cannot be switched off.
-      final name = tester.widget<CheckboxListTile>(
-        find.byKey(const ValueKey('item_name')),
+      expect(find.text('RC-77'), findsNothing);
+      expect(
+        find.byKey(const ValueKey(('nested', 'qty', 'uom'))),
+        findsNothing,
       );
-      expect(name.value, isTrue);
-      expect(name.onChanged, isNull);
-
-      Navigator.of(tester.element(find.text('POS Upload Item'))).pop();
-      await tester.pumpAndSettle();
-
-      expect(find.text('Ref Code'), findsOneWidget);
-      // Once as the subtitle, once in its own cell.
-      expect(find.text('RC-77'), findsNWidgets(2));
+      expect(find.text('Quantity'), findsOneWidget);
       expect(find.text('Rate'), findsNothing);
-      expect(find.text('100.00'), findsNothing);
-      expect(find.text('Qty in Stock UOM'), findsOneWidget);
+      expect(find.text('UOM Conversion Factor'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('labels go off and on together', (tester) async {
+      await pumpItems(tester);
+      await openFields(tester);
+      await tap(tester, find.byKey(const ValueKey('field-labels')));
+      await closeFields(tester);
+      for (final label in ['Quantity', 'Qty in Stock UOM', 'Rate', 'Amount']) {
+        expect(find.text(label), findsNothing, reason: label);
+      }
+      expect(find.text('400.00'), findsWidgets);
+
+      await openFields(tester);
+      await tap(tester, find.byKey(const ValueKey('field-labels')));
+      await closeFields(tester);
+      expect(find.text('Quantity'), findsOneWidget);
+      // The name and the units never had one.
+      expect(find.text('Item Name'), findsNothing);
+      expect(find.text('UOM'), findsNothing);
     });
 
     double left(WidgetTester tester, String label) =>
@@ -291,8 +349,7 @@ void main() {
       }
       await tester.tap(choice('2'));
       await tester.pumpAndSettle();
-      Navigator.of(tester.element(find.text('POS Upload Item'))).pop();
-      await tester.pumpAndSettle();
+      await closeFields(tester);
 
       // Two to a line, the second line under the first.
       expect(top(tester, 'Quantity'), top(tester, 'Qty in Stock UOM'));
@@ -304,214 +361,185 @@ void main() {
       // Reset to defaults returns to as many as fit.
       await tester.tap(find.byTooltip('Fields'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Reset to defaults'));
+      await tester.tap(find.text('Reset'));
       await tester.pumpAndSettle();
-      Navigator.of(tester.element(find.text('POS Upload Item'))).pop();
-      await tester.pumpAndSettle();
+      await closeFields(tester);
       expect(top(tester, 'Quantity'), top(tester, 'Amount'));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('dragging a handle in the picker reorders the card', (
-      tester,
-    ) async {
+    testWidgets('a drag moves a field and what is in it', (tester) async {
       await pumpItems(tester);
-      await tester.tap(find.byTooltip('Fields'));
-      await tester.pumpAndSettle();
-
-      // Item Name is the card title: it has no handle.
-      expect(find.byKey(const ValueKey(('handle', 'item_name'))), findsNothing);
-      // UOM is third among the movable fields; drag it above Ref Code.
-      await tester.drag(
-        find.byKey(const ValueKey(('handle', 'uom'))),
-        const Offset(0, -200),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        Get.find<PosUploadFormController>().itemLayout.layout.value.order.first,
-        'uom',
-      );
-      final tiles = [
-        for (final key in ['uom', 'ref_code', 'qty', 'stock_qty'])
-          tester.getTopLeft(find.byKey(ValueKey(key))).dy,
-      ];
-      expect(tiles, [...tiles]..sort());
-
-      // Move Amount to the front through the layout, as the handle would.
-      final layout = Get.find<PosUploadFormController>().itemLayout;
-      layout.setOrder([
-        'amount',
-        ...layout.layout.value.order.where((key) => key != 'amount'),
+      await openFields(tester);
+      final rows =
+          tester.getCenter(handle('rate')).dy -
+          tester.getCenter(handle('qty')).dy;
+      await drag(tester, handle('rate'), Offset(0, -rows - 10));
+      expect(outline().fields.map((it) => it.key).take(3), [
+        'item_name',
+        'rate',
+        'qty',
       ]);
-      await tester.pumpAndSettle();
-      Navigator.of(tester.element(find.text('POS Upload Item'))).pop();
-      await tester.pumpAndSettle();
-
-      final x = [
-        for (final label in ['Amount', 'Quantity', 'Qty in Stock UOM', 'Rate'])
-          left(tester, label),
-      ];
-      expect(x, [...x]..sort());
+      expect(outline().parentOf('rate_uom')!.key, 'rate');
+      await closeFields(tester);
+      expect(left(tester, 'Rate'), lessThan(left(tester, 'Quantity')));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the picker nests a field in another field\'s cell', (
+    testWidgets('a drag sideways nests a field and takes it out', (
       tester,
     ) async {
       await pumpItems(tester);
-      final layout = Get.find<PosUploadFormController>().itemLayout;
-      Finder nestedText(String owner, String key) =>
-          find.byKey(ValueKey(('nested', owner, key)));
+      await openFields(tester);
+      await drag(tester, handle('amount'), const Offset(40, 0));
+      expect(outline().parentOf('amount')!.key, 'stock_uom_rate');
+      await drag(tester, handle('amount'), const Offset(-40, 0));
+      expect(outline().parentOf('amount'), isNull);
+      expect(outline().shows('amount'), isTrue);
 
-      await tester.tap(find.byTooltip('Fields'));
-      await tester.pumpAndSettle();
-      // The settings open under the field; the title has no width or
-      // condition of its own.
-      await tester.tap(find.byKey(const ValueKey(('settings', 'item_name'))));
-      await tester.pumpAndSettle();
-      expect(find.text('Nested fields'), findsOneWidget);
-      expect(find.byKey(const ValueKey(('direction', 'item_name'))), findsOne);
-      expect(find.byKey(const ValueKey(('width', 'item_name'))), findsNothing);
-      expect(
-        find.byKey(const ValueKey(('show-when', 'item_name'))),
-        findsNothing,
-      );
+      // A nested field that shows still does on its own, and the reverse.
+      await drag(tester, handle('ref_code'), const Offset(-40, 0));
+      expect(outline().parentOf('ref_code'), isNull);
+      expect(outline().shows('ref_code'), isTrue);
+      expect(form().itemFields.shows('ref_code'), isTrue);
+      expect(tester.takeException(), isNull);
+    });
 
-      // Ref Code starts nested as the subtitle; take it out and put it back.
-      await tester.tap(
-        find.byKey(const ValueKey(('nested-remove', 'item_name', 'ref_code'))),
+    testWidgets('an interrupted drag changes nothing', (tester) async {
+      await pumpItems(tester);
+      await openFields(tester);
+      final before = form().itemLayout.layout.value;
+      final gesture = await tester.startGesture(
+        tester.getCenter(handle('amount')),
       );
+      await gesture.moveBy(const Offset(40, -60));
+      await tester.pump();
+      await gesture.cancel();
       await tester.pumpAndSettle();
-      expect(cellOf(layout.layout.value, 'item_name').nested, isEmpty);
-      await tester.tap(find.byKey(const ValueKey(('add-nested', 'item_name'))));
-      await tester.pumpAndSettle();
-      // A field cannot be nested in itself.
-      expect(
-        find.byKey(const ValueKey(('nest', 'item_name', 'item_name'))),
-        findsNothing,
-      );
-      await tester.tap(
-        find.byKey(const ValueKey(('nest', 'item_name', 'ref_code'))),
-      );
-      await tester.pumpAndSettle();
-      expect(cellOf(layout.layout.value, 'item_name').nested, [
-        (key: 'ref_code', style: NestedStyle.secondary, label: false),
-      ]);
+      expect(form().itemLayout.layout.value, same(before));
+    });
 
-      // Show its label, then nest a second field and move it first.
-      await tester.tap(
-        find.byKey(const ValueKey(('nested-label', 'item_name', 'ref_code'))),
-      );
+    testWidgets('a held field at the edge scrolls the list', (tester) async {
+      await pumpItems(tester);
+      tester.view.physicalSize = const Size(400, 640);
       await tester.pumpAndSettle();
-      expect(
-        cellOf(layout.layout.value, 'item_name').nested.single.label,
-        isTrue,
-      );
-      await tester.tap(find.byKey(const ValueKey(('add-nested', 'item_name'))));
+      await openFields(tester);
+      final position = tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(FieldsOutlineSheet),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      // Low in the sheet, with more of the list below it.
+      Scrollable.ensureVisible(tester.element(handle('qty')), alignment: .8);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey(('nest', 'item_name', 'uom'))),
+      final from = position.pixels;
+      expect(from, lessThan(position.maxScrollExtent));
+      final gesture = await tester.startGesture(
+        tester.getCenter(handle('qty')),
       );
+      await gesture.moveTo(const Offset(370, 636));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(position.pixels, greaterThan(from));
+      await gesture.up();
       await tester.pumpAndSettle();
-      // Stepwise, as a finger moves: one jump ends before the list reacts.
-      final drag = await tester.startGesture(
-        tester.getCenter(
-          find.byKey(const ValueKey(('nested-handle', 'item_name', 'uom'))),
+      expect(outline().fields.last.key, 'qty');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a name opens the settings of its field', (tester) async {
+      await pumpItems(tester);
+      await openFields(tester);
+      Finder set(String what, String key) =>
+          find.byKey(ValueKey(('set-$what', key)));
+
+      // The title always shows, stays where it is and has the full line.
+      await tap(tester, settings('item_name'));
+      expect(find.text('Always shown'), findsOneWidget);
+      for (final what in ['show', 'place', 'width']) {
+        expect(set(what, 'item_name'), findsNothing, reason: what);
+      }
+      await tap(
+        tester,
+        find.descendant(
+          of: set('beside', 'item_name'),
+          matching: find.text('Beside'),
         ),
       );
-      await tester.pump(const Duration(milliseconds: 50));
-      for (var step = 0; step < 8; step++) {
-        await drag.moveBy(const Offset(0, -10));
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-      await drag.up();
+      // Back goes to the list, not out of the sheet.
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(
-        [
-          for (final entry in cellOf(layout.layout.value, 'item_name').nested)
-            entry.key,
-        ],
-        ['uom', 'ref_code'],
-      );
-      await tester.tap(
-        find.byKey(const ValueKey(('nested-remove', 'item_name', 'uom'))),
-      );
-      await tester.pumpAndSettle();
-      // The settings of the fields below are reachable too.
-      await tester.tap(find.byKey(const ValueKey(('settings', 'item_name'))));
-      await tester.pumpAndSettle();
-      expect(find.text('Nested fields'), findsNothing);
-      await tester.ensureVisible(
-        find.byKey(const ValueKey(('settings', 'rate'))),
-      );
-      await tester.tap(find.byKey(const ValueKey(('settings', 'rate'))));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey(('width', 'rate'))), findsOne);
-      expect(find.byKey(const ValueKey(('show-when', 'rate'))), findsOne);
-      Navigator.of(tester.element(find.text('POS Upload Item'))).pop();
-      await tester.pumpAndSettle();
+      expect(settings('item_name'), findsOneWidget);
 
-      // Vertical: under the title, with its label.
+      await tap(tester, settings('ref_code'));
+      await tap(tester, set('label', 'ref_code'));
+      await tap(
+        tester,
+        find.descendant(
+          of: set('style', 'ref_code'),
+          matching: find.text('Bold'),
+        ),
+      );
+      expect(outline().find('ref_code')!.style, NestedStyle.bold);
+      // One inside another has no width of its own.
+      expect(set('width', 'ref_code'), findsNothing);
+      await closeFields(tester);
       final title = find.text('BELTS CASUAL PSTG');
-      final nested = nestedText('item_name', 'ref_code');
+      final nested = find.byKey(
+        const ValueKey(('nested', 'item_name', 'ref_code')),
+      );
       expect(
         find.descendant(
           of: nested,
-          matching: find.textContaining('Ref Code: RC-77', findRichText: true),
+          matching: find.text('Ref Code: RC-77', findRichText: true),
         ),
         findsOneWidget,
       );
       expect(
-        tester.getTopLeft(nested).dy,
-        greaterThanOrEqualTo(tester.getBottomLeft(title).dy),
-      );
-      expect(tester.getTopLeft(nested).dx, tester.getTopLeft(title).dx);
-
-      // Horizontal: beside it.
-      layout.setCell(
-        'item_name',
-        cellOf(layout.layout.value, 'item_name').copyWith(horizontal: true),
-      );
-      await tester.pumpAndSettle();
-      expect(
         tester.getTopLeft(nested).dx,
         greaterThan(tester.getTopRight(title).dx),
       );
-      expect(
-        tester.getCenter(nested).dy,
-        closeTo(tester.getCenter(title).dy, 1),
-      );
 
-      // A stat cell nests the same way; a nested field need not be ticked.
-      layout.setCell(
-        'rate',
-        const FieldCell(
-          nested: [(key: 'uom', style: NestedStyle.bold, label: false)],
-        ),
-      );
+      // Another place, from the list of places.
+      await openFields(tester);
+      await tap(tester, settings('ref_code'));
+      await tap(tester, set('place', 'ref_code'));
+      await tester.tap(find.text('Inside Amount').last);
       await tester.pumpAndSettle();
-      expect(find.text('UOM'), findsNothing);
-      final unit = nestedText('rate', 'uom');
-      expect(find.descendant(of: unit, matching: find.text('Doz')), findsOne);
-      expect(
-        tester.getTopLeft(unit).dy,
-        greaterThan(tester.getTopLeft(find.text('100.00')).dy),
-      );
+      expect(outline().parentOf('ref_code')!.key, 'amount');
+      await tap(tester, find.byTooltip('Back to Fields'));
 
-      // Reset to defaults returns to the layout the card starts with.
-      await tester.tap(find.byTooltip('Fields'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Reset to defaults'));
-      await tester.pumpAndSettle();
-      expect(layout.layout.value, posUploadItemLayout);
-      Navigator.of(tester.element(find.text('POS Upload Item'))).pop();
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(of: nested, matching: find.text('RC-77')),
-        findsOne,
-      );
-      expect(unit, findsNothing);
+      await tap(tester, settings('rate'));
+      expect(set('width', 'rate'), findsOneWidget);
+      await tap(tester, find.byTooltip('Move Rate up'));
+      expect(outline().siblingsOf('rate').indexOf('rate'), 1);
+      await tap(tester, find.byTooltip('Back to Fields'));
+
+      await tap(tester, find.text('Reset'));
+      expect(form().itemLayout.layout.value, posUploadItemLayout);
+      await closeFields(tester);
+      expect(find.text('RC-77'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a condition from an earlier version can be taken away', (
+      tester,
+    ) async {
+      await pumpItems(tester);
+      form().itemLayout.setCell('amount', const FieldCell(showWhen: 'rate'));
+      await tester.pumpAndSettle();
+      await openFields(tester);
+      await tap(tester, settings('amount'));
+      expect(find.text('Only when Rate has a value'), findsOneWidget);
+      await tap(tester, find.text('Show always'));
+      expect(outline().find('amount')!.showWhen, isNull);
+      expect(find.text('Only when Rate has a value'), findsNothing);
     });
 
     testWidgets('a cell takes its width and shows on its condition', (
@@ -546,7 +574,13 @@ void main() {
       layout.setCell(
         'rate',
         const FieldCell(
-          nested: [(key: 'ref_code', style: NestedStyle.normal, label: false)],
+          nested: [
+            NestedField(
+              key: 'ref_code',
+              style: NestedStyle.normal,
+              label: false,
+            ),
+          ],
         ),
       );
       await tester.pumpAndSettle();
@@ -564,6 +598,8 @@ void main() {
     ) async {
       await pumpItems(tester);
       final controller = Get.find<PosUploadFormController>();
+      // Each on its own, with its label.
+      controller.itemLayout.setLayout(defaultFieldsLayout);
       for (final key in posUploadItemStatKeys) {
         await controller.itemFields.setVisible(key, true);
       }
@@ -581,7 +617,8 @@ void main() {
       tester,
     ) async {
       await pumpItems(tester);
-      final fields = Get.find<PosUploadFormController>().itemFields;
+      form().itemLayout.setLayout(defaultFieldsLayout);
+      final fields = form().itemFields;
       for (final key in posUploadItemStatKeys) {
         await fields.setVisible(key, true);
       }

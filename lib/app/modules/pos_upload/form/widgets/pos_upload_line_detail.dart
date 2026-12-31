@@ -2,42 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
 import 'package:multimax/app/modules/global_widgets/report_fields/report_field.dart';
-import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_layout.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/fields_outline.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_item_fields.dart';
 
-/// The picked fields of [item], laid out as the Fields picker says.
-class _ItemFields {
-  const _ItemFields(this.item, this.fields, this.layout);
-
-  final PosUploadItem item;
-  final FieldsState fields;
-  final FieldsLayout layout;
-
-  String label(String key) => fields.label(key) ?? posUploadItemLabels[key]!;
+/// Whether [field] shows on [item]: it is picked, its condition is met, and
+/// without a label it is not just a dash.
+bool _applies(PlacedField field, PosUploadItem item) {
   String value(String key) => posUploadItemFieldValue(key, item);
-
-  /// A cell with a condition shows only on rows where that field has a value.
-  bool applies(String key) {
-    final condition = cellOf(layout, key).showWhen;
-    return condition == null ||
-        !posUploadItemLabels.containsKey(condition) ||
-        value(condition) != '—';
+  final condition = field.showWhen;
+  if (!field.shown ||
+      condition != null &&
+          posUploadItemLabels.containsKey(condition) &&
+          value(condition) == '—') {
+    return false;
   }
-
-  /// The fields nested in [key]'s cell. One without its label is left out on
-  /// rows where it has no value.
-  List<_Nested> nested(String key) => [
-    for (final entry in cellOf(layout, key).nested)
-      if (posUploadItemLabels.containsKey(entry.key))
-        if (entry.label || value(entry.key) != '—')
-          (
-            key: entry.key,
-            label: entry.label ? label(entry.key) : null,
-            value: value(entry.key),
-            style: entry.style,
-          ),
-  ];
+  return field.label ||
+      value(field.key) != '—' ||
+      field.kids.any((kid) => _applies(kid, item));
 }
 
 /// The name of a line with the fields nested in it (Ref Code by default).
@@ -45,33 +27,40 @@ class PosUploadItemTitle extends StatelessWidget {
   const PosUploadItemTitle({
     super.key,
     required this.item,
-    required this.fields,
-    required this.layout,
+    required this.outline,
   });
 
   final PosUploadItem item;
-  final FieldsState fields;
-  final FieldsLayout layout;
+  final FieldsOutline outline;
 
   @override
-  Widget build(BuildContext context) {
-    final nested = _ItemFields(item, fields, layout).nested('item_name');
-    final title = Text(
-      item.itemName,
-      style: Theme.of(
-        context,
-      ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-    );
-    if (nested.isEmpty) return title;
-    return _NestedLayout(
-      horizontal: cellOf(layout, 'item_name').horizontal,
-      children: [
-        title,
-        for (final entry in nested) _NestedText(entry, owner: 'item_name'),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      _Cell(field: outline.find('item_name')!, item: item);
 }
+
+/// The example over the Fields list.
+Widget posUploadFieldsPreview(
+  BuildContext context,
+  FieldsOutline outline,
+  int columns,
+) => Padding(
+  padding: const EdgeInsets.all(12),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      PosUploadItemTitle(item: posUploadItemExample, outline: outline),
+      const SizedBox(height: 8),
+      PosUploadLineDetail(
+        item: posUploadItemExample,
+        outline: outline,
+        columns: columns,
+        serial: null,
+        progress: null,
+        slipRows: const [],
+      ),
+    ],
+  ),
+);
 
 /// An opened line: how far it is, the fields picked in Fields, its invoice
 /// serial and its Packing Slip rows.
@@ -79,16 +68,18 @@ class PosUploadLineDetail extends StatelessWidget {
   const PosUploadLineDetail({
     super.key,
     required this.item,
-    required this.fields,
-    required this.layout,
+    required this.outline,
+    required this.columns,
     required this.serial,
     required this.progress,
     required this.slipRows,
   });
 
   final PosUploadItem item;
-  final FieldsState fields;
-  final FieldsLayout layout;
+  final FieldsOutline outline;
+
+  /// Fields on a line; 0 for as many as fit.
+  final int columns;
   final String? serial;
 
   /// Null without a Delivery Note.
@@ -98,22 +89,13 @@ class PosUploadLineDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final data = _ItemFields(item, fields, layout);
     final stats = [
-      for (final key in orderFields(posUploadItemStatKeys, layout))
-        if (fields.shows(key) && data.applies(key)) key,
+      for (final field in outline.fields)
+        if (field.key != 'item_name' && _applies(field, item)) field,
     ];
-    final columns = layout.columns;
-    final sized =
-        columns != 0 || stats.any((key) => cellOf(layout, key).width != 0);
-    Widget stat(String key) => _Stat(
-      key: ValueKey(('stat', key)),
-      label: data.label(key),
-      value: data.value(key),
-      highlight: key == 'amount',
-      nested: data.nested(key),
-      horizontal: cellOf(layout, key).horizontal,
-    );
+    final sized = columns != 0 || stats.any((field) => field.width != 0);
+    Widget stat(PlacedField field) =>
+        _Cell(key: ValueKey(('stat', field.key)), field: field, item: item);
     final serial = this.serial ?? '';
 
     return Column(
@@ -131,7 +113,7 @@ class PosUploadLineDetail extends StatelessWidget {
                     : WrapAlignment.start,
                 spacing: 16,
                 runSpacing: 8,
-                children: [for (final key in stats) stat(key)],
+                children: [for (final field in stats) stat(field)],
               ),
             )
           else
@@ -142,10 +124,9 @@ class PosUploadLineDetail extends StatelessWidget {
               builder: (context, box) {
                 const gap = 16.0;
                 final line = box.maxWidth;
-                double? width(String key) {
+                double? width(PlacedField field) {
                   final share =
-                      cellOf(layout, key).fraction ??
-                      (columns == 0 ? null : 1 / columns);
+                      field.fraction ?? (columns == 0 ? null : 1 / columns);
                   if (share == null) return null;
                   // Rounded down so shares that add up to a line fit it.
                   final exact = (line + gap) * share - gap;
@@ -158,13 +139,13 @@ class PosUploadLineDetail extends StatelessWidget {
                     spacing: gap,
                     runSpacing: 8,
                     children: [
-                      for (final key in stats)
-                        if (width(key) case final cellWidth?)
-                          SizedBox(width: cellWidth, child: stat(key))
+                      for (final field in stats)
+                        if (width(field) case final cellWidth?)
+                          SizedBox(width: cellWidth, child: stat(field))
                         else
                           ConstrainedBox(
                             constraints: BoxConstraints(maxWidth: line),
-                            child: stat(key),
+                            child: stat(field),
                           ),
                     ],
                   ),
@@ -387,124 +368,72 @@ class _InfoChip extends StatelessWidget {
   }
 }
 
-/// A field nested in another field's cell, ready to draw: its label when
-/// the picker asks for one, its value and how to write it.
-typedef _Nested = ({
-  String key,
-  String? label,
-  String value,
-  NestedStyle style,
-});
+/// A field with its label over it and the fields nested in it: under the
+/// value, or beside it (wrapping when the line is too short).
+class _Cell extends StatelessWidget {
+  const _Cell({super.key, required this.field, required this.item});
 
-/// A cell's own value followed by its nested fields: under it, or beside it
-/// (wrapping when the line is too short).
-class _NestedLayout extends StatelessWidget {
-  const _NestedLayout({required this.horizontal, required this.children});
+  final PlacedField field;
+  final PosUploadItem item;
 
-  final bool horizontal;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => horizontal
-      ? Wrap(
-          spacing: 8,
-          runSpacing: 2,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: children,
-        )
-      : Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: children,
-        );
-}
-
-class _NestedText extends StatelessWidget {
-  _NestedText(this.nested, {required String owner})
-    : super(key: ValueKey(('nested', owner, nested.key)));
-
-  final _Nested nested;
+  static TextStyle? _style(BuildContext context, PlacedField field) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return switch (field.style) {
+      NestedStyle.secondary => theme.textTheme.bodySmall?.copyWith(
+        color: cs.onSurfaceVariant,
+      ),
+      final style => theme.textTheme.bodyMedium?.copyWith(
+        fontWeight: style == NestedStyle.bold ? FontWeight.w600 : null,
+        color: field.key == 'amount' ? cs.tertiary : null,
+      ),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final style = switch (nested.style) {
-      NestedStyle.normal => theme.textTheme.bodyMedium,
-      NestedStyle.secondary => theme.textTheme.bodySmall?.copyWith(
-        color: cs.onSurfaceVariant,
-      ),
-      NestedStyle.bold => theme.textTheme.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-      ),
-    };
-    final label = nested.label;
-    if (label == null) return Text(nested.value, style: style);
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$label: ',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: cs.onSurfaceVariant,
-            ),
+    final labelStyle = theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    String value(PlacedField field) => field.key == 'item_name'
+        ? item.itemName
+        : posUploadItemFieldValue(field.key, item);
+    final own = Text(value(field), style: _style(context, field));
+    final kids = [
+      for (final kid in field.kids)
+        if (_applies(kid, item))
+          KeyedSubtree(
+            key: ValueKey(('nested', field.key, kid.key)),
+            child: kid.label
+                ? Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: '${kid.name}: ', style: labelStyle),
+                        TextSpan(text: value(kid)),
+                      ],
+                    ),
+                    style: _style(context, kid),
+                  )
+                : Text(value(kid), style: _style(context, kid)),
           ),
-          TextSpan(text: nested.value),
-        ],
-      ),
-      style: style,
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool highlight;
-  final List<_Nested> nested;
-  final bool horizontal;
-  const _Stat({
-    super.key,
-    required this.label,
-    required this.value,
-    this.highlight = false,
-    this.nested = const [],
-    this.horizontal = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final own = Text(
-      value,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: highlight ? cs.tertiary : null,
-      ),
-    );
-    final owner = (key as ValueKey?)?.value;
+    ];
+    if (!field.label && kids.isEmpty) return own;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: Theme.of(
-            context,
-          ).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-        ),
-        if (nested.isEmpty)
-          own
-        else
-          _NestedLayout(
-            horizontal: horizontal,
-            children: [
-              own,
-              for (final entry in nested)
-                _NestedText(
-                  entry,
-                  owner: owner is (String, String) ? owner.$2 : '',
-                ),
-            ],
-          ),
+        if (field.label) Text(field.name, style: labelStyle),
+        if (field.beside && kids.isNotEmpty)
+          Wrap(
+            spacing: 8,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [own, ...kids],
+          )
+        else ...[
+          own,
+          ...kids,
+        ],
       ],
     );
   }

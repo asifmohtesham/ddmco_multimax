@@ -35,6 +35,8 @@ final ReportFieldsDefinition posUploadItemFields = ReportFieldsDefinition(
         section: 'item',
         defaultVisible: _defaultVisible.contains(key),
         locked: key == 'item_name',
+        labelled: key != 'item_name',
+        style: NestedStyle.bold,
       ),
   ],
   alwaysShown:
@@ -60,18 +62,38 @@ const FieldsLayout posUploadItemLayout = (
   columns: 0,
   cells: {
     'item_name': FieldCell(
-      nested: [(key: 'ref_code', style: NestedStyle.secondary, label: false)],
+      nested: [
+        NestedField(
+          key: 'ref_code',
+          style: NestedStyle.secondary,
+          label: false,
+        ),
+      ],
     ),
     'qty': FieldCell(
-      nested: [(key: 'uom', style: NestedStyle.secondary, label: false)],
+      nested: [
+        NestedField(key: 'uom', style: NestedStyle.secondary, label: false),
+      ],
       horizontal: true,
     ),
     'stock_qty': FieldCell(
-      nested: [(key: 'stock_uom', style: NestedStyle.secondary, label: false)],
+      nested: [
+        NestedField(
+          key: 'stock_uom',
+          style: NestedStyle.secondary,
+          label: false,
+        ),
+      ],
       horizontal: true,
     ),
     'rate': FieldCell(
-      nested: [(key: 'rate_uom', style: NestedStyle.secondary, label: false)],
+      nested: [
+        NestedField(
+          key: 'rate_uom',
+          style: NestedStyle.secondary,
+          label: false,
+        ),
+      ],
       horizontal: true,
     ),
   },
@@ -110,3 +132,19 @@ String posUploadItemFieldValue(String key, PosUploadItem item) => switch (key) {
   'amount' => _money.format(item.amount),
   _ => '—',
 };
+
+/// A made-up line for the Fields sheet, with every field filled in.
+final posUploadItemExample = PosUploadItem(
+  idx: 1,
+  itemName: 'Belt Reversible 35 mm',
+  refCode: 'RC-1042',
+  qty: 10,
+  qtyUom: 'Doz',
+  rate: 180,
+  uom: 'Doz',
+  conversionFactor: 12,
+  stockUom: 'Nos',
+  quantity: 120,
+  stockUomRate: 15,
+  amount: 1800,
+);

@@ -7,6 +7,16 @@ typedef EditFields = Map<String, bool>? Function(Map<String, bool> latest);
 
 enum FieldsFailure { load, save }
 
+/// How the value of a field is written.
+enum NestedStyle {
+  normal('Normal'),
+  secondary('Muted'),
+  bold('Bold');
+
+  const NestedStyle(this.title);
+  final String title;
+}
+
 class ReportField {
   const ReportField({
     required this.key,
@@ -17,6 +27,9 @@ class ReportField {
     this.requiresKey,
     this.hint,
     this.retainExplicitDefault = false,
+    this.labelled = true,
+    this.style = NestedStyle.normal,
+    this.image = false,
   });
 
   final String key;
@@ -28,6 +41,17 @@ class ReportField {
   final String? hint;
   final bool retainExplicitDefault;
 
+  /// Whether its label shows, and how its value is written, until the user
+  /// changes it. Only a layout can change these.
+  final bool labelled;
+  final NestedStyle style;
+
+  /// A picture: without text or label, and with nothing nested in it.
+  final bool image;
+
+  /// Has its own place on the card: it is not moved or nested.
+  bool get fixed => locked || image;
+
   ReportField _withColumn(DeskColumn value) => ReportField(
     key: key,
     column: value,
@@ -37,6 +61,9 @@ class ReportField {
     requiresKey: requiresKey,
     hint: hint,
     retainExplicitDefault: retainExplicitDefault,
+    labelled: labelled,
+    style: style,
+    image: image,
   );
 }
 
@@ -161,6 +188,14 @@ typedef FieldsState = ({
 });
 
 extension ReportFieldsSelection on FieldsState {
+  /// Loaded, and not being reset or read again: the user can change it.
+  bool get settled =>
+      !(binding ||
+          (!sessionOnly && !snapshot.loaded) ||
+          snapshot.failure == FieldsFailure.load ||
+          resetting ||
+          retrying);
+
   bool selected(String key) {
     final field = definition.field(key);
     if (field?.locked ?? false) return true;

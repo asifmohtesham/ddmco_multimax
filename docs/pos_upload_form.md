@@ -28,7 +28,7 @@ permission changed with it; actions still come from the server
    swipe changes tab.
    - **Items:** DN, Draft and Packed per line, in the order of the POS Upload; Qty alone without
      a Delivery Note. Problems are named under the item. A tap opens a line: its two bars, cases,
-     the fields picked in Fields, serial and slip rows. The list ends with the totals.
+     the fields picked in Fields (`fields_sheet.md`), serial and slip rows. The list ends with the totals.
    - **Packing:** the Delivery Note, the Packing card, the cases. A tap on a case lists its lines.
    - **Details:** Stock Entry (MX-/KX- orders), Order Progress card (from 600 px with the same named
      stages as the track), fields, manual status, timeline.

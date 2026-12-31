@@ -8,30 +8,48 @@ import 'report_field.dart';
 import 'report_fields_controller.dart';
 import 'report_fields_store.dart';
 
-/// How a field nested in another field's cell is written.
-enum NestedStyle {
-  normal('Normal'),
-  secondary('Secondary'),
-  bold('Bold');
+/// A field shown inside another field's cell: which one, how it is written,
+/// whether its label goes in front of the value, and whether it shows.
+class NestedField {
+  const NestedField({
+    required this.key,
+    required this.style,
+    required this.label,
+    this.shown = true,
+  });
 
-  const NestedStyle(this.title);
-  final String title;
+  final String key;
+  final NestedStyle style;
+  final bool label;
+  final bool shown;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NestedField &&
+      other.key == key &&
+      other.style == style &&
+      other.label == label &&
+      other.shown == shown;
+
+  @override
+  int get hashCode => Object.hash(key, style, label, shown);
+
+  @override
+  String toString() => 'NestedField($key, $style, $label, $shown)';
 }
-
-/// A field shown inside another field's cell: which one, how it is written
-/// and whether its label goes in front of the value.
-typedef NestedField = ({String key, NestedStyle style, bool label});
 
 /// The settings of one field's cell: the fields nested in it, whether they
 /// run beside the value instead of under it, the share of the line the cell
-/// takes, and the field that must have a value on the row for the cell to
-/// show.
+/// takes, the field that must have a value on the row for the cell to show,
+/// and the field's own label and text where they are not its usual ones.
 class FieldCell {
   const FieldCell({
     this.nested = const [],
     this.horizontal = false,
     this.width = 0,
     this.showWhen,
+    this.label,
+    this.style,
   });
 
   /// The widths on offer, in percent of the line; 0 leaves it to the layout.
@@ -41,9 +59,16 @@ class FieldCell {
   final bool horizontal;
   final int width;
   final String? showWhen;
+  final bool? label;
+  final NestedStyle? style;
 
   bool get isDefault =>
-      nested.isEmpty && !horizontal && width == 0 && showWhen == null;
+      nested.isEmpty &&
+      !horizontal &&
+      width == 0 &&
+      showWhen == null &&
+      label == null &&
+      style == null;
 
   /// [width] as a share of the line, null when the layout decides.
   double? get fraction => switch (width) {
@@ -62,23 +87,25 @@ class FieldCell {
     horizontal: horizontal ?? this.horizontal,
     width: width ?? this.width,
     showWhen: showWhen,
-  );
-
-  FieldCell withShowWhen(String? key) => FieldCell(
-    nested: nested,
-    horizontal: horizontal,
-    width: width,
-    showWhen: key,
+    label: label,
+    style: style,
   );
 
   Map<String, Object?> toJson() => {
     'nested': [
       for (final field in nested)
-        {'key': field.key, 'style': field.style.name, 'label': field.label},
+        {
+          'key': field.key,
+          'style': field.style.name,
+          'label': field.label,
+          if (!field.shown) 'shown': false,
+        },
     ],
     'horizontal': horizontal,
     'width': width,
     'showWhen': showWhen,
+    'label': ?label,
+    'style': ?style?.name,
   };
 
   /// The cell [stored] describes; anything it gets wrong falls back to the
@@ -88,6 +115,7 @@ class FieldCell {
     final nested = stored['nested'];
     final width = stored['width'];
     final showWhen = stored['showWhen'];
+    final label = stored['label'];
     final seen = <String>{};
     return FieldCell(
       nested: List.unmodifiable([
@@ -95,18 +123,21 @@ class FieldCell {
           for (final field in nested)
             if (field is Map)
               if (field['key'] case final String key when seen.add(key))
-                (
+                NestedField(
                   key: key,
                   style: NestedStyle.values.firstWhere(
                     (style) => style.name == field['style'],
                     orElse: () => NestedStyle.secondary,
                   ),
                   label: field['label'] == true,
+                  shown: field['shown'] != false,
                 ),
       ]),
       horizontal: stored['horizontal'] == true,
       width: width is int && widths.contains(width) ? width : 0,
       showWhen: showWhen is String ? showWhen : null,
+      label: label is bool ? label : null,
+      style: NestedStyle.values.asNameMap()[stored['style']],
     );
   }
 }
@@ -158,14 +189,20 @@ class ReportFieldsLayoutController {
     required DatabaseService? database,
     this.columnChoices = const [0, 1, 2, 3, 4],
     this.defaults = defaultFieldsLayout,
-  }) : _database = database;
+    FieldsLayout Function()? initial,
+  }) : _database = database,
+       _initial = initial;
 
   factory ReportFieldsLayoutController.forReport(
     ReportFieldsController fields, {
     FieldsLayout defaults = defaultFieldsLayout,
+    List<int> columnChoices = const [0, 1, 2, 3, 4],
+    FieldsLayout Function()? initial,
   }) => ReportFieldsLayoutController(
     fields: fields,
     defaults: defaults,
+    columnChoices: columnChoices,
+    initial: initial,
     database:
         Get.isRegistered<ReportFieldsStore>() &&
             Get.isRegistered<DatabaseService>()
@@ -176,13 +213,20 @@ class ReportFieldsLayoutController {
   final ReportFieldsController fields;
   final DatabaseService? _database;
 
-  /// The column counts on offer; 0 is "Auto".
+  /// The column counts on offer; 0 is "Auto". Empty where the card has no
+  /// columns, so that a field has no width either.
   final List<int> columnChoices;
 
   /// The layout before the user changes anything, and after a reset.
   final FieldsLayout defaults;
 
-  late final layout = Rx<FieldsLayout>(defaults);
+  /// What a user without a saved layout starts with, if not [defaults]: a
+  /// choice made before the screen had this picker.
+  final FieldsLayout Function()? _initial;
+
+  FieldsLayout get _start => _initial?.call() ?? defaults;
+
+  late final layout = Rx<FieldsLayout>(_start);
   final saveFailed = false.obs;
 
   StreamSubscription<FieldsState>? _watch;
@@ -206,7 +250,7 @@ class ReportFieldsLayoutController {
     if (_disposed || scope == _scope) return;
     _scope = scope;
     final generation = ++_generation;
-    layout.value = defaults;
+    layout.value = _start;
     saveFailed.value = false;
     final database = _database;
     if (scope == null || database == null) return;
@@ -225,7 +269,7 @@ class ReportFieldsLayoutController {
   }
 
   FieldsLayout _decode(String? stored) {
-    if (stored == null) return defaults;
+    if (stored == null) return _start;
     try {
       final decoded = jsonDecode(stored);
       if (decoded is! Map) return defaults;
@@ -270,6 +314,9 @@ class ReportFieldsLayoutController {
       cells: layout.value.cells,
     ));
   }
+
+  /// Records [next], order, columns and cells at once.
+  void setLayout(FieldsLayout next) => _apply(next);
 
   /// Records the settings of [key]'s cell; the defaults drop the entry.
   void setCell(String key, FieldCell cell) => _apply((

@@ -22,20 +22,8 @@ class PackingSlipMoreMenu extends GetView<PackingSlipFormController> {
     itemBuilder: (_) => [
       if (inTabs)
         _item(Icons.inventory_2_outlined, 'All cases', showPackingCases)
-      else ...[
-        controller.fieldLabels.value
-            ? _item(
-                Icons.label_off_outlined,
-                'Hide field labels',
-                controller.toggleFieldLabels,
-              )
-            : _item(
-                Icons.label_outline,
-                'Show field labels',
-                controller.toggleFieldLabels,
-              ),
+      else
         _item(Icons.info_outline, 'Details', showPackingSlipDetails),
-      ],
       _item(
         Icons.dashboard_customize_outlined,
         'Change layout',

@@ -38,13 +38,22 @@ Each field sits inside the one it belongs to, in the case and in the Delivery No
   row (`uomOf`). In the Delivery Note also Row # and the cases that hold the row.
 - **Item Name** is on an item only when it says something else than the heading (capitals and
   spaces do not count). A POS Upload line is often delivered as several Items, so this is common.
-- **Item Group** is in the heading of the case when all its items there share it, else on each item: a
-  strap and its buckle have the same serial and different groups.
+- **Item Group** is on each item. Until the Fields sheet it was in the heading when all items of a
+  serial shared it.
 
-**Labels** are shown at first. ⋮ > Hide field labels / Show field labels switches them for the case and
-the note together; the choice is kept per user on the phone (`packing_slip_field_labels::<user>`).
-Row #, POS / DN / PS Qty in the headings and Total Qty stay, since their numbers say nothing alone.
-A screen reader hears the names of the fields either way. Tabs has no such switch.
+**Fields** (header icon, Combined only) arranges all of this; see `fields_sheet.md`. It replaced ⋮ >
+Hide / Show field labels. A user who had hidden the labels (`packing_slip_field_labels::<user>`, only
+read now) starts with them hidden. The fields and their places are in `packing_slip_fields.dart`:
+
+- Invoice Serial Number, Item Code and Qty always show (the user's decision, 31 December 2026). They and
+  Item Image have a set place on the row, so they have no drag handle; other fields go inside them,
+  or on their own under the Item Code.
+- The Delivery Note rows follow the same choices, without image, Variant Of and Item Group. Row #, the
+  quantity left and the POS / DN / PS Qty in the headings are not fields and stay.
+- Item Name (Item) is left out when it says the same as Item Name (POS Upload), but only while that one shows.
+- An only item has its quantity in the case's total alone, unless the user put more than the UOM inside Qty.
+
+A screen reader hears the names of the fields with or without labels.
 
 With text above 115% quantities go below the codes, so that codes are not broken.
 
@@ -145,6 +154,7 @@ In `lib/app/modules/packing_slip/form/`:
 |---|---|
 | `packing_slip_form_screen.dart` | Frame of Combined, loading and error states |
 | `packing_slip_layout.dart` | The choice and its sheet (`global_widgets/layout_choice_sheet.dart`, shared with CRM Lead) |
+| `packing_slip_fields.dart` | The fields of a row, where they start, and the example in the Fields sheet |
 | `packing_case.dart` | `PackingCase` and `packingCases` |
 | `packing_slip_form_controller.dart` | "Cases of the note" and "What is still to pack" |
 | `widgets/packing_slip_combined.dart`, `widgets/packing_slip_case_strip.dart` | Combined, and its strip of cases |

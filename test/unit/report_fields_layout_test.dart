@@ -116,7 +116,7 @@ void main() {
       layout.bind();
       await settle();
       const cell = FieldCell(
-        nested: [(key: 'b', style: NestedStyle.bold, label: true)],
+        nested: [NestedField(key: 'b', style: NestedStyle.bold, label: true)],
         horizontal: true,
         width: 50,
         showWhen: 'b',
@@ -165,7 +165,7 @@ void main() {
       columns: 0,
       cells: {
         'a': FieldCell(
-          nested: [(key: 'b', style: NestedStyle.secondary, label: false)],
+          nested: [NestedField(key: 'b', style: NestedStyle.secondary, label: false)],
         ),
       },
     );
@@ -203,6 +203,47 @@ void main() {
     expect(own.layout.value, start);
   });
 
+  test('a new user starts with an earlier choice, a reset does not', () async {
+    var start = (order: <String>['b'], columns: 0, cells: <String, FieldCell>{});
+    final own = ReportFieldsLayoutController(
+      fields: fields,
+      database: database,
+      initial: () => start,
+    );
+    addTearDown(own.dispose);
+    fields.scope = _asif;
+    own.bind();
+    await settle();
+    expect(own.layout.value, start);
+    own.setColumns(2);
+    own.reset();
+    await settle();
+    fields.signIn(_noor);
+    fields.signIn(_asif);
+    await settle();
+    expect(own.layout.value.order, isEmpty);
+  });
+
+  test('label, text and a hidden nested field are read back', () {
+    const cell = FieldCell(
+      nested: [
+        NestedField(
+          key: 'b',
+          style: NestedStyle.normal,
+          label: true,
+          shown: false,
+        ),
+      ],
+      label: false,
+      style: NestedStyle.secondary,
+    );
+    final read = FieldCell.fromJson(jsonDecode(jsonEncode(cell.toJson())));
+    expect(read.nested, cell.nested);
+    expect(read.label, isFalse);
+    expect(read.style, NestedStyle.secondary);
+    expect(const FieldCell(label: false).isDefault, isFalse);
+  });
+
   test('a stored cell keeps what the app can use', () {
     final cell = FieldCell.fromJson({
       'nested': [
@@ -216,7 +257,7 @@ void main() {
       'showWhen': 3,
     });
     expect(cell.nested, [
-      (key: 'b', style: NestedStyle.secondary, label: false),
+      NestedField(key: 'b', style: NestedStyle.secondary, label: false),
     ]);
     expect(cell.horizontal, isFalse);
     expect(cell.width, 0);

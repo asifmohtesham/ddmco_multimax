@@ -22,6 +22,9 @@ import 'package:multimax/app/data/routes/app_routes.dart';
 import 'package:multimax/app/data/services/permission_service.dart';
 import 'package:multimax/app/data/services/scan_service.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/fields_outline.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_controller.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/report_fields_layout.dart';
 import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
 import 'package:multimax/app/modules/home/rack_contents_logic.dart'
     show itemImageUrl;
@@ -34,6 +37,7 @@ import 'package:multimax/app/shared/item_sheet/widgets/shared_invoice_serial_num
 import 'package:multimax/app/shared/pos_upload/packing_slip_loader.dart';
 import 'package:multimax/app/modules/packing_slip/form/dn_scan_item_matcher.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_case.dart';
+import 'package:multimax/app/modules/packing_slip/form/packing_slip_fields.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_layout.dart';
 import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
 import 'package:multimax/app/modules/packing_slip/form/ps_serial_options.dart';
@@ -144,8 +148,25 @@ class PackingSlipFormController extends GetxController
 
   late final layout = PackingSlipLayout.saved.obs;
 
-  /// Whether Combined shows its fields with their labels.
-  late final fieldLabels = PackingSlipLayout.savedFieldLabels.obs;
+  /// Which fields the rows of Combined show; saved per site and user.
+  late final ReportFieldsController rowFields =
+      ScopedReportFieldsController.forReport(packingSlipFields);
+
+  /// Where those fields are, and how they are written.
+  late final ReportFieldsLayoutController rowLayout =
+      ReportFieldsLayoutController.forReport(
+        rowFields,
+        defaults: packingSlipFieldsLayout,
+        columnChoices: const [],
+        // Labels hidden before there was a Fields sheet stay hidden.
+        initial: () => PackingSlipLayout.savedFieldLabels
+            ? packingSlipFieldsLayout
+            : withoutLabels(packingSlipFields, packingSlipFieldsLayout),
+      );
+
+  /// The fields of a row as they are now. Read inside an Obx.
+  FieldsOutline get rowOutline =>
+      FieldsOutline.of(rowFields.state.value, rowLayout.layout.value);
 
   final TextEditingController barcodeController = TextEditingController();
 
@@ -205,6 +226,8 @@ class PackingSlipFormController extends GetxController
   @override
   void onInit() {
     super.onInit();
+    unawaited(rowFields.bind());
+    rowLayout.bind();
     _slipRowsWorker = ever(_slipLoader.rows, _onSlipRowsRead);
     _scanWorker = ever(_dataWedgeService.scannedCode, (String code) {
       // A scan under another screen belongs to that screen. A menu or dialog
@@ -230,6 +253,8 @@ class PackingSlipFormController extends GetxController
     _slipRowsWorker?.dispose();
     _slipLoader.dispose();
     _saveResultTimer?.cancel();
+    rowLayout.dispose();
+    rowFields.dispose();
     // barcodeController not disposed: see HomeController.onClose (use-after-dispose on logout).
     super.onClose();
   }
@@ -1135,12 +1160,6 @@ class PackingSlipFormController extends GetxController
 
   /// Lays the open form out anew, wherever the choice was made.
   void useLayout(PackingSlipLayout picked) => layout.value = picked;
-
-  /// Shows or hides the field labels, and remembers it for this user.
-  Future<void> toggleFieldLabels() {
-    fieldLabels.toggle();
-    return PackingSlipLayout.saveFieldLabels(fieldLabels.value);
-  }
 
   // ---------------------------------------------------------------------------
   // Grouping & counting

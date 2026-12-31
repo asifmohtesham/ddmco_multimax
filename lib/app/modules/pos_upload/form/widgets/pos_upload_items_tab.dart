@@ -4,6 +4,7 @@ import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/order_progress.dart';
 import 'package:multimax/app/data/models/packing_overview.dart';
 import 'package:multimax/app/data/models/pos_upload_model.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/fields_outline.dart';
 import 'package:multimax/app/modules/global_widgets/status_pill.dart';
 import 'package:multimax/app/modules/pos_upload/form/pos_upload_form_controller.dart';
 import 'package:multimax/app/modules/pos_upload/form/widgets/pos_upload_form_parts.dart';
@@ -215,8 +216,8 @@ class _PosUploadItemsTabState extends State<PosUploadItemsTab> {
     final packing = ctrl.packing.value;
     final overview = packing ?? ctrl.lineOverview.value;
     final line = overview?.lines[item.idx];
-    final fields = ctrl.itemFields.state.value;
     final layout = ctrl.itemLayout.layout.value;
+    final outline = FieldsOutline.of(ctrl.itemFields.state.value, layout);
     final slip = ctrl.activeCaseFilter.value?.psName;
     final open = _open == item.idx;
     return _LineRow(
@@ -229,7 +230,7 @@ class _PosUploadItemsTabState extends State<PosUploadItemsTab> {
       packed: packing == null ? '…' : null,
       open: open,
       onTap: () => setState(() => _open = open ? null : item.idx),
-      title: PosUploadItemTitle(item: item, fields: fields, layout: layout),
+      title: PosUploadItemTitle(item: item, outline: outline),
       match: line == null && ctrl.resolvedSerials.isNotEmpty
           ? PosUploadMatchStatus(
               loading: ctrl.isLoadingLinked.value,
@@ -240,8 +241,8 @@ class _PosUploadItemsTabState extends State<PosUploadItemsTab> {
           ? null
           : PosUploadLineDetail(
               item: item,
-              fields: fields,
-              layout: layout,
+              outline: outline,
+              columns: layout.columns,
               serial: ctrl.resolvedSerials[item.idx],
               progress: overview == null || line == null
                   ? null

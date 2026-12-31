@@ -5,6 +5,8 @@ import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/packing_slip_model.dart';
 import 'package:multimax/app/modules/global_widgets/item_image.dart';
 import 'package:multimax/app/modules/global_widgets/selectable_filter_chip.dart';
+import 'package:multimax/app/modules/global_widgets/report_fields/fields_outline.dart';
+import 'package:multimax/app/modules/packing_slip/form/packing_slip_fields.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dn_link_banner.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_nested.dart';
@@ -56,40 +58,61 @@ class _PackingSlipCombinedState extends State<PackingSlipCombined> {
     }
   }
 
-  String _headingName(String serial, List<PackingSlipItem> rows) =>
-      controller.nameOfSerial(serial, orElse: rows.first.itemName);
-
-  /// The Item Group of all [rows]; empty when they differ, as a strap and its
-  /// buckle do.
-  String _sharedGroup(List<PackingSlipItem> rows) {
-    final all = {for (final row in rows) controller.itemGroupOf(row)};
-    return all.length == 1 ? all.single : '';
-  }
-
-  Widget _caseHeading(
+  PackingValues _values(
     String serial,
-    List<PackingSlipItem> rows, {
-    required bool labelled,
-  }) => Container(
-    color: context.scheme.subtle,
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpace.s4,
-      vertical: AppSpace.s2,
-    ),
-    child: PackingSerialHeading(
-      serial: serial,
-      name: _headingName(serial, rows),
-      itemGroup: _sharedGroup(rows),
-      labelled: labelled,
-    ),
-  );
+    String name,
+    PackingSlipItem item, {
+    required bool named,
+  }) => {
+    'serial': serial,
+    'pos_name': name,
+    'item_code': item.itemCode,
+    // Said once: with the name of the serial, when that is on the card.
+    'item_name': named && sameItemName(item.itemName, name)
+        ? ''
+        : item.itemName,
+    'variant_of': controller.variantOf(item),
+    'item_group': controller.itemGroupOf(item),
+    'batch_no': item.batchNo,
+    'qty': packQty(item.qty),
+    'uom': controller.uomOf(item),
+  };
+
+  Widget _caseHeading(FieldsOutline outline, List<PackingValues> rows) =>
+      Container(
+        color: context.scheme.subtle,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.s4,
+          vertical: AppSpace.s2,
+        ),
+        child: PackingSerialHeading(
+          outline: outline,
+          values: joinPackingValues(rows),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => Obx(() {
     final items = controller.packingSlip.value!.items;
     // The last one packed stays in sight however full the case is.
     final groups = controller.caseBySerial.entries;
-    final labelled = controller.fieldLabels.value;
+    final outline = controller.rowOutline;
+    final named = outline.shows('pos_name');
+    // One item alone has the quantity in the heading, not what else the user
+    // put inside it.
+    final showQty =
+        items.length > 1 ||
+        outline.find('qty')!.shownKids.any((kid) => kid.key != 'uom');
+    final values = {
+      for (final MapEntry(key: serial, value: rows) in groups)
+        for (final item in rows)
+          item: _values(
+            serial,
+            controller.nameOfSerial(serial, orElse: rows.first.itemName),
+            item,
+            named: named,
+          ),
+    };
     final toReveal = items.firstWhereOrNull((it) => it.dnDetail == _toReveal);
     final hasNote = controller.linkedDeliveryNote.value != null;
     final listed = controller.rowsIn(controller.shownFilter).entries.toList();
@@ -121,13 +144,14 @@ class _PackingSlipCombinedState extends State<PackingSlipCombined> {
                       controller.openCaseLabel,
                       [
                         packQty(controller.packingSlip.value!.totalQty),
-                        if (items.length == 1) controller.uomOf(items.single),
+                        if (items.length == 1 && outline.shows('uom'))
+                          controller.uomOf(items.single),
                       ].join(' ').trim(),
                       valueLabel: 'Total Qty',
                     ),
                   ),
                 ),
-              for (final MapEntry(key: serial, value: rows) in groups)
+              for (final MapEntry(value: rows) in groups)
                 for (final (index, item) in rows.indexed)
                   Column(
                     // The first row comes into sight with its heading.
@@ -136,16 +160,16 @@ class _PackingSlipCombinedState extends State<PackingSlipCombined> {
                     children: [
                       const Divider(height: 1),
                       if (index == 0) ...[
-                        _caseHeading(serial, rows, labelled: labelled),
+                        _caseHeading(outline, [
+                          for (final row in rows) values[row]!,
+                        ]),
                         const Divider(height: 1),
                       ],
                       _CaseRow(
                         item,
-                        // One item alone has the quantity in the heading.
-                        showQty: items.length > 1,
-                        labelled: labelled,
-                        heading: _headingName(serial, rows),
-                        showGroup: _sharedGroup(rows).isEmpty,
+                        outline: outline,
+                        values: values[item]!,
+                        showQty: showQty,
                       ),
                     ],
                   ),
@@ -386,36 +410,18 @@ class _EmptyCase extends StatelessWidget {
 class _CaseRow extends GetView<PackingSlipFormController> {
   const _CaseRow(
     this.item, {
+    required this.outline,
+    required this.values,
     required this.showQty,
-    required this.labelled,
-    required this.heading,
-    required this.showGroup,
   });
 
   final PackingSlipItem item;
+  final FieldsOutline outline;
+  final PackingValues values;
   final bool showQty;
-  final bool labelled;
-
-  /// The name in the heading above; the item's own is shown when it differs.
-  final String heading;
-
-  /// The heading has no Item Group for all its rows.
-  final bool showGroup;
 
   @override
   Widget build(BuildContext context) {
-    final variantOf = controller.variantOf(item);
-    final itemGroup = showGroup ? controller.itemGroupOf(item) : '';
-    // With large text the quantity goes below, so that codes stay whole.
-    final qtyBelow = showQty && isLargeText(context);
-    final qty = PackingFigure(
-      'Qty',
-      packQty(item.qty),
-      controller.uomOf(item),
-      labelled: labelled,
-      strong: true,
-      inline: qtyBelow,
-    );
     final edit = Obx(
       () => controller.isDraft
           ? Padding(
@@ -435,47 +441,12 @@ class _CaseRow extends GetView<PackingSlipFormController> {
         dnDetail: item.dnDetail,
         item: item,
         onTap: () => controller.editItem(item),
-        child: PackingNested(
-          child: Row(
-            children: [
-              _ItemImage(item),
-              const SizedBox(width: AppSpace.s3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    PackingField(
-                      'Item Code',
-                      item.itemCode,
-                      labelled: labelled,
-                      strong: true,
-                    ),
-                    for (final (label, value) in [
-                      if (!sameItemName(item.itemName, heading))
-                        ('Item Name', item.itemName),
-                      ('Variant Of', variantOf),
-                      ('Item Group', itemGroup),
-                      ('Batch No', item.batchNo),
-                    ])
-                      if (value.isNotEmpty)
-                        PackingField(label, value, labelled: labelled),
-                    if (qtyBelow)
-                      Row(
-                        children: [
-                          Expanded(child: qty),
-                          edit,
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-              if (showQty && !qtyBelow) ...[
-                const SizedBox(width: AppSpace.s3),
-                qty,
-              ],
-              if (!qtyBelow) edit,
-            ],
-          ),
+        child: PackingItemBody(
+          outline: outline,
+          values: values,
+          image: _ItemImage(item),
+          showQty: showQty,
+          trailing: edit,
         ),
       ),
     );

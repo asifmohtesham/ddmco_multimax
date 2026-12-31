@@ -17,7 +17,7 @@ import 'package:multimax/app/modules/delivery_note/form/delivery_note_form_scree
 
 const deliveryNoteAutoSaveDelay = Duration(seconds: 1);
 
-class _FakeStorage extends Fake implements StorageService {
+class FakeStorage extends Fake implements StorageService {
   @override
   int getAutoSaveDelay() => deliveryNoteAutoSaveDelay.inSeconds;
 
@@ -33,14 +33,11 @@ class _FakeStorage extends Fake implements StorageService {
   Future<void> savePackingSlipLayout(String user, String layout) async =>
       packingSlipLayout = layout;
 
-  final _packingFieldLabels = <String, bool>{};
+  /// As a menu item left them up to 2.99.0.
+  bool? packingFieldLabels;
 
   @override
-  bool? getPackingFieldLabels(String user) => _packingFieldLabels[user];
-
-  @override
-  Future<void> savePackingFieldLabels(String user, bool shown) async =>
-      _packingFieldLabels[user] = shown;
+  bool? getPackingFieldLabels(String user) => packingFieldLabels;
 }
 
 class _FakeDataWedge extends GetxService implements DataWedgeService {
@@ -280,7 +277,7 @@ class FakeDeliveryNoteApi extends Fake implements ApiProvider {
 FakeDeliveryNoteApi registerDeliveryNoteTestServices() {
   final api = FakeDeliveryNoteApi();
   Get.put<ApiProvider>(api, permanent: true);
-  Get.put<StorageService>(_FakeStorage(), permanent: true);
+  Get.put<StorageService>(FakeStorage(), permanent: true);
   Get.put<DataWedgeService>(_FakeDataWedge(), permanent: true);
   Get.put(ScanService(), permanent: true);
   return api;

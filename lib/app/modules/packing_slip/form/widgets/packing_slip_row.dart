@@ -4,6 +4,7 @@ import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/delivery_note_model.dart';
 import 'package:multimax/app/data/models/packing_slip_model.dart';
 import 'package:multimax/app/data/utils/formatting_helper.dart';
+import 'package:multimax/app/modules/packing_slip/form/packing_slip_fields.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_nested.dart';
@@ -11,8 +12,11 @@ import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_nest
 String packQty(double qty) => FormattingHelper.formatQty(qty);
 
 /// Status ink for text and icons: x700 in light mode, x300 in dark.
-Color statusInk(BuildContext context, {required Color light, required Color dark}) =>
-    Theme.of(context).brightness == Brightness.dark ? dark : light;
+Color statusInk(
+  BuildContext context, {
+  required Color light,
+  required Color dark,
+}) => Theme.of(context).brightness == Brightness.dark ? dark : light;
 
 Color doneInk(BuildContext context) =>
     statusInk(context, light: AppColors.green700, dark: AppColors.green300);
@@ -59,14 +63,12 @@ class PackingRowShell extends GetView<PackingSlipFormController> {
     final item = this.item;
     final canEdit = controller.isDraft;
     final waiting =
-        (dnDetail != null &&
-            controller.waitingForDnDetail.value == dnDetail) ||
+        (dnDetail != null && controller.waitingForDnDetail.value == dnDetail) ||
         (item != null &&
             controller.isLoadingItemEdit.value &&
             controller.loadingForItemName.value == item.name);
     final justPacked =
-        dnDetail != null &&
-        controller.recentlyPackedDnDetail.value == dnDetail;
+        dnDetail != null && controller.recentlyPackedDnDetail.value == dnDetail;
 
     Widget row = AnimatedContainer(
       duration: const Duration(milliseconds: 500),
@@ -148,39 +150,27 @@ class PackingTag extends StatelessWidget {
 
 /// A Delivery Note row: what is left of it, and which cases hold the rest.
 class PackingNoteRow extends GetView<PackingSlipFormController> {
-  const PackingNoteRow({super.key, required this.row, required this.heading});
+  const PackingNoteRow({super.key, required this.row, required this.values});
 
   final DeliveryNoteItem row;
-
-  /// The name in the heading above; the item's own is shown when it differs.
-  final String heading;
+  final PackingValues values;
 
   @override
   Widget build(BuildContext context) => Obx(() {
     final scheme = context.scheme;
     final text = Theme.of(context).textTheme;
-    final labelled = controller.fieldLabels.value;
+    final outline = controller.rowOutline;
+    final labelled = outline.find('item_code')!.label;
     final left = controller.leftOnRow(row);
     final packed = controller.getPackedQtyForDnItem(row.name);
     final bySlip = controller.packedBySlip(row.name);
-    final itemName = row.itemName ?? '';
-    final batch = row.batchNo ?? '';
     final idx = row.idx ?? 0;
     final below = isLargeText(context);
 
     final fields = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PackingField(
-          'Item Code',
-          row.itemCode,
-          labelled: labelled,
-          strong: true,
-        ),
-        if (itemName.isNotEmpty && !sameItemName(itemName, heading))
-          PackingField('Item Name', itemName, labelled: labelled),
-        if (batch.isNotEmpty)
-          PackingField('Batch No', batch, labelled: labelled),
+        PackingLines(outline: outline, values: values),
         // A bare number would say nothing.
         if (idx > 0)
           labelled
@@ -207,10 +197,10 @@ class PackingNoteRow extends GetView<PackingSlipFormController> {
           ),
         ),
       PackingFigure(
-        'PS Qty / DN Qty',
-        '${packQty(packed)} / ${packQty(row.qty)}',
-        row.uom ?? '',
-        labelled: labelled,
+        field: outline.find('qty')!,
+        values: {...values, 'qty': '${packQty(packed)} / ${packQty(row.qty)}'},
+        label: 'PS Qty / DN Qty',
+        small: true,
         inline: below,
       ),
     ];
@@ -252,7 +242,8 @@ class PackingNoteRow extends GetView<PackingSlipFormController> {
                     for (final it in controller.cases)
                       if (bySlip[it.slip] case final qty?)
                         PackingTag(
-                          '${it.label} · ${labelled ? 'Qty ' : ''}'
+                          '${it.label} · '
+                          '${outline.find('qty')!.label ? 'Qty ' : ''}'
                           '${packQty(qty)}',
                           strong: it.isOpen,
                         ),
@@ -295,6 +286,22 @@ class PackingSerialSection extends GetView<PackingSlipFormController> {
       controller.linkedDeliveryNote.value?.items ?? const [],
       serial,
     );
+    final outline = controller.rowOutline;
+    final named = outline.shows('pos_name');
+    // Variant Of and Item Group are on what the case holds, not here.
+    final values = {
+      for (final row in sorted)
+        row: <String, String>{
+          'serial': serial,
+          'pos_name': name,
+          'item_code': row.itemCode,
+          'item_name': named && sameItemName(row.itemName, name)
+              ? ''
+              : row.itemName ?? '',
+          'batch_no': row.batchNo ?? '',
+          'uom': row.uom ?? '',
+        },
+    };
     final edge = BorderSide(color: scheme.border);
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.s2),
@@ -314,9 +321,8 @@ class PackingSerialSection extends GetView<PackingSlipFormController> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   PackingSerialHeading(
-                    serial: serial,
-                    name: name,
-                    labelled: controller.fieldLabels.value,
+                    outline: outline,
+                    values: joinPackingValues(values.values),
                   ),
                   Text(
                     [
@@ -341,7 +347,11 @@ class PackingSerialSection extends GetView<PackingSlipFormController> {
             ),
             for (final (index, row) in sorted.indexed) ...[
               if (index > 0) const Divider(height: 1),
-              PackingNoteRow(key: ValueKey(row.name), row: row, heading: name),
+              PackingNoteRow(
+                key: ValueKey(row.name),
+                row: row,
+                values: values[row]!,
+              ),
             ],
           ],
         ),
