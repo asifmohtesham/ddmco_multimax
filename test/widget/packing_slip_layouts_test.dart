@@ -304,6 +304,23 @@ void main() {
     await closeSheet(tester);
   });
 
+  testWidgets('Combined: both sections are as wide as the screen', (
+    tester,
+  ) async {
+    await _open(tester, _threeCases());
+    for (final it in tester.renderObjectList<RenderBox>(
+      find.byType(PackingRowShell),
+    )) {
+      expect(it.localToGlobal(Offset.zero).dx, 0);
+      expect(it.size.width, _phone.width);
+    }
+    // Their text starts where the headings do.
+    expect(
+      tester.getTopLeft(find.text('#2 Name of BELT')).dx,
+      tester.getTopLeft(find.text('Delivery Note')).dx,
+    );
+  });
+
   testWidgets('Combined: every item of the case is listed', (tester) async {
     await openPackingSlip(
       tester,

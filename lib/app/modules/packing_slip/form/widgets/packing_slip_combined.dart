@@ -125,7 +125,7 @@ class _PackingSlipCombinedState extends State<PackingSlipCombined> {
           else
             SliverList.builder(
               itemCount: listed.length,
-              itemBuilder: (_, index) => PackingSerialCard(
+              itemBuilder: (_, index) => PackingSerialSection(
                 key: ValueKey(listed[index].key),
                 serial: listed[index].key,
                 rows: listed[index].value,

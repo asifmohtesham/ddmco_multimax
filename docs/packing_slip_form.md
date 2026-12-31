@@ -18,7 +18,8 @@ Two sections, so that a figure of the open case is never read as one of the whol
 
 - **The case**: "Case 3" and its total, over the items it holds. An empty case says so instead.
 - **Delivery Note**: "1032 left", a bar of what is packed, "1032 of 2064 packed in 6 cases", then
-  the filters and the note's rows. `filledCases` counts cases that hold something of the note, a
+  the filters and the note's rows, as wide as the screen like the rows of the case (asked for by the
+  user, 31 December 2026), so all text starts under the headings. `filledCases` counts cases that hold something of the note, a
   slip for cases 3 to 6 as four; the count is left out while the other slips are not known. A row packed
   over its quantity counts as full, not more.
 
@@ -126,7 +127,7 @@ In `lib/app/modules/packing_slip/form/`:
 | `widgets/packing_slip_tabs.dart`, `widgets/packing_slip_total_qty_bar.dart` | Tabs |
 | `widgets/packing_slip_more_menu.dart`, `widgets/packing_slip_note_state.dart` | ⋮ menu; what shows while the Delivery Note is not there |
 | `widgets/packing_slip_dock.dart` | Total, Save and scan field |
-| `widgets/packing_slip_row.dart` | What rows share: tap, swipe, spinner, tint after a scan; `PackingSerialCard`, the rows of one invoice serial |
+| `widgets/packing_slip_row.dart` | What rows share: tap, swipe, spinner, tint after a scan; `PackingSerialSection`, the rows of one invoice serial |
 | `widgets/packing_slip_cases_sheet.dart`, `widgets/packing_slip_details_sheet.dart` | Case list and Details |
 
 Tests: `test/widget/packing_slip_layouts_test.dart`, `test/unit/packing_slip_other_slips_test.dart`,

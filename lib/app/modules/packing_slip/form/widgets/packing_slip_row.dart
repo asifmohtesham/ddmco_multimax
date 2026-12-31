@@ -249,9 +249,10 @@ class PackingNoteRow extends GetView<PackingSlipFormController> {
   });
 }
 
-/// Delivery Note rows of one invoice serial under its name and quantities.
-class PackingSerialCard extends GetView<PackingSlipFormController> {
-  const PackingSerialCard({
+/// Delivery Note rows of one invoice serial under its name and quantities,
+/// as wide as the screen, like the rows of the open case.
+class PackingSerialSection extends GetView<PackingSlipFormController> {
+  const PackingSerialSection({
     super.key,
     required this.serial,
     required this.rows,
@@ -278,64 +279,57 @@ class PackingSerialCard extends GetView<PackingSlipFormController> {
       controller.linkedDeliveryNote.value?.items ?? const [],
       serial,
     );
-    return Card(
-      margin: const EdgeInsets.fromLTRB(
-        AppSpace.s3,
-        AppSpace.s2,
-        AppSpace.s3,
-        0,
-      ),
-      color: scheme.fg,
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(color: scheme.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            color: scheme.subtle,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.s4,
-              vertical: AppSpace.s2,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  serial == '0' && (name ?? '').isEmpty
-                      ? 'No invoice serial'
-                      : serialAndName(serial, name),
-                  style: text.titleSmall?.copyWith(color: scheme.text),
-                ),
-                Text(
-                  [
-                    if (posQty != null) 'POS Qty ${packQty(posQty)}',
-                    'DN Qty '
-                        '${packQty(controller.getTotalDnQtyForSerial(serial))}',
-                    'PS Qty ${packQty(controller.getGlobalPackedQty(serial))}',
-                    controller.getUomForSerial(serial),
-                  ].join(' · '),
-                  style: text.bodySmall?.copyWith(color: scheme.textMuted),
-                ),
-                if (warning != null)
+    final edge = BorderSide(color: scheme.border);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.s2),
+      child: Material(
+        color: scheme.fg,
+        shape: Border(top: edge, bottom: edge),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              color: scheme.subtle,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s4,
+                vertical: AppSpace.s2,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    warning,
-                    style: text.bodySmall?.copyWith(
-                      color: warnInk(context),
-                      fontWeight: FontWeight.w600,
-                    ),
+                    serial == '0' && (name ?? '').isEmpty
+                        ? 'No invoice serial'
+                        : serialAndName(serial, name),
+                    style: text.titleSmall?.copyWith(color: scheme.text),
                   ),
-              ],
+                  Text(
+                    [
+                      if (posQty != null) 'POS Qty ${packQty(posQty)}',
+                      'DN Qty '
+                          '${packQty(controller.getTotalDnQtyForSerial(serial))}',
+                      'PS Qty ${packQty(controller.getGlobalPackedQty(serial))}',
+                      controller.getUomForSerial(serial),
+                    ].join(' · '),
+                    style: text.bodySmall?.copyWith(color: scheme.textMuted),
+                  ),
+                  if (warning != null)
+                    Text(
+                      warning,
+                      style: text.bodySmall?.copyWith(
+                        color: warnInk(context),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          for (final (index, row) in sorted.indexed) ...[
-            if (index > 0) const Divider(height: 1),
-            PackingNoteRow(key: ValueKey(row.name), row: row),
+            for (final (index, row) in sorted.indexed) ...[
+              if (index > 0) const Divider(height: 1),
+              PackingNoteRow(key: ValueKey(row.name), row: row),
+            ],
           ],
-        ],
+        ),
       ),
     );
   });
