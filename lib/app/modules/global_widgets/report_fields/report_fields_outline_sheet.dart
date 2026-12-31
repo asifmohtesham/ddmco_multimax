@@ -165,7 +165,8 @@ class _FieldsOutlineSheetState extends State<FieldsOutlineSheet> {
         _finger.dx,
         _finger.dy - covered - 16,
         _finger.dx + 1,
-        _finger.dy + 24,
+        // Before the finger is on Android's navigation bar.
+        _finger.dy + 24 + MediaQuery.viewPaddingOf(context).bottom,
       ),
     );
   }
@@ -411,6 +412,11 @@ class _FieldsOutlineSheetState extends State<FieldsOutlineSheet> {
     ];
     final siblings = outline.siblingsOf(key);
     final at = siblings.indexOf(key);
+    // A drag that starts at the edge of the screen is Android's Back.
+    final edges = MediaQuery.systemGestureInsetsOf(context);
+    final edge = Directionality.of(context) == TextDirection.rtl
+        ? edges.left
+        : edges.right;
     return Material(
       key: _rows.putIfAbsent(key, GlobalKey.new),
       color: held
@@ -515,6 +521,7 @@ class _FieldsOutlineSheetState extends State<FieldsOutlineSheet> {
                   ),
                 ),
               ),
+            SizedBox(width: edge),
           ],
         ),
       ),

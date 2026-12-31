@@ -10,7 +10,8 @@ list of ticks.
 - The list has the shape of the card: a field inside another one is indented under it.
 - Tick: show or hide, also for a field inside another one. A lock means always shown.
 - Drag the handle up or down to reorder, sideways (24 px) to put a field inside the one above or take it out.
-  Saved when let go; an interrupted drag changes nothing.
+  Saved when let go; an interrupted drag changes nothing. The handles keep clear of the edge where a
+  swipe is Android's Back (`systemGestureInsets`); without that, taking a field out closed the sheet.
 - Tap a name: Show, Label, Text (Normal / Muted / Bold), Place, Fields inside (Below / Beside), Width
   (only where the card has columns), Order. Everything a drag does can be done here too.
 - Show labels: all off, or back to those the card starts with. Reset: everything as it starts.
@@ -40,4 +41,8 @@ a default `FieldsLayout`, a card drawn from a `FieldsOutline`, and `ReportFields
 Tests: `test/unit/fields_outline_test.dart`, `test/unit/report_fields_layout_test.dart`,
 `test/widget/pos_upload_item_fields_test.dart`, `test/widget/packing_slip_layouts_test.dart`.
 
-Not tried on a phone yet.
+Tried on the Pixel 7 on 1 January 2027 (erp-testing): dragging in every direction, holding a field at
+the bottom edge (the list scrolls from 24 px above the navigation bar), hiding, labels, columns, Reset
+and Back, light and dark. Not tried: an iPhone, three-button navigation, a draft slip being packed.
+Known: when the phone changes between light and dark while the sheet is open, its top and bottom edge
+keep the old colour until it is opened again.

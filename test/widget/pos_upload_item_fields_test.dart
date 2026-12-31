@@ -405,6 +405,25 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('handles are clear of the back gesture at the edge', (
+      tester,
+    ) async {
+      tester.view.systemGestureInsets = const FakeViewPadding(
+        left: 30,
+        right: 30,
+      );
+      await pumpItems(tester);
+      await openFields(tester);
+      final width =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      final edge = 30 / tester.view.devicePixelRatio;
+      expect(
+        tester.getTopRight(handle('qty')).dx,
+        lessThanOrEqualTo(width - edge),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('an interrupted drag changes nothing', (tester) async {
       await pumpItems(tester);
       await openFields(tester);
@@ -419,39 +438,46 @@ void main() {
       expect(form().itemLayout.layout.value, same(before));
     });
 
-    testWidgets('a held field at the edge scrolls the list', (tester) async {
-      await pumpItems(tester);
-      tester.view.physicalSize = const Size(400, 640);
-      await tester.pumpAndSettle();
-      await openFields(tester);
-      final position = tester
-          .state<ScrollableState>(
-            find
-                .descendant(
-                  of: find.byType(FieldsOutlineSheet),
-                  matching: find.byType(Scrollable),
-                )
-                .first,
-          )
-          .position;
-      // Low in the sheet, with more of the list below it.
-      Scrollable.ensureVisible(tester.element(handle('qty')), alignment: .8);
-      await tester.pumpAndSettle();
-      final from = position.pixels;
-      expect(from, lessThan(position.maxScrollExtent));
-      final gesture = await tester.startGesture(
-        tester.getCenter(handle('qty')),
-      );
-      await gesture.moveTo(const Offset(370, 636));
-      for (var i = 0; i < 40; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(position.pixels, greaterThan(from));
-      await gesture.up();
-      await tester.pumpAndSettle();
-      expect(outline().fields.last.key, 'qty');
-      expect(tester.takeException(), isNull);
-    });
+    for (final bar in [0.0, 32.0]) {
+      testWidgets('a held field at the edge scrolls the list, bar $bar', (
+        tester,
+      ) async {
+        await pumpItems(tester);
+        tester.view.viewPadding = FakeViewPadding(
+          bottom: bar * tester.view.devicePixelRatio,
+        );
+        tester.view.physicalSize = const Size(400, 640);
+        await tester.pumpAndSettle();
+        await openFields(tester);
+        final position = tester
+            .state<ScrollableState>(
+              find
+                  .descendant(
+                    of: find.byType(FieldsOutlineSheet),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            )
+            .position;
+        // Low in the sheet, with more of the list below it.
+        Scrollable.ensureVisible(tester.element(handle('qty')), alignment: .8);
+        await tester.pumpAndSettle();
+        final from = position.pixels;
+        expect(from, lessThan(position.maxScrollExtent));
+        final gesture = await tester.startGesture(
+          tester.getCenter(handle('qty')),
+        );
+        await gesture.moveTo(Offset(370, 636 - bar));
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(position.pixels, greaterThan(from));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(outline().fields.last.key, 'qty');
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('a name opens the settings of its field', (tester) async {
       await pumpItems(tester);
