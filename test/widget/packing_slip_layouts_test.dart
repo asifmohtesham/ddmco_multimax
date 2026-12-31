@@ -29,6 +29,9 @@ import '../support/packing_slip_form_kit.dart';
 
 const _phone = Size(390, 844);
 
+/// Shows the case and the whole note at once.
+const _tallPhone = Size(390, 1400);
+
 /// PS-1 holds 156 of the first row, PS-2 100, and PS-3 is submitted.
 PackingSlipApi _threeCases() => PackingSlipApi([
   slipRow('PS-1', 'row-1', 156),
@@ -60,8 +63,12 @@ void _change(PackingSlipFormController form, double qty) {
 /// The heading [title] with [value] beside it.
 Finder _heading(String title, String value) => find.byWidgetPredicate((it) {
   if (it is! Wrap) return false;
-  final texts = it.children.whereType<Text>().map((text) => text.data);
-  return texts.join('|') == '$title|$value';
+  final first = it.children.first;
+  final last = it.children.last;
+  return first is Text &&
+      first.data == title &&
+      last is Wrap &&
+      (last.children.last as Text).data == value;
 });
 
 /// The case's chip in the strip.
@@ -269,7 +276,11 @@ void main() {
   });
 
   testWidgets('Combined: the case above, the whole note below', (tester) async {
-    final form = await _open(tester, _threeCases());
+    final form = await openPackingSlip(
+      tester,
+      _threeCases(),
+      size: _tallPhone,
+    );
     double top(Finder finder) => tester.getTopLeft(finder).dy;
     final inCase = find.byIcon(Icons.edit_outlined);
     final ofCase = _heading('Case 1', '156');
@@ -281,7 +292,7 @@ void main() {
     expect(top(ofNote), lessThan(top(packed)));
     expect(top(packed), lessThan(top(find.text('56 left'))));
     expect(top(find.text('56 left')), lessThan(top(find.text('300 left'))));
-    expect(find.text('#2 Name of BELT'), findsOneWidget);
+    expect(find.text('2. Name of BELT'), findsOneWidget);
     expect(find.textContaining('Other cases'), findsNothing);
     expect(find.text('Still to pack'), findsNothing);
     // Everything packed, whichever case it is in: 268 of 624.
@@ -307,16 +318,16 @@ void main() {
   testWidgets('Combined: both sections are as wide as the screen', (
     tester,
   ) async {
-    await _open(tester, _threeCases());
+    await openPackingSlip(tester, _threeCases(), size: _tallPhone);
     for (final it in tester.renderObjectList<RenderBox>(
       find.byType(PackingRowShell),
     )) {
       expect(it.localToGlobal(Offset.zero).dx, 0);
-      expect(it.size.width, _phone.width);
+      expect(it.size.width, _tallPhone.width);
     }
     // Their text starts where the headings do.
     expect(
-      tester.getTopLeft(find.text('#2 Name of BELT')).dx,
+      tester.getTopLeft(find.text('2. Name of BELT')).dx,
       tester.getTopLeft(find.text('Delivery Note')).dx,
     );
   });
@@ -361,7 +372,7 @@ void main() {
       expect(row.hitTestable(), findsOneWidget);
       expect(
         tester.getTopLeft(row).dy,
-        lessThan(tester.getTopLeft(find.text('#10 Name of BELT').first).dy),
+        lessThan(tester.getTopLeft(find.text('10. Name of BELT').first).dy),
       );
       expect(find.text('5 Nos of BELT added to Case 1'), findsOneWidget);
       await closeSheet(tester);
@@ -388,7 +399,7 @@ void main() {
       ];
       expect(shown(), ['row-2', 'row-4', 'row-5']);
       double top(int serial) =>
-          tester.getTopLeft(find.text('#$serial Name of BELT').first).dy;
+          tester.getTopLeft(find.text('$serial. Name of BELT').first).dy;
       expect(top(2), lessThan(top(4)));
       expect(top(4), lessThan(top(5)));
       // The slip comes back sorted by serial.
@@ -400,7 +411,7 @@ void main() {
 
     testWidgets('a tapped item leaves the list where it was', (tester) async {
       final form = await openFull(tester);
-      final row = find.text('#13 Name of BELT').hitTestable();
+      final row = find.text('13. Name of BELT').hitTestable();
       await tester.dragUntilVisible(row, list, const Offset(0, -200));
       await settle(tester);
       final before = tester.getTopLeft(row).dy;
@@ -429,7 +440,7 @@ void main() {
 
     for (final (name, scroll) in [
       ('partly in sight', 330.0),
-      ('just out of sight', 560.0),
+      ('just out of sight', 860.0),
     ]) {
       testWidgets('a tapped item with the case $name', (tester) async {
         final form = await openPackingSlip(
@@ -443,7 +454,7 @@ void main() {
         await settle(tester);
         final last = find.byIcon(Icons.edit_outlined).hitTestable();
         expect(last, scroll < 500 ? findsWidgets : findsNothing);
-        final row = find.text('#1 Name of BELT').last;
+        final row = find.text('1. Name of BELT').last;
         final before = tester.getTopLeft(row).dy;
         form.prepareSheetForAdd(form.linkedDeliveryNote.value!.items[12]);
         await settle(tester);
@@ -471,7 +482,7 @@ void main() {
       final top = tester.getTopLeft(headline).dy;
       tester.widget<CustomScrollView>(list).controller!.jumpTo(top - strip);
       await settle(tester);
-      final row = find.text('#1 Name of BELT').last;
+      final row = find.text('1. Name of BELT').last;
       final before = tester.getTopLeft(row).dy;
       form.packingSlip.value = form.packingSlip.value!.copyWith(
         items: form.packingSlip.value!.items.sublist(1),
@@ -492,7 +503,7 @@ void main() {
       await settle(tester);
       await tester.drag(list, const Offset(0, -500));
       await settle(tester);
-      final row = find.textContaining('#5 Name of BELT');
+      final row = find.textContaining('5. Name of BELT');
       final before = tester.getTopLeft(row).dy;
       form.prepareSheetForAdd(form.linkedDeliveryNote.value!.items[12]);
       await settle(tester);
@@ -843,7 +854,7 @@ void main() {
   testWidgets('Combined: which case has the rest', (tester) async {
     await _open(tester, _threeCases());
     // On the row, and on the strip as the case total.
-    expect(find.text('Case 2 · 100'), findsNWidgets(2));
+    expect(find.text('Case 2 · Qty 100'), findsOneWidget);
     expect(_case('Case 2 · 100'), findsOneWidget);
   });
 
@@ -1185,8 +1196,11 @@ void main() {
 
     testWidgets('come from the Delivery Note row', (tester) async {
       await _open(tester, api());
-      expect(inCase(find.text('BELT · ZK-309')), findsOneWidget);
-      expect(inCase(find.text('Belts')), findsOneWidget);
+      expect(inCase(find.text('BELT')), findsOneWidget);
+      expect(inCase(find.text('ZK-309')), findsOneWidget);
+      // All of the serial has it, so the heading does.
+      expect(find.text('Belts'), findsOneWidget);
+      expect(inCase(find.text('Belts')), findsNothing);
     });
 
     testWidgets('are there for a row that is not saved yet', (tester) async {
@@ -1203,8 +1217,9 @@ void main() {
         ],
       );
       await settle(tester);
-      expect(inCase(find.text('NEW · ZK-309')), findsOneWidget);
-      expect(inCase(find.text('Belts')), findsNWidgets(2));
+      expect(inCase(find.text('NEW')), findsOneWidget);
+      expect(inCase(find.text('ZK-309')), findsNWidgets(2));
+      expect(find.text('Belts'), findsNWidgets(2));
     });
 
     testWidgets('the slip has the last word on Variant Of', (tester) async {
@@ -1214,7 +1229,8 @@ void main() {
         items: [slip.items.single.copyWith(customVariantOf: 'OWN')],
       );
       await settle(tester);
-      expect(inCase(find.text('BELT · OWN')), findsOneWidget);
+      expect(inCase(find.text('OWN')), findsOneWidget);
+      expect(inCase(find.text('ZK-309')), findsNothing);
     });
 
     testWidgets('without the note the code stands alone', (tester) async {
@@ -1222,7 +1238,8 @@ void main() {
       form.linkedDeliveryNote.value = null;
       await settle(tester);
       expect(inCase(find.text('BELT')), findsOneWidget);
-      expect(inCase(find.text('Belts')), findsNothing);
+      expect(find.text('Variant Of'), findsNothing);
+      expect(find.text('Item Group'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -1241,9 +1258,181 @@ void main() {
         size: const Size(360, 800),
         textScale: 2,
       );
-      expect(inCase(find.text('Straps and Buckles')), findsOneWidget);
+      expect(find.text('Straps and Buckles'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('Nested fields', () {
+    /// Serial 1 is BELT and STRAP, serial 2 BELT; the POS Upload names both.
+    PackingSlipApi api({bool withUpload = true}) {
+      final api = PackingSlipApi([
+        slipRow('PS-1', 'row-1', 10),
+        slipRow('PS-1', 'row-2', 20),
+        slipRow('PS-1', 'row-3', 30),
+      ], serials: 3)
+        ..uom = 'Nos'
+        ..codes['row-2'] = 'STRAP';
+      final rows = api.existingNote!['items'] as List;
+      (rows[0] as Map).addAll(<String, Object>{'idx': 1, 'batch_no': 'B-1'});
+      (rows[1] as Map).addAll(<String, Object>{
+        'idx': 2,
+        'item_code': 'STRAP',
+        'item_name': 'Name of STRAP',
+        'item_group': 'Straps',
+        'custom_invoice_serial_number': '1',
+      });
+      (rows[2] as Map)['custom_invoice_serial_number'] = '2';
+      if (withUpload) {
+        api.existingNote!['po_no'] = 'KA-1';
+        api.posUpload = {
+          'name': 'KA-1',
+          'items': [
+            {'idx': 1, 'item_name': 'Belt with Strap', 'quantity': 624},
+            {'idx': 2, 'item_name': 'name of  belt', 'quantity': 312},
+          ],
+        };
+      }
+      return api;
+    }
+
+    Future<PackingSlipFormController> open(
+      WidgetTester tester,
+      PackingSlipApi api,
+    ) => openPackingSlip(tester, api, size: const Size(800, 1800));
+
+    final labels = [
+      'Invoice Serial Number. Item Name',
+      'Item Code',
+      'Item Name',
+      'Item Group',
+      'Batch No',
+      'Qty',
+      'PS Qty / DN Qty',
+    ];
+
+    testWidgets('the POS Upload name is inside its row number', (tester) async {
+      await open(tester, api());
+      // In the case and in the note: once for both items of serial 1.
+      expect(find.text('1. Belt with Strap'), findsNWidgets(2));
+      expect(find.text('2. name of  belt'), findsNWidgets(2));
+      // The item's own name where it says something else, twice in serial 1.
+      expect(find.text('Name of BELT'), findsNWidgets(2));
+      expect(find.text('Name of STRAP'), findsNWidgets(2));
+    });
+
+    testWidgets('without the POS Upload the note has the name', (tester) async {
+      await open(tester, api(withUpload: false));
+      expect(find.text('1. Name of BELT'), findsNWidgets(2));
+      expect(find.text('2. Name of BELT'), findsNWidgets(2));
+      expect(find.text('Name of BELT'), findsNothing);
+      expect(find.text('Name of STRAP'), findsNWidgets(2));
+    });
+
+    testWidgets('an Item Group that differs is on each item', (tester) async {
+      await open(tester, api());
+      Finder inRows(String text) => find.descendant(
+        of: find.byType(PackingRowShell),
+        matching: find.text(text),
+      );
+      expect(inRows('Belts'), findsOneWidget);
+      expect(inRows('Straps'), findsOneWidget);
+      // Serial 2 has one for all it holds.
+      expect(find.text('Belts'), findsNWidgets(2));
+    });
+
+    testWidgets('the serial packed last is on top, whole', (tester) async {
+      final form = await open(tester, api());
+      tapRow(form, 1);
+      await settle(tester);
+      expect(acceptsQty(5), isTrue);
+      unawaited(form.addItem());
+      await settle(tester);
+      expect(form.caseBySerial.keys.first, '1');
+      expect(form.caseBySerial['1']!.map((it) => it.dnDetail), [
+        'row-2',
+        'row-1',
+      ]);
+      expect(form.caseBySerial['2'], hasLength(1));
+      await closeSheet(tester);
+    });
+
+    testWidgets('rows without a serial keep their own names', (tester) async {
+      final form = await open(tester, api());
+      final slip = form.packingSlip.value!;
+      form.packingSlip.value = slip.copyWith(
+        items: [
+          for (final item in slip.items)
+            item.copyWith(customInvoiceSerialNumber: ''),
+        ],
+      );
+      await settle(tester);
+      expect(form.caseBySerial.keys, ['0']);
+      expect(find.text('No invoice serial'), findsOneWidget);
+    });
+
+    testWidgets('labels are shown first, hidden from the menu, and back', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester, api());
+      for (final label in labels) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
+      await _tap(tester, find.byTooltip('More'));
+      await _tap(tester, find.text('Hide field labels'));
+      for (final label in labels) {
+        expect(find.text(label), findsNothing, reason: label);
+      }
+      expect(PackingSlipLayout.savedFieldLabels, isFalse);
+      // What a bare number would not say stays.
+      expect(find.textContaining('POS Qty 624'), findsOneWidget);
+      expect(find.text('Row #1'), findsOneWidget);
+      expect(find.text('Total Qty'), findsOneWidget);
+      // A screen reader still names the fields.
+      expect(find.bySemanticsLabel(RegExp('Item Code BELT')), findsWidgets);
+
+      await _tap(tester, find.byTooltip('More'));
+      await _tap(tester, find.text('Show field labels'));
+      for (final label in labels) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
+      expect(PackingSlipLayout.savedFieldLabels, isTrue);
+      semantics.dispose();
+    });
+
+    testWidgets('each user has their own choice', (tester) async {
+      await open(tester, api());
+      final storage = Get.find<StorageService>();
+      await storage.savePackingFieldLabels('other@example.com', false);
+      expect(PackingSlipLayout.savedFieldLabels, isTrue);
+      expect(storage.getPackingFieldLabels('other@example.com'), isFalse);
+    });
+
+    for (final labelled in [true, false]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        testWidgets('fit a small phone, labels $labelled, text $scale', (
+          tester,
+        ) async {
+          final form = await openPackingSlip(
+            tester,
+            api(),
+            size: const Size(360, 800),
+            textScale: scale,
+          );
+          if (!labelled) await form.toggleFieldLabels();
+          await settle(tester);
+          for (var i = 0; i < 6; i++) {
+            await tester.drag(
+              find.byType(CustomScrollView),
+              const Offset(0, -600),
+            );
+            await settle(tester);
+            expect(tester.takeException(), isNull);
+          }
+        });
+      }
+    }
   });
 
   group('Item Image of what the case holds', () {

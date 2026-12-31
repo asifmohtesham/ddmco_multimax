@@ -130,6 +130,16 @@ class PackingSlipApi extends FakeDeliveryNoteApi {
   /// Holds the answer back until completed.
   Completer<void>? gate;
 
+  /// As on the note's row; a row the note does not have, by its number.
+  String _serial(String dnDetail) {
+    for (final row in existingNote?['items'] as List? ?? const []) {
+      if ((row as Map)['name'] == dnDetail) {
+        return '${row['custom_invoice_serial_number']}';
+      }
+    }
+    return dnDetail.split('-').last;
+  }
+
   Map<String, dynamic> _slip(String name) => {
     'name': name,
     'delivery_note': 'DN-1',
@@ -146,10 +156,10 @@ class PackingSlipApi extends FakeDeliveryNoteApi {
             'name': '$name-$i',
             'dn_detail': row.dnDetail,
             'item_code': codes[row.dnDetail] ?? 'BELT',
-            'item_name': 'Name of BELT',
+            'item_name': 'Name of ${codes[row.dnDetail] ?? 'BELT'}',
             'uom': uom,
             'qty': row.qty,
-            'custom_invoice_serial_number': row.dnDetail.split('-').last,
+            'custom_invoice_serial_number': _serial(row.dnDetail),
           },
     ],
   };

@@ -144,6 +144,9 @@ class PackingSlipFormController extends GetxController
 
   late final layout = PackingSlipLayout.saved.obs;
 
+  /// Whether Combined shows its fields with their labels.
+  late final fieldLabels = PackingSlipLayout.savedFieldLabels.obs;
+
   final TextEditingController barcodeController = TextEditingController();
 
 
@@ -1133,6 +1136,12 @@ class PackingSlipFormController extends GetxController
   /// Lays the open form out anew, wherever the choice was made.
   void useLayout(PackingSlipLayout picked) => layout.value = picked;
 
+  /// Shows or hides the field labels, and remembers it for this user.
+  Future<void> toggleFieldLabels() {
+    fieldLabels.toggle();
+    return PackingSlipLayout.saveFieldLabels(fieldLabels.value);
+  }
+
   // ---------------------------------------------------------------------------
   // Grouping & counting
   // ---------------------------------------------------------------------------
@@ -1163,6 +1172,16 @@ class PackingSlipFormController extends GetxController
         posUpload.value!.items.firstWhereOrNull((i) => i.idx == idx);
     return item?.itemName ?? '';
   }
+
+  /// The Item Name of the POS Upload line [serial]; without that line, of its
+  /// first Delivery Note row, else [orElse]. Rows without a serial ('0') have
+  /// no name in common.
+  String nameOfSerial(String serial, {String? orElse}) => serial == '0'
+      ? ''
+      : _filled(getPosItemName(serial)) ??
+          _filled(getDnItemsForSerial(serial).firstOrNull?.itemName) ??
+          orElse ??
+          '';
 
   List<DeliveryNoteItem> getDnItemsForSerial(String serial) {
     if (linkedDeliveryNote.value == null) return [];
@@ -1697,6 +1716,14 @@ class PackingSlipFormController extends GetxController
       ...items.where((it) => !_packedHere.contains(it.dnDetail)),
     ];
   }
+
+  /// [rowsLastPackedFirst] by invoice serial ('0' for none): the serial packed
+  /// last is on top with all the case holds of it.
+  Map<String, List<PackingSlipItem>> get caseBySerial =>
+      groupBy(rowsLastPackedFirst, (item) {
+        final serial = item.customInvoiceSerialNumber ?? '';
+        return serial.isEmpty ? '0' : serial;
+      });
 
   void _openSheetForAdd(
     DeliveryNoteItem item, {

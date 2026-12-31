@@ -11,7 +11,7 @@ is kept on the phone (`packing_slip_layout::<user>`). Both do the same things.
 
 | Layout | On screen |
 |---|---|
-| **Combined** (default) | A strip of cases with their quantity, All cases before it and New case after it; every item the open case holds: rows packed since it was opened first, the last one on top, then the others by invoice serial (`rowsLastPackedFirst`; the slip itself stays sorted by serial); see "Two sections" below; Pending / Completed / All, which count and list Delivery Note rows; those rows by invoice serial, each with the cases that hold it |
+| **Combined** (default) | A strip of cases with their quantity, All cases before it and New case after it; every item the open case holds, by invoice serial (`caseBySerial`): the serial packed last on top with all the case holds of it, its last packed row first, then the others by number (the slip itself stays sorted by serial); see "Nested fields" and "Two sections" below; Pending / Completed / All, which count and list Delivery Note rows; those rows by invoice serial, each with the cases that hold it |
 | **Tabs** | The form as it was before 2.95.0: Details and Items in tabs, Save in the header, All / Pending / Completed, a card per invoice serial that opens (one at a time), Total Qty and scan field below |
 
 Two sections, so that a figure of the open case is never read as one of the whole note:
@@ -22,6 +22,30 @@ Two sections, so that a figure of the open case is never read as one of the whol
   user, 31 December 2026), so all text starts under the headings. `filledCases` counts cases that hold something of the note, a
   slip for cases 3 to 6 as four; the count is left out while the other slips are not known. A row packed
   over its quantity counts as full, not more.
+
+### Nested fields
+
+Chosen by the user on 31 December 2026 from the prototype
+[multimax-packing-slip-field-names](https://sketch.frappe.io/u/asifmohtesham/multimax-packing-slip-field-names?v=field-names.nested-fields).
+Each field sits inside the one it belongs to, in the case and in the Delivery Note:
+
+- **Heading:** the POS Upload Item's Item Name inside its row number, which is the Invoice Serial
+  Number: `1. Card Holder 6 Slot`, full stop and space (`PackingSerialHeading`). Without that line
+  the name is that of the first Delivery Note row of the serial, else of the item (`nameOfSerial`).
+  Rows without a serial are under "No invoice serial".
+- **Inside, behind a line:** Item Image, Item Code, Variant Of, Batch No and Qty, with the UOM in the
+  Qty (`40 Nos`). In the Delivery Note also Row # and the cases that hold the row.
+- **Item Name** is on an item only when it says something else than the heading (capitals and
+  spaces do not count). A POS Upload line is often delivered as several Items, so this is common.
+- **Item Group** is in the heading of the case when all its items there share it, else on each item: a
+  strap and its buckle have the same serial and different groups.
+
+**Labels** are shown at first. ⋮ > Hide field labels / Show field labels switches them for the case and
+the note together; the choice is kept per user on the phone (`packing_slip_field_labels::<user>`).
+Row #, POS / DN / PS Qty in the headings and Total Qty stay, since their numbers say nothing alone.
+A screen reader hears the names of the fields either way. Tabs has no such switch.
+
+With text above 115% quantities go below the codes, so that codes are not broken.
 
 Until 31 December 2026 one line held both ("Case 3: 180 · 1032 of 2064 left"), over a bar that
 showed what was packed.
@@ -48,8 +72,7 @@ Combined:
 - **Side bars:** on a phone on its side everything stays clear of the camera and navigation bar
   (`sideInsets`), and the strip keeps the open case in view when the phone is turned.
 - **Rows:** tap to pack or to change what the case holds, swipe to remove.
-- **What the case holds** shows Variant Of beside the item code and Item Group as a tag, as the
-  item sheet does (required by the user, 30 December 2026). Variant Of is a field of the slip's row
+- **What the case holds** shows Variant Of and Item Group (required by the user, 30 December 2026). Variant Of is a field of the slip's row
   (`custom_variant_of`); Item Group is not, so it comes from the Delivery Note row by `dn_detail`
   and is missing when the note cannot be read or no longer has the row.
 - **Item Image** leads each row of what the case holds, in place of the quantity (asked for by the
@@ -124,6 +147,7 @@ In `lib/app/modules/packing_slip/form/`:
 | `packing_case.dart` | `PackingCase` and `packingCases` |
 | `packing_slip_form_controller.dart` | "Cases of the note" and "What is still to pack" |
 | `widgets/packing_slip_combined.dart`, `widgets/packing_slip_case_strip.dart` | Combined, and its strip of cases |
+| `widgets/packing_slip_nested.dart` | Heading of an invoice serial, fields with or without their label, the line behind which they are nested |
 | `widgets/packing_slip_tabs.dart`, `widgets/packing_slip_total_qty_bar.dart` | Tabs |
 | `widgets/packing_slip_more_menu.dart`, `widgets/packing_slip_note_state.dart` | ⋮ menu; what shows while the Delivery Note is not there |
 | `widgets/packing_slip_dock.dart` | Total, Save and scan field |
@@ -163,5 +187,8 @@ opened from the list was cut off in the strip once the other cases were read.
 Item Image on the case rows, Galaxy XCover7, 31 December 2026: a draft case of one item, one of two
 items without images, a submitted case of five, the image shown large, the row tap, dark and light.
 Found and fixed: the quantities of a submitted case did not end under its total.
+
+Nested fields: widget tests and rendered screens only (light, dark, large text, labels hidden), 31 December 2026.
+Not tried on a phone yet.
 
 Still to check: a real scanner, an ordinary user (the account used has wide rights), iPhone.

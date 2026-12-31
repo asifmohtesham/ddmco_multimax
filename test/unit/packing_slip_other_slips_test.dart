@@ -302,7 +302,9 @@ void main() {
     final api = PackingSlipApi([slipRow('PS-2', 'row-1', 156)]);
     await openPackingSlip(tester, api);
     expect(find.text('156 / 312'), findsOneWidget);
-    expect(find.text('Case 2 · 156'), findsNWidgets(2));
+    // On the strip, and on the row.
+    expect(find.text('Case 2 · 156'), findsOneWidget);
+    expect(find.text('Case 2 · Qty 156'), findsOneWidget);
 
     api.rows = [slipRow('PS-2', 'row-1', 200)];
     PackingSlipProvider.notifyChanged('DN-1');

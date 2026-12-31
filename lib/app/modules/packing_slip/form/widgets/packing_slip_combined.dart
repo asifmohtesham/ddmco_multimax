@@ -7,6 +7,7 @@ import 'package:multimax/app/modules/global_widgets/item_image.dart';
 import 'package:multimax/app/modules/global_widgets/selectable_filter_chip.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dn_link_banner.dart';
+import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_nested.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_other_slips_banner.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_row.dart';
 
@@ -55,12 +56,41 @@ class _PackingSlipCombinedState extends State<PackingSlipCombined> {
     }
   }
 
+  String _headingName(String serial, List<PackingSlipItem> rows) =>
+      controller.nameOfSerial(serial, orElse: rows.first.itemName);
+
+  /// The Item Group of all [rows]; empty when they differ, as a strap and its
+  /// buckle do.
+  String _sharedGroup(List<PackingSlipItem> rows) {
+    final all = {for (final row in rows) controller.itemGroupOf(row)};
+    return all.length == 1 ? all.single : '';
+  }
+
+  Widget _caseHeading(
+    String serial,
+    List<PackingSlipItem> rows, {
+    required bool labelled,
+  }) => Container(
+    color: context.scheme.subtle,
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpace.s4,
+      vertical: AppSpace.s2,
+    ),
+    child: PackingSerialHeading(
+      serial: serial,
+      name: _headingName(serial, rows),
+      itemGroup: _sharedGroup(rows),
+      labelled: labelled,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Obx(() {
     final items = controller.packingSlip.value!.items;
     // The last one packed stays in sight however full the case is.
-    final shown = controller.rowsLastPackedFirst;
-    final toReveal = shown.firstWhereOrNull((it) => it.dnDetail == _toReveal);
+    final groups = controller.caseBySerial.entries;
+    final labelled = controller.fieldLabels.value;
+    final toReveal = items.firstWhereOrNull((it) => it.dnDetail == _toReveal);
     final hasNote = controller.linkedDeliveryNote.value != null;
     final listed = controller.rowsIn(controller.shownFilter).entries.toList();
 
@@ -94,18 +124,32 @@ class _PackingSlipCombinedState extends State<PackingSlipCombined> {
                         if (items.length == 1 && items.single.uom.isNotEmpty)
                           items.single.uom,
                       ].join(' '),
+                      valueLabel: 'Total Qty',
                     ),
                   ),
                 ),
-              for (final item in shown) ...[
-                const Divider(height: 1),
-                _CaseRow(
-                  item,
-                  // One item alone has the quantity in the heading.
-                  showQty: shown.length > 1,
-                  key: identical(item, toReveal) ? _revealed : null,
-                ),
-              ],
+              for (final MapEntry(key: serial, value: rows) in groups)
+                for (final (index, item) in rows.indexed)
+                  Column(
+                    // The first row comes into sight with its heading.
+                    key: identical(item, toReveal) ? _revealed : null,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Divider(height: 1),
+                      if (index == 0) ...[
+                        _caseHeading(serial, rows, labelled: labelled),
+                        const Divider(height: 1),
+                      ],
+                      _CaseRow(
+                        item,
+                        // One item alone has the quantity in the heading.
+                        showQty: items.length > 1,
+                        labelled: labelled,
+                        heading: _headingName(serial, rows),
+                        showGroup: _sharedGroup(rows).isEmpty,
+                      ),
+                    ],
+                  ),
             ],
           ),
         ),
@@ -168,10 +212,11 @@ class _RenderSteadySliver extends RenderSliverToBoxAdapter {
 
 /// Names what the rows under it add up to: '[title]   [value]'.
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.title, this.value);
+  const _SectionHeading(this.title, this.value, {this.valueLabel});
 
   final String title;
   final String value;
+  final String? valueLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -189,7 +234,20 @@ class _SectionHeading extends StatelessWidget {
           spacing: AppSpace.s3,
           children: [
             Text(title, style: style),
-            Text(value, style: style),
+            Wrap(
+              spacing: AppSpace.s2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (valueLabel case final label?)
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.scheme.textMuted,
+                    ),
+                  ),
+                Text(value, style: style),
+              ],
+            ),
           ],
         ),
       ),
@@ -327,30 +385,58 @@ class _EmptyCase extends StatelessWidget {
 
 /// What the open case holds of one item.
 class _CaseRow extends GetView<PackingSlipFormController> {
-  const _CaseRow(this.item, {super.key, required this.showQty});
+  const _CaseRow(
+    this.item, {
+    required this.showQty,
+    required this.labelled,
+    required this.heading,
+    required this.showGroup,
+  });
 
   final PackingSlipItem item;
   final bool showQty;
+  final bool labelled;
+
+  /// The name in the heading above; the item's own is shown when it differs.
+  final String heading;
+
+  /// The heading has no Item Group for all its rows.
+  final bool showGroup;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.scheme;
-    final text = Theme.of(context).textTheme;
-    final small = text.bodySmall?.copyWith(color: scheme.textMuted);
-    final about = serialAndName(item.customInvoiceSerialNumber, item.itemName);
     final variantOf = controller.variantOf(item);
-    final itemGroup = controller.itemGroupOf(item);
+    final itemGroup = showGroup ? controller.itemGroupOf(item) : '';
+    // With large text the quantity goes below, so that codes stay whole.
+    final qtyBelow = showQty && isLargeText(context);
+    final qty = PackingFigure(
+      'Qty',
+      packQty(item.qty),
+      item.uom,
+      labelled: labelled,
+      strong: true,
+      inline: qtyBelow,
+    );
+    final edit = Obx(
+      () => controller.isDraft
+          ? Padding(
+              padding: const EdgeInsets.only(left: AppSpace.s3),
+              child: Icon(
+                Icons.edit_outlined,
+                size: 20,
+                color: context.scheme.textMuted,
+                semanticLabel: 'Change quantity',
+              ),
+            )
+          : const SizedBox.shrink(),
+    );
     return Material(
-      color: scheme.fg,
+      color: context.scheme.fg,
       child: PackingRowShell(
         dnDetail: item.dnDetail,
         item: item,
         onTap: () => controller.editItem(item),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.s4,
-            vertical: AppSpace.s3,
-          ),
+        child: PackingNested(
           child: Row(
             children: [
               _ItemImage(item),
@@ -359,57 +445,36 @@ class _CaseRow extends GetView<PackingSlipFormController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // As in the item sheet.
-                    Wrap(
-                      spacing: AppSpace.s2,
-                      runSpacing: AppSpace.s1,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          [
-                            item.itemCode,
-                            if (variantOf.isNotEmpty) variantOf,
-                          ].join(' · '),
-                          style: text.titleSmall?.copyWith(color: scheme.text),
-                        ),
-                        if (itemGroup.isNotEmpty) PackingTag(itemGroup),
-                      ],
+                    PackingField(
+                      'Item Code',
+                      item.itemCode,
+                      labelled: labelled,
+                      strong: true,
                     ),
-                    if (about.isNotEmpty) Text(about, style: small),
-                    if (item.batchNo.isNotEmpty)
-                      Text('Batch: ${item.batchNo}', style: small),
-                  ],
-                ),
-              ),
-              if (showQty) ...[
-                const SizedBox(width: AppSpace.s3),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      packQty(item.qty),
-                      style: text.titleMedium?.copyWith(
-                        color: scheme.text,
-                        fontWeight: FontWeight.w700,
+                    for (final (label, value) in [
+                      if (!sameItemName(item.itemName, heading))
+                        ('Item Name', item.itemName),
+                      ('Variant Of', variantOf),
+                      ('Item Group', itemGroup),
+                      ('Batch No', item.batchNo),
+                    ])
+                      if (value.isNotEmpty)
+                        PackingField(label, value, labelled: labelled),
+                    if (qtyBelow)
+                      Row(
+                        children: [
+                          Expanded(child: qty),
+                          edit,
+                        ],
                       ),
-                    ),
-                    if (item.uom.isNotEmpty) Text(item.uom, style: small),
                   ],
                 ),
-              ],
-              Obx(
-                () => controller.isDraft
-                    ? Padding(
-                        padding: const EdgeInsets.only(left: AppSpace.s3),
-                        child: Icon(
-                          Icons.edit_outlined,
-                          size: 20,
-                          color: scheme.textMuted,
-                          semanticLabel: 'Change quantity',
-                        ),
-                      )
-                    : const SizedBox.shrink(),
               ),
+              if (showQty && !qtyBelow) ...[
+                const SizedBox(width: AppSpace.s3),
+                qty,
+              ],
+              if (!qtyBelow) edit,
             ],
           ),
         ),

@@ -34,6 +34,14 @@ enum PackingSlipLayout {
     return values.asNameMap()[name] ?? combined;
   }
 
+  /// Whether Combined names its fields: until the signed-in user hides the
+  /// labels, it does.
+  static bool get savedFieldLabels =>
+      Get.find<StorageService>().getPackingFieldLabels(_user) ?? true;
+
+  static Future<void> saveFieldLabels(bool shown) =>
+      Get.find<StorageService>().savePackingFieldLabels(_user, shown);
+
   static Future<void> _save(PackingSlipLayout layout) async {
     if (Get.isRegistered<PackingSlipFormController>()) {
       Get.find<PackingSlipFormController>().useLayout(layout);

@@ -32,6 +32,15 @@ class _FakeStorage extends Fake implements StorageService {
   @override
   Future<void> savePackingSlipLayout(String user, String layout) async =>
       packingSlipLayout = layout;
+
+  final _packingFieldLabels = <String, bool>{};
+
+  @override
+  bool? getPackingFieldLabels(String user) => _packingFieldLabels[user];
+
+  @override
+  Future<void> savePackingFieldLabels(String user, bool shown) async =>
+      _packingFieldLabels[user] = shown;
 }
 
 class _FakeDataWedge extends GetxService implements DataWedgeService {

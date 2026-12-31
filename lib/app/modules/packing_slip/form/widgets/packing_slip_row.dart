@@ -6,14 +6,9 @@ import 'package:multimax/app/data/models/packing_slip_model.dart';
 import 'package:multimax/app/data/utils/formatting_helper.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/ps_serial_balance.dart';
+import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_nested.dart';
 
 String packQty(double qty) => FormattingHelper.formatQty(qty);
-
-/// '#3 Leather belt', or the name alone without an invoice serial.
-String serialAndName(String? serial, String? name) => [
-  if (serial != null && serial.isNotEmpty && serial != '0') '#$serial',
-  if (name != null && name.isNotEmpty) name,
-].join(' ');
 
 /// Status ink for text and icons: x700 in light mode, x300 in dark.
 Color statusInk(BuildContext context, {required Color light, required Color dark}) =>
@@ -153,95 +148,117 @@ class PackingTag extends StatelessWidget {
 
 /// A Delivery Note row: what is left of it, and which cases hold the rest.
 class PackingNoteRow extends GetView<PackingSlipFormController> {
-  const PackingNoteRow({super.key, required this.row});
+  const PackingNoteRow({super.key, required this.row, required this.heading});
 
   final DeliveryNoteItem row;
+
+  /// The name in the heading above; the item's own is shown when it differs.
+  final String heading;
 
   @override
   Widget build(BuildContext context) => Obx(() {
     final scheme = context.scheme;
     final text = Theme.of(context).textTheme;
+    final labelled = controller.fieldLabels.value;
     final left = controller.leftOnRow(row);
     final packed = controller.getPackedQtyForDnItem(row.name);
     final bySlip = controller.packedBySlip(row.name);
-    final done = left <= 0;
-    final uom = row.uom ?? '';
+    final itemName = row.itemName ?? '';
     final batch = row.batchNo ?? '';
-    final small = text.bodySmall?.copyWith(color: scheme.textMuted);
+    final idx = row.idx ?? 0;
+    final below = isLargeText(context);
+
+    final fields = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PackingField(
+          'Item Code',
+          row.itemCode,
+          labelled: labelled,
+          strong: true,
+        ),
+        if (itemName.isNotEmpty && !sameItemName(itemName, heading))
+          PackingField('Item Name', itemName, labelled: labelled),
+        if (batch.isNotEmpty)
+          PackingField('Batch No', batch, labelled: labelled),
+        // A bare number would say nothing.
+        if (idx > 0)
+          labelled
+              ? PackingField('Row #', '$idx', labelled: true)
+              : Text(
+                  'Row #$idx',
+                  style: text.bodySmall?.copyWith(color: scheme.textMuted),
+                ),
+      ],
+    );
+    final figures = [
+      if (left <= 0)
+        Icon(
+          Icons.check_circle,
+          color: doneInk(context),
+          semanticLabel: 'All packed',
+        )
+      else
+        Text(
+          '${packQty(left)} left',
+          style: text.titleMedium?.copyWith(
+            color: scheme.text,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      PackingFigure(
+        'PS Qty / DN Qty',
+        '${packQty(packed)} / ${packQty(row.qty)}',
+        row.uom ?? '',
+        labelled: labelled,
+        inline: below,
+      ),
+    ];
 
     return PackingRowShell(
       dnDetail: row.name,
       item: controller.getCurrentSlipItem(row.name),
       onTap: () => controller.packRow(row),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.s4,
-          vertical: AppSpace.s3,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: PackingNested(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Column(
+            if (below) ...[
+              fields,
+              Wrap(
+                spacing: AppSpace.s4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: figures,
+              ),
+            ] else
+              Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    row.itemCode,
-                    style: text.titleSmall?.copyWith(color: scheme.text),
+                  Expanded(child: fields),
+                  const SizedBox(width: AppSpace.s3),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: figures,
                   ),
-                  if ((row.itemName ?? '').isNotEmpty)
-                    Text(row.itemName!, style: small),
-                  Text(
-                    [
-                      if ((row.idx ?? 0) > 0) 'Row #${row.idx}',
-                      if (batch.isNotEmpty) 'Batch: $batch',
-                    ].join(' · '),
-                    style: small,
-                  ),
-                  if (bySlip.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpace.s1),
-                      child: Wrap(
-                        spacing: AppSpace.s1,
-                        runSpacing: AppSpace.s1,
-                        children: [
-                          for (final it in controller.cases)
-                            if (bySlip[it.slip] case final qty?)
-                              PackingTag(
-                                '${it.label} · ${packQty(qty)}',
-                                strong: it.isOpen,
-                              ),
-                        ],
-                      ),
-                    ),
                 ],
               ),
-            ),
-            const SizedBox(width: AppSpace.s3),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (done)
-                  Icon(
-                    Icons.check_circle,
-                    color: doneInk(context),
-                    semanticLabel: 'All packed',
-                  )
-                else
-                  Text(
-                    '${packQty(left)} left',
-                    style: text.titleMedium?.copyWith(
-                      color: scheme.text,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                Text(
-                  '${packQty(packed)} / ${packQty(row.qty)}',
-                  style: small?.copyWith(fontWeight: FontWeight.w600),
+            if (bySlip.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.s1),
+                child: Wrap(
+                  spacing: AppSpace.s1,
+                  runSpacing: AppSpace.s1,
+                  children: [
+                    for (final it in controller.cases)
+                      if (bySlip[it.slip] case final qty?)
+                        PackingTag(
+                          '${it.label} · ${labelled ? 'Qty ' : ''}'
+                          '${packQty(qty)}',
+                          strong: it.isOpen,
+                        ),
+                  ],
                 ),
-                if (uom.isNotEmpty) Text(uom, style: small),
-              ],
-            ),
+              ),
           ],
         ),
       ),
@@ -272,8 +289,7 @@ class PackingSerialSection extends GetView<PackingSlipFormController> {
       ...rows.where((row) => controller.leftOnRow(row) > 0),
       ...rows.where((row) => controller.leftOnRow(row) <= 0),
     ];
-    final posName = controller.getPosItemName(serial);
-    final name = posName.isNotEmpty ? posName : rows.firstOrNull?.itemName;
+    final name = controller.nameOfSerial(serial);
     final posQty = controller.getPosUploadQtyForSerial(serial);
     final warning = strapBuckleWarning(
       controller.linkedDeliveryNote.value?.items ?? const [],
@@ -297,19 +313,18 @@ class PackingSerialSection extends GetView<PackingSlipFormController> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    serial == '0' && (name ?? '').isEmpty
-                        ? 'No invoice serial'
-                        : serialAndName(serial, name),
-                    style: text.titleSmall?.copyWith(color: scheme.text),
+                  PackingSerialHeading(
+                    serial: serial,
+                    name: name,
+                    labelled: controller.fieldLabels.value,
                   ),
                   Text(
                     [
                       if (posQty != null) 'POS Qty ${packQty(posQty)}',
                       'DN Qty '
                           '${packQty(controller.getTotalDnQtyForSerial(serial))}',
-                      'PS Qty ${packQty(controller.getGlobalPackedQty(serial))}',
-                      controller.getUomForSerial(serial),
+                      'PS Qty ${packQty(controller.getGlobalPackedQty(serial))} '
+                          '${controller.getUomForSerial(serial)}',
                     ].join(' · '),
                     style: text.bodySmall?.copyWith(color: scheme.textMuted),
                   ),
@@ -326,7 +341,7 @@ class PackingSerialSection extends GetView<PackingSlipFormController> {
             ),
             for (final (index, row) in sorted.indexed) ...[
               if (index > 0) const Divider(height: 1),
-              PackingNoteRow(key: ValueKey(row.name), row: row),
+              PackingNoteRow(key: ValueKey(row.name), row: row, heading: name),
             ],
           ],
         ),

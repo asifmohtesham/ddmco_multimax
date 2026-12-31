@@ -826,4 +826,13 @@ class StorageService {
 
   String? getPackingSlipLayout(String user) =>
       _box.read<String>('$_packingSlipLayoutKey::$user');
+
+  // --- Packing Slip: whether fields are shown with their labels (per user) ---
+  static const String _packingFieldLabelsKey = 'packing_slip_field_labels';
+
+  Future<void> savePackingFieldLabels(String user, bool shown) async =>
+      _box.write('$_packingFieldLabelsKey::$user', shown);
+
+  bool? getPackingFieldLabels(String user) =>
+      _box.read<bool>('$_packingFieldLabelsKey::$user');
 }
