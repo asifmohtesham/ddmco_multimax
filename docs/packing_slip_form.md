@@ -11,8 +11,19 @@ is kept on the phone (`packing_slip_layout::<user>`). Both do the same things.
 
 | Layout | On screen |
 |---|---|
-| **Combined** (default) | A strip of cases with their quantity, All cases before it and New case after it; every item the open case holds: rows packed since it was opened first, the last one on top, then the others by invoice serial (`rowsLastPackedFirst`; the slip itself stays sorted by serial); "Case 3: 120 · 4920 of 5580 left" over a bar of all that is packed; Pending / Completed / All, which count and list Delivery Note rows; those rows by invoice serial, each with the cases that hold it |
+| **Combined** (default) | A strip of cases with their quantity, All cases before it and New case after it; every item the open case holds: rows packed since it was opened first, the last one on top, then the others by invoice serial (`rowsLastPackedFirst`; the slip itself stays sorted by serial); see "Two sections" below; Pending / Completed / All, which count and list Delivery Note rows; those rows by invoice serial, each with the cases that hold it |
 | **Tabs** | The form as it was before 2.95.0: Details and Items in tabs, Save in the header, All / Pending / Completed, a card per invoice serial that opens (one at a time), Total Qty and scan field below |
+
+Two sections, so that a figure of the open case is never read as one of the whole note:
+
+- **The case**: "Case 3" and its total, over the items it holds. An empty case says so instead.
+- **Delivery Note**: "1032 left", a bar of what is packed, "1032 of 2064 packed in 6 cases", then
+  the filters and the note's rows. `filledCases` counts cases that hold something of the note, a
+  slip for cases 3 to 6 as four; the count is left out while the other slips are not known. A row packed
+  over its quantity counts as full, not more.
+
+Until 31 December 2026 one line held both ("Case 3: 180 · 1032 of 2064 left"), over a bar that
+showed what was packed.
 
 Combined replaced two layouts of 2.95.0, **Case and rest** and **Checklist**, on 30 December 2026.
 A phone that still has one of them saved opens Combined.

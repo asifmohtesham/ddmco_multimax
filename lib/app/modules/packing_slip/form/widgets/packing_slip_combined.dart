@@ -77,9 +77,23 @@ class _PackingSlipCombinedState extends State<PackingSlipCombined> {
                   label: controller.openCaseLabel,
                   canPack: controller.isDraft && controller.leftOnNote > 0,
                   canTap: controller.shownFilter != 'Completed',
+                )
+              else
+                Material(
+                  color: context.scheme.fg,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.s4,
+                      vertical: AppSpace.s3,
+                    ),
+                    child: _SectionHeading(
+                      controller.openCaseLabel,
+                      packQty(controller.packingSlip.value!.totalQty),
+                    ),
+                  ),
                 ),
-              for (final (index, item) in shown.indexed) ...[
-                if (index > 0) const Divider(height: 1),
+              for (final item in shown) ...[
+                const Divider(height: 1),
                 _CaseRow(
                   item,
                   key: identical(item, toReveal) ? _revealed : null,
@@ -89,7 +103,7 @@ class _PackingSlipCombinedState extends State<PackingSlipCombined> {
           ),
         ),
         if (hasNote) ...[
-          const SliverToBoxAdapter(child: _Progress()),
+          const SliverToBoxAdapter(child: _NoteProgress()),
           const SliverToBoxAdapter(child: _Filters()),
           if (listed.isEmpty)
             const SliverToBoxAdapter(
@@ -145,45 +159,81 @@ class _RenderSteadySliver extends RenderSliverToBoxAdapter {
   }
 }
 
-/// What the open case holds, what is left of the note, and how far it is.
-class _Progress extends GetView<PackingSlipFormController> {
-  const _Progress();
+/// Names what the rows under it add up to: '[title]   [value]'.
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading(this.title, this.value);
+
+  final String title;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    // Larger than any quantity in the rows it adds up.
+    final style = Theme.of(context).textTheme.titleLarge?.copyWith(
+      color: context.scheme.text,
+      fontWeight: FontWeight.w700,
+    );
+    return MergeSemantics(
+      child: Semantics(
+        header: true,
+        // Large text takes a second line.
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: AppSpace.s3,
+          children: [
+            Text(title, style: style),
+            Text(value, style: style),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The whole note: what is left of it, and how much is packed.
+class _NoteProgress extends GetView<PackingSlipFormController> {
+  const _NoteProgress();
 
   @override
   Widget build(BuildContext context) => Obx(() {
     final scheme = context.scheme;
     final all = controller.noteQty;
     final left = controller.leftOnNote;
-    final here = packQty(controller.packingSlip.value!.totalQty);
-    final rest = left <= 0
-        ? 'nothing left to pack'
-        : '${packQty(left)} of ${packQty(all)} left';
+    final packed = controller.packedOnNote;
+    final cases = controller.filledCases ?? 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.s4,
-        AppSpace.s4,
+        AppSpace.s5,
         AppSpace.s4,
         AppSpace.s3,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '${controller.openCaseLabel}: $here · $rest',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: scheme.text,
-              fontWeight: FontWeight.w700,
-            ),
+          _SectionHeading(
+            'Delivery Note',
+            left <= 0 ? 'Nothing left' : '${packQty(left)} left',
           ),
           const SizedBox(height: AppSpace.s2),
           ExcludeSemantics(
             child: LinearProgressIndicator(
-              value: all <= 0 ? 0 : ((all - left) / all).clamp(0.0, 1.0),
+              value: all <= 0 ? 0 : (packed / all).clamp(0.0, 1.0),
               minHeight: 8,
               color: scheme.primary,
               backgroundColor: scheme.borderStrong,
               borderRadius: BorderRadius.circular(AppRadius.full),
             ),
+          ),
+          const SizedBox(height: AppSpace.s1),
+          Text(
+            [
+              '${packQty(packed)} of ${packQty(all)} packed',
+              if (cases > 0) 'in $cases ${cases == 1 ? 'case' : 'cases'}',
+            ].join(' '),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: scheme.textMuted),
           ),
         ],
       ),
@@ -302,7 +352,7 @@ class _CaseRow extends GetView<PackingSlipFormController> {
                   children: [
                     Text(
                       packQty(item.qty),
-                      style: text.titleLarge?.copyWith(
+                      style: text.titleMedium?.copyWith(
                         color: scheme.text,
                         fontWeight: FontWeight.w700,
                       ),

@@ -15,6 +15,7 @@ import 'package:multimax/app/modules/global_widgets/animated_expand_icon.dart';
 import 'package:multimax/app/modules/global_widgets/barcode_input_widget.dart';
 import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
 import 'package:multimax/app/modules/global_widgets/selectable_filter_chip.dart';
+import 'package:multimax/app/modules/packing_slip/form/packing_case.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_layout.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_case_strip.dart';
@@ -55,6 +56,13 @@ void _change(PackingSlipFormController form, double qty) {
   form.isDirty.value = true;
 }
 
+/// The heading [title] with [value] beside it.
+Finder _heading(String title, String value) => find.byWidgetPredicate((it) {
+  if (it is! Wrap) return false;
+  final texts = it.children.whereType<Text>().map((text) => text.data);
+  return texts.join('|') == '$title|$value';
+});
+
 /// The case's chip in the strip.
 Finder _case(String label) => find.descendant(
   of: find.byType(PackingSlipCaseStrip),
@@ -85,11 +93,15 @@ void main() {
     testWidgets('the strip loads the case in place', (tester) async {
       final form = await _open(tester, _threeCases());
       final note = form.linkedDeliveryNote.value;
-      expect(find.text('Case 1: 156 · 356 of 624 left'), findsOneWidget);
+      expect(_heading('Case 1', '156'), findsOneWidget);
 
       await _tapCase(tester, 'Case 2 · 100');
       expect((form.name, form.mode), ('PS-2', 'edit'));
-      expect(find.text('Case 2: 100 · 356 of 624 left'), findsOneWidget);
+      expect(_heading('Case 2', '100'), findsOneWidget);
+      expect(_heading('Case 1', '156'), findsNothing);
+      // The note is the same, whichever case is open.
+      expect(_heading('Delivery Note', '356 left'), findsOneWidget);
+      expect(find.text('268 of 624 packed in 3 cases'), findsOneWidget);
       expect(find.text('Total Qty in Case 2'), findsOneWidget);
       expect(form.isDirty.value, isFalse);
       expect(form.linkedDeliveryNote.value, same(note));
@@ -259,10 +271,25 @@ void main() {
     final form = await _open(tester, _threeCases());
     double top(Finder finder) => tester.getTopLeft(finder).dy;
     final inCase = find.byIcon(Icons.edit_outlined);
-    final headline = find.text('Case 1: 156 · 356 of 624 left');
+    final ofCase = _heading('Case 1', '156');
+    final ofNote = _heading('Delivery Note', '356 left');
+    final packed = find.text('268 of 624 packed in 3 cases');
     expect(inCase, findsOneWidget);
-    expect(top(inCase), lessThan(top(headline)));
-    expect(top(headline), lessThan(top(find.text('56 left'))));
+    expect(top(ofCase), lessThan(top(inCase)));
+    // The total stands out over the quantity of an item.
+    double size(Finder of) => tester
+        .widget<Text>(find.descendant(of: of, matching: find.text('156')))
+        .style!
+        .fontSize!;
+    expect(
+      size(ofCase),
+      greaterThan(
+        size(find.ancestor(of: inCase, matching: find.byType(PackingRowShell))),
+      ),
+    );
+    expect(top(inCase), lessThan(top(ofNote)));
+    expect(top(ofNote), lessThan(top(packed)));
+    expect(top(packed), lessThan(top(find.text('56 left'))));
     expect(top(find.text('56 left')), lessThan(top(find.text('300 left'))));
     expect(find.text('#2 Name of BELT'), findsOneWidget);
     expect(find.textContaining('Other cases'), findsNothing);
@@ -273,9 +300,13 @@ void main() {
     );
     expect(bar.value, closeTo(268 / 624, 0.001));
 
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -150));
+    await settle(tester);
     await _tap(tester, find.text('300 left'));
     expect(form.currentItemDnDetail, 'row-2');
     await closeSheet(tester);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 150));
+    await settle(tester);
     // The row on top changes what the case holds.
     await _tap(tester, inCase);
     expect(form.isEditing.value, isTrue);
@@ -427,7 +458,7 @@ void main() {
         ], serials: 20),
         size: const Size(800, 900),
       );
-      final headline = find.textContaining('Case 1: 10');
+      final headline = _heading('Delivery Note', '6230 left');
       // The headline ends up right below the strip.
       final strip = tester.getBottomLeft(find.byType(PackingSlipCaseStrip)).dy;
       final top = tester.getTopLeft(headline).dy;
@@ -738,10 +769,68 @@ void main() {
       tester,
       PackingSlipApi([slipRow('PS-1', 'row-1', 312)]),
     );
-    expect(find.text('Case 1: 312 · nothing left to pack'), findsOneWidget);
+    expect(_heading('Case 1', '312'), findsOneWidget);
+    expect(_heading('Delivery Note', 'Nothing left'), findsOneWidget);
+    expect(find.text('312 of 312 packed in 1 case'), findsOneWidget);
     expect(form.canStartNewCase, isFalse);
     expect(form.shownFilter, 'All');
     expect(find.text('312 / 312'), findsOneWidget);
+  });
+
+  testWidgets('Combined: an empty case has no heading and is not counted', (
+    tester,
+  ) async {
+    final form = await _open(tester, _threeCases());
+    await form.newCase();
+    await settle(tester);
+    expect(find.text('Case 4 is empty'), findsOneWidget);
+    expect(_heading('Case 4', '0'), findsNothing);
+    expect(find.text('268 of 624 packed in 3 cases'), findsOneWidget);
+  });
+
+  testWidgets('Combined: no count of cases that cannot be read', (tester) async {
+    await _open(tester, _threeCases()..error = 403);
+    expect(_heading('Case 1', '156'), findsOneWidget);
+    expect(find.text('156 of 624 packed'), findsOneWidget);
+  });
+
+  testWidgets('Combined: more than the note asks for fills it, no more', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      PackingSlipApi([
+        slipRow('PS-1', 'row-1', 300),
+        slipRow('PS-2', 'row-1', 100),
+      ], serials: 2),
+    );
+    expect(_heading('Delivery Note', '312 left'), findsOneWidget);
+    expect(find.text('312 of 624 packed in 2 cases'), findsOneWidget);
+  });
+
+  testWidgets('Combined: a case of rows the note does not have', (tester) async {
+    await _open(
+      tester,
+      PackingSlipApi([
+        slipRow('PS-1', 'row-1', 156),
+        slipRow('PS-2', 'gone-9', 100),
+      ], serials: 2),
+    );
+    expect(find.text('156 of 624 packed in 1 case'), findsOneWidget);
+  });
+
+  test('a slip can stand for more than one case', () {
+    PackingCase slip(int from, int to) => PackingCase(
+      slip: 'S',
+      docstatus: 0,
+      fromCaseNo: from,
+      toCaseNo: to,
+      qty: 1,
+    );
+    expect(slip(3, 6).count, 4);
+    expect(slip(3, 3).count, 1);
+    expect(slip(3, 0).count, 1);
+    expect(slip(0, 0).count, 1);
   });
 
   testWidgets('Combined: which case has the rest', (tester) async {

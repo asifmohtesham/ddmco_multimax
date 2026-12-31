@@ -28,6 +28,9 @@ class PackingCase {
   /// The one the form shows.
   final bool isOpen;
 
+  /// How many cases the slip stands for; one without a number is one.
+  int get count => fromCaseNo == 0 ? 1 : lastCaseNo - fromCaseNo + 1;
+
   int get lastCaseNo => math.max(fromCaseNo, toCaseNo);
 
   String get label =>

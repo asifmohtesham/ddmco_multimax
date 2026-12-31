@@ -933,6 +933,30 @@ class PackingSlipFormController extends GetxController
   double get noteQty => (linkedDeliveryNote.value?.items ?? const [])
       .fold(0.0, (sum, row) => sum + row.qty);
 
+  /// What is packed of the note, never more than it asks for.
+  double get packedOnNote => noteQty - leftOnNote;
+
+  /// How many cases hold something of the note, or null while the other slips
+  /// are unknown. Rows that are not linked to it count here as little as in
+  /// [packedOnNote].
+  int? get filledCases {
+    if (!const {
+      OtherSlipsState.counted,
+      OtherSlipsState.stale,
+    }.contains(otherSlips.value)) {
+      return null;
+    }
+    final holding = {
+      for (final row
+          in linkedDeliveryNote.value?.items ?? const <DeliveryNoteItem>[])
+        for (final MapEntry(:key, :value) in packedBySlip(row.name).entries)
+          if (value > 0) key,
+    };
+    return cases
+        .where((it) => holding.contains(it.slip))
+        .fold<int>(0, (sum, it) => sum + it.count);
+  }
+
   /// What each slip holds of the Delivery Note row [dnDetail].
   Map<String, double> packedBySlip(String? dnDetail) {
     final open = packingSlip.value?.name;
