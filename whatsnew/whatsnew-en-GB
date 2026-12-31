@@ -1,3 +1,3 @@
-Packing Slip: items in the open case now show their picture. Tap it to see it large; tap anywhere else on the row to change the quantity. Items without a picture show their initials.
-When a case holds several items, each one's quantity is on the right. With one item, the quantity is beside the case number.
-The Delivery Note items below now use the full width of the screen.
+Packing Slip: every value now has its field name beside it. To hide or show the names, open the ⋮ menu and choose Hide field labels or Show field labels. The app remembers your choice.
+Items are grouped by invoice serial number with the item name, for example "1. Card Holder 6 Slot", in the case and in the Delivery Note.
+Quantities in a case now show their unit, for example 40 Nos.

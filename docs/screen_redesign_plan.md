@@ -63,7 +63,7 @@ and none with a scanner, so each step below ends with a device check.
 | 2 | POS Upload: **in 2.93.0**, part of the device check left | None |
 | 3 | Delivery Note | 0, question 5 |
 | 4 | Stock Entry | 0, question 5 |
-| 5 | Packing Slip: **released in 2.95.0**; Combined, with the case and the note in sections of their own, in 2.97.0, Item Image on the case rows and a full-width note list in 2.98.0, real scanner check left | None |
+| 5 | Packing Slip: **released in 2.95.0**; Combined, with the case and the note in sections of their own, in 2.97.0, Item Image on the case rows and a full-width note list in 2.98.0, nested fields with labels that can be hidden in 2.99.0, real scanner check left | None |
 | 6 | Home | Questions 3 and 6 |
 
 CRM went first because it is self-contained and newly released, so habits were not set.
