@@ -14,6 +14,7 @@ import 'package:multimax/app/data/services/storage_service.dart';
 import 'package:multimax/app/modules/global_widgets/animated_expand_icon.dart';
 import 'package:multimax/app/modules/global_widgets/barcode_input_widget.dart';
 import 'package:multimax/app/modules/global_widgets/doctype_form_header.dart';
+import 'package:multimax/app/modules/global_widgets/item_image.dart';
 import 'package:multimax/app/modules/global_widgets/selectable_filter_chip.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_case.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
@@ -276,17 +277,6 @@ void main() {
     final packed = find.text('268 of 624 packed in 3 cases');
     expect(inCase, findsOneWidget);
     expect(top(ofCase), lessThan(top(inCase)));
-    // The total stands out over the quantity of an item.
-    double size(Finder of) => tester
-        .widget<Text>(find.descendant(of: of, matching: find.text('156')))
-        .style!
-        .fontSize!;
-    expect(
-      size(ofCase),
-      greaterThan(
-        size(find.ancestor(of: inCase, matching: find.byType(PackingRowShell))),
-      ),
-    );
     expect(top(inCase), lessThan(top(ofNote)));
     expect(top(ofNote), lessThan(top(packed)));
     expect(top(packed), lessThan(top(find.text('56 left'))));
@@ -1236,6 +1226,174 @@ void main() {
       );
       expect(inCase(find.text('Straps and Buckles')), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Item Image of what the case holds', () {
+    PackingSlipApi api([String? onRow]) {
+      final api = PackingSlipApi([
+        slipRow('PS-1', 'row-1', 156),
+        slipRow('PS-2', 'row-1', 12),
+        slipRow('PS-2', 'row-2', 24),
+      ], serials: 2);
+      if (onRow != null) {
+        for (final row in api.existingNote!['items'] as List) {
+          (row as Map)['image'] = onRow;
+        }
+      }
+      return api;
+    }
+
+    List<String?> urls(WidgetTester tester) => [
+      for (final it in tester.widgetList<ItemThumbnail>(
+        find.byType(ItemThumbnail),
+      ))
+        it.imageUrl,
+    ];
+
+    testWidgets('is the one the Item has now', (tester) async {
+      final server = api('/files/old.jpg')..images['BELT'] = '/files/new.jpg';
+      await _open(tester, server);
+      expect(urls(tester), ['https://erp.example.com/files/new.jpg']);
+      expect(server.imageReads, [
+        ['BELT'],
+      ]);
+      // With the initials until it is loaded.
+      expect(find.bySemanticsLabel(RegExp('Item Image')), findsOneWidget);
+    });
+
+    testWidgets('comes from the note when the Item cannot be read', (
+      tester,
+    ) async {
+      await _open(tester, api('/files/old.jpg'));
+      expect(urls(tester), ['https://erp.example.com/files/old.jpg']);
+    });
+
+    testWidgets('is initials without one, and a tap changes the quantity', (
+      tester,
+    ) async {
+      await _open(tester, api());
+      expect(urls(tester), [null]);
+      expect(find.bySemanticsLabel(RegExp('Item Image')), findsNothing);
+      await _tap(tester, find.byType(ItemThumbnail));
+      expect(itemSheet.qtyController.text, '156');
+      await closeSheet(tester);
+    });
+
+    testWidgets('opens large with a tap', (tester) async {
+      await _open(tester, api('/files/old.jpg'));
+      await _tap(tester, find.byType(ItemThumbnail));
+      expect(find.byType(ItemImagePreview), findsOneWidget);
+      expect(
+        Get.find<PackingSlipFormController>().isItemSheetOpen.value,
+        isFalse,
+      );
+    });
+
+    testWidgets('takes the place of the quantity of an only item', (
+      tester,
+    ) async {
+      await _open(tester, api());
+      Finder inRows(String text) => find.descendant(
+        of: find.ancestor(
+          of: find.byType(ItemThumbnail),
+          matching: find.byType(PackingRowShell),
+        ),
+        matching: find.text(text),
+      );
+      expect(_heading('Case 1', '156'), findsOneWidget);
+      expect(inRows('156'), findsNothing);
+
+      // Several items: the heading has their sum, each row its own.
+      await _tapCase(tester, 'Case 2 · 36');
+      expect(_heading('Case 2', '36'), findsOneWidget);
+      expect(inRows('12'), findsOneWidget);
+      expect(inRows('24'), findsOneWidget);
+      // The sum stands out over them.
+      double size(Finder text) => tester.widget<Text>(text).style!.fontSize!;
+      final sum = find.descendant(
+        of: _heading('Case 2', '36'),
+        matching: find.text('36'),
+      );
+      expect(size(sum), greaterThan(size(inRows('24'))));
+    });
+
+    testWidgets('a submitted case has its quantities under the total', (
+      tester,
+    ) async {
+      final server = api();
+      server.rows = [
+        for (final row in server.rows)
+          slipRow(row.slip, row.dnDetail, row.qty, docstatus: 1),
+      ];
+      await _open(tester, server);
+      await _tapCase(tester, 'Case 2 · 36');
+      final total = find.descendant(
+        of: _heading('Case 2', '36'),
+        matching: find.text('36'),
+      );
+      expect(
+        tester.getTopRight(find.text('24')).dx,
+        tester.getTopRight(total).dx,
+      );
+    });
+
+    testWidgets('of an item twice in a case, and left again', (tester) async {
+      await _open(tester, api('/files/old.jpg'));
+      await _tapCase(tester, 'Case 2 · 36');
+      expect(urls(tester), hasLength(2));
+      Get.back<void>();
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('is asked for again after a failed read', (tester) async {
+      final server = api();
+      await _open(tester, server);
+      expect(urls(tester), [null]);
+      server.images['BELT'] = '/files/belt.jpg';
+      await _tapCase(tester, 'Case 2 · 36');
+      expect(urls(tester), everyElement(endsWith('/files/belt.jpg')));
+    });
+
+    testWidgets('is there without the Delivery Note', (tester) async {
+      final server = api()
+        ..existingNote = null
+        ..images['BELT'] = '/files/belt.jpg';
+      final form = await _open(tester, server);
+      expect(form.linkedDeliveryNote.value, isNull);
+      expect(urls(tester), ['https://erp.example.com/files/belt.jpg']);
+    });
+
+    testWidgets('leaves the unit of an only item in the heading', (
+      tester,
+    ) async {
+      await _open(tester, api()..uom = 'Box');
+      expect(_heading('Case 1', '156 Box'), findsOneWidget);
+      await _tapCase(tester, 'Case 2 · 36');
+      expect(_heading('Case 2', '36'), findsOneWidget);
+      expect(find.text('Box'), findsNWidgets(2));
+    });
+
+    testWidgets('is read once, and for what only another case has', (
+      tester,
+    ) async {
+      final server = api()
+        ..codes['row-2'] = 'OLD'
+        ..images['BELT'] = '/files/belt.jpg'
+        ..images['OLD'] = '/files/old.jpg';
+      await _open(tester, server);
+      await _tapCase(tester, 'Case 2 · 36');
+      expect(urls(tester), [
+        'https://erp.example.com/files/belt.jpg',
+        'https://erp.example.com/files/old.jpg',
+      ]);
+      await _tapCase(tester, 'Case 1 · 156');
+      await _tapCase(tester, 'Case 2 · 36');
+      expect(server.imageReads, [
+        ['BELT'],
+        ['OLD'],
+      ]);
     });
   });
 

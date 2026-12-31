@@ -23,6 +23,8 @@ import 'package:multimax/app/data/services/permission_service.dart';
 import 'package:multimax/app/data/services/scan_service.dart';
 import 'package:multimax/app/modules/global_widgets/global_snackbar.dart';
 import 'package:multimax/app/modules/global_widgets/global_dialog.dart';
+import 'package:multimax/app/modules/home/rack_contents_logic.dart'
+    show itemImageUrl;
 import 'package:multimax/app/data/services/data_wedge_service.dart';
 import 'package:multimax/app/data/mixins/optimistic_locking_mixin.dart';
 import 'package:multimax/app/data/mixins/realtime_sync_mixin.dart';
@@ -101,6 +103,9 @@ class PackingSlipFormController extends GetxController
   var packingSlip        = Rx<PackingSlip?>(null);
   var linkedDeliveryNote = Rx<DeliveryNote?>(null);
   var posUpload          = Rx<PosUpload?>(null);
+
+  /// Image of each item as the Item has it now; null for one without.
+  final _itemImages = <String, String?>{}.obs;
 
   // ── The note's other Packing Slips ────────────────────────────────────────
 
@@ -590,7 +595,28 @@ class PackingSlipFormController extends GetxController
       _onFetchLinkedDeliveryNoteError(e);
     } finally {
       isLoadingNote.value = false;
+      // Also without the note: the case is shown then too.
+      if (!isClosed) unawaited(_readItemImages());
     }
+  }
+
+  /// Reads the images of all items on the note and in the open case, or with
+  /// [onlyNew] of those not read before.
+  Future<void> _readItemImages({bool onlyNew = false}) async {
+    final codes = {
+      ...?linkedDeliveryNote.value?.items.map((row) => row.itemCode),
+      ...?packingSlip.value?.items.map((item) => item.itemCode),
+    }..removeWhere(
+        (code) =>
+            code.isEmpty || (onlyNew && _itemImages.containsKey(code)),
+      );
+    if (codes.isEmpty) return;
+    final images = await _apiProvider.getItemImages(codes.toList());
+    // No image at all may be a failed read: it is asked for again.
+    if (isClosed || images.isEmpty) return;
+    _itemImages.addAll({
+      for (final code in codes) code: images[code] ?? _itemImages[code],
+    });
   }
 
   Future<void> fetchPosUpload(String posName) async {
@@ -876,6 +902,8 @@ class PackingSlipFormController extends GetxController
     if (linkedDeliveryNote.value case final dn?) {
       _backfillCustomerFromDn(dn);
       _refreshDnDetails(dn);
+      // The case may hold an item the note does not have.
+      unawaited(_readItemImages(onlyNew: true));
       if (slipMode != 'new') _readOtherSlips(slip.deliveryNote);
     } else {
       _fetchLinkedDocumentsIfPresent(slip.deliveryNote);
@@ -1751,6 +1779,14 @@ class PackingSlipFormController extends GetxController
       _filled(item.itemGroup) ??
       _resolveDnItemForSlipItem(item)?.itemGroup ??
       '';
+
+  /// URL of the Item Image of [item], null for none. Until the Item is read,
+  /// or when it may not be, the image its Delivery Note row was made with.
+  String? itemImageOf(PackingSlipItem item) => itemImageUrl(
+        _apiProvider.baseUrl,
+        _filled(_itemImages[item.itemCode]) ??
+            _resolveDnItemForSlipItem(item)?.image,
+      );
 
   // ── Edit-mode session state reset ──────────────────────────────────────────
 

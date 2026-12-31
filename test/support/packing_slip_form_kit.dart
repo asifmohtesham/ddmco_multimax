@@ -97,6 +97,28 @@ class PackingSlipApi extends FakeDeliveryNoteApi {
   /// Holds a slip's document back until completed.
   Completer<void>? openGate;
 
+  @override
+  String get baseUrl => 'https://erp.example.com';
+
+  /// The item a slip holds for a Delivery Note row, when not BELT.
+  final codes = <String, String>{};
+
+  /// The unit of what a slip holds; the server leaves it out.
+  String? uom;
+
+  /// The image of each Item; [imageReads] has the codes asked for.
+  final images = <String, String>{};
+  final imageReads = <List<String>>[];
+
+  @override
+  Future<Map<String, String>> getItemImages(List<String> itemCodes) async {
+    imageReads.add(itemCodes);
+    return {
+      for (final code in itemCodes)
+        if (images[code] case final image?) code: image,
+    };
+  }
+
   int caseNo(String slip) => caseNos[slip] ?? int.parse(slip.split('-').last);
 
   int docstatus(String slip) =>
@@ -123,8 +145,9 @@ class PackingSlipApi extends FakeDeliveryNoteApi {
           {
             'name': '$name-$i',
             'dn_detail': row.dnDetail,
-            'item_code': 'BELT',
+            'item_code': codes[row.dnDetail] ?? 'BELT',
             'item_name': 'Name of BELT',
+            'uom': uom,
             'qty': row.qty,
             'custom_invoice_serial_number': row.dnDetail.split('-').last,
           },

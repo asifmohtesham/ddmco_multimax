@@ -51,6 +51,11 @@ Combined:
   item sheet does (required by the user, 30 December 2026). Variant Of is a field of the slip's row
   (`custom_variant_of`); Item Group is not, so it comes from the Delivery Note row by `dn_detail`
   and is missing when the note cannot be read or no longer has the row.
+- **Item Image** leads each row of what the case holds, in place of the quantity (asked for by the
+  user, 31 December 2026). It is the image the Item has now (`getItemImages`), else the one stored on
+  the Delivery Note row, else the item's initials. A tap on an image shows it large; a tap anywhere
+  else changes the quantity. The quantity of a row is on its right, and only when the case holds
+  several items: an only item has the same quantity as the heading.
 
 There is no Submit in the app (`screen_redesign_plan.md`, question 2).
 
@@ -153,5 +158,9 @@ and dark, and an item just added by typed scan.
 Two sections, Pixel 7, 31 December 2026: a note with six cases in light, dark and landscape, switching
 cases, the filters, an empty new case, and its first item by typed scan. Found and fixed: a case
 opened from the list was cut off in the strip once the other cases were read.
+
+Item Image on the case rows, Galaxy XCover7, 31 December 2026: a draft case of one item, one of two
+items without images, a submitted case of five, the image shown large, the row tap, dark and light.
+Found and fixed: the quantities of a submitted case did not end under its total.
 
 Still to check: a real scanner, an ordinary user (the account used has wide rights), iPhone.

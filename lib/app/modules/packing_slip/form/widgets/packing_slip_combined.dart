@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 import 'package:multimax/app/data/constants/app_theme.dart';
 import 'package:multimax/app/data/models/packing_slip_model.dart';
+import 'package:multimax/app/modules/global_widgets/item_image.dart';
 import 'package:multimax/app/modules/global_widgets/selectable_filter_chip.dart';
 import 'package:multimax/app/modules/packing_slip/form/packing_slip_form_controller.dart';
 import 'package:multimax/app/modules/packing_slip/form/widgets/packing_slip_dn_link_banner.dart';
@@ -88,7 +89,11 @@ class _PackingSlipCombinedState extends State<PackingSlipCombined> {
                     ),
                     child: _SectionHeading(
                       controller.openCaseLabel,
-                      packQty(controller.packingSlip.value!.totalQty),
+                      [
+                        packQty(controller.packingSlip.value!.totalQty),
+                        if (items.length == 1 && items.single.uom.isNotEmpty)
+                          items.single.uom,
+                      ].join(' '),
                     ),
                   ),
                 ),
@@ -96,6 +101,8 @@ class _PackingSlipCombinedState extends State<PackingSlipCombined> {
                 const Divider(height: 1),
                 _CaseRow(
                   item,
+                  // One item alone has the quantity in the heading.
+                  showQty: shown.length > 1,
                   key: identical(item, toReveal) ? _revealed : null,
                 ),
               ],
@@ -320,9 +327,10 @@ class _EmptyCase extends StatelessWidget {
 
 /// What the open case holds of one item.
 class _CaseRow extends GetView<PackingSlipFormController> {
-  const _CaseRow(this.item, {super.key});
+  const _CaseRow(this.item, {super.key, required this.showQty});
 
   final PackingSlipItem item;
+  final bool showQty;
 
   @override
   Widget build(BuildContext context) {
@@ -345,22 +353,7 @@ class _CaseRow extends GetView<PackingSlipFormController> {
           ),
           child: Row(
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 56),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      packQty(item.qty),
-                      style: text.titleMedium?.copyWith(
-                        color: scheme.text,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (item.uom.isNotEmpty) Text(item.uom, style: small),
-                  ],
-                ),
-              ),
+              _ItemImage(item),
               const SizedBox(width: AppSpace.s3),
               Expanded(
                 child: Column(
@@ -388,13 +381,32 @@ class _CaseRow extends GetView<PackingSlipFormController> {
                   ],
                 ),
               ),
+              if (showQty) ...[
+                const SizedBox(width: AppSpace.s3),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      packQty(item.qty),
+                      style: text.titleMedium?.copyWith(
+                        color: scheme.text,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (item.uom.isNotEmpty) Text(item.uom, style: small),
+                  ],
+                ),
+              ],
               Obx(
                 () => controller.isDraft
-                    ? Icon(
-                        Icons.edit_outlined,
-                        size: 20,
-                        color: scheme.textMuted,
-                        semanticLabel: 'Change quantity',
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: AppSpace.s3),
+                        child: Icon(
+                          Icons.edit_outlined,
+                          size: 20,
+                          color: scheme.textMuted,
+                          semanticLabel: 'Change quantity',
+                        ),
                       )
                     : const SizedBox.shrink(),
               ),
@@ -404,4 +416,30 @@ class _CaseRow extends GetView<PackingSlipFormController> {
       ),
     );
   }
+}
+
+/// The Item Image; a tap shows it large. Initials for an item without one.
+class _ItemImage extends GetView<PackingSlipFormController> {
+  const _ItemImage(this.item);
+
+  final PackingSlipItem item;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+    final url = controller.itemImageOf(item);
+    final image = ItemThumbnail(
+      imageUrl: url,
+      itemCode: item.itemCode,
+      itemName: item.itemName,
+      size: 48,
+    );
+    if (url == null) return ExcludeSemantics(child: image);
+    return Semantics(
+      container: true,
+      button: true,
+      label: 'Item Image',
+      // A case can hold an item twice, and a hero's tag is its item code.
+      child: HeroMode(enabled: false, child: image),
+    );
+  });
 }
