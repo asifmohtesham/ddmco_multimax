@@ -126,6 +126,10 @@ class FakeDeliveryNoteApi extends Fake implements ApiProvider {
   }
 
   @override
+  Future<Map<String, String>> getItemImages(List<String> itemCodes) async =>
+      const {};
+
+  @override
   Future<List<Map<String, dynamic>>> getList(
     String? positional, {
     String? doctype,
