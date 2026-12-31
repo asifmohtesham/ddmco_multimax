@@ -1,4 +1,3 @@
-Error messages from the server are now clear: a title, then the full reason in plain words, without code or cut-off text.
-Longer messages stay on screen longer and can be closed.
-Delivery Note no longer says a customer was not found when the problem is something else.
-Purchase Receipt shows in the item sheet why an item cannot be linked to a Purchase Order.
+Packing Slip: one new layout, Combined, replaces Case and rest and Checklist. The open case and its items are on top with their total; the Delivery Note is below, with what is left and what is packed. Tabs stays.
+Switch cases in the strip at the top. Items in the case show Variant Of and Item Group.
+A scan that is not added now says so. The item packed last is on top, and items packed during a save are kept.
